@@ -1,8 +1,8 @@
-/* Zweite Chance – Web-App (ohne Build). Start · Fundgrube · Sortiment · Analyse · Daten · Einstellungen.
+/* ÖVERBLICK Pro (früher Zweite Chance) – Web-App (ohne Build). Start · Fundgrube · Sortiment · Analyse · Daten · Einstellungen.
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.20";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.21";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -925,10 +925,10 @@
     files.push(["tabellen/merkliste.json", JSON.stringify({ rules: allRules().map(({ _repo, ...r }) => r), maerkte_meine: MINE() }, null, 1)]);
     const hb = await soft(getBin("handbuch.bin"));
     for (const [n, t] of Object.entries(hb?.docs || {})) files.push([`handbuch/${n}.md`, t]);
-    files.push(["LIESMICH.txt", `Zweite Chance – Komplett-Backup vom ${new Date().toLocaleString("de-DE")}\n\nrohdaten/: jede Datendatei entschlüsselt als JSON, genau so, wie sie gespeichert ist (Quelle der Wahrheit).\ntabellen/: daraus abgeleitete, lesbare Tabellen (Auswertung, jederzeit neu erzeugbar).\nhandbuch/: Datenstandard, Changelog und Regeln.\n\nEnthalten: ${ok.length} Dateien${failed.length ? `\nNicht lesbar: ${failed.join(", ")}` : ""}\n`]);
+    files.push(["LIESMICH.txt", `ÖVERBLICK Pro – Komplett-Backup vom ${new Date().toLocaleString("de-DE")}\n\nrohdaten/: jede Datendatei entschlüsselt als JSON, genau so, wie sie gespeichert ist (Quelle der Wahrheit).\ntabellen/: daraus abgeleitete, lesbare Tabellen (Auswertung, jederzeit neu erzeugbar).\nhandbuch/: Datenstandard, Changelog und Regeln.\n\nEnthalten: ${ok.length} Dateien${failed.length ? `\nNicht lesbar: ${failed.join(", ")}` : ""}\n`]);
     st("ZIP packen …");
     const blob = await makeZip(files), a = document.createElement("a");
-    a.href = URL.createObjectURL(blob); a.download = `zweite-chance-backup_${TODAY}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+    a.href = URL.createObjectURL(blob); a.download = `oeverblick-backup_${TODAY}.zip`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
     st(`Fertig: ${ok.length} Dateien, ${Math.round(blob.size / 1e6)} MB${failed.length ? ` · nicht lesbar: ${failed.join(", ")}` : ""}`);
   }
 
@@ -1008,7 +1008,7 @@
       else page = await pageEinst();
       if (S.kat?.failed) page = `<div class="err">Die Sortimentsdaten konnten nicht geladen werden (Verbindung?). Ohne sie fehlen Sortiment, Artikeldetails und die Zuordnung der Fundgrube-Angebote. <button class="lnk" data-retry>Erneut versuchen</button></div>` + page;
       app.innerHTML = frame(tab, page);
-      document.title = { start: "Start", fundgrube: "Fundgrube", sortiment: "Sortiment", timemachine: "Time Machine", analyse: "Analyse", daten: "Daten", einstellungen: "Einstellungen" }[tab] + " · Zweite Chance";
+      document.title = { start: "Start", fundgrube: "Fundgrube", sortiment: "Sortiment", timemachine: "Time Machine", analyse: "Analyse", daten: "Daten", einstellungen: "Einstellungen" }[tab] + " · Överblick";
       const want = keepScroll ? y : scrollMem.get(location.hash); scrollTo(0, want != null ? want : 0); if (keepScroll) requestAnimationFrame(() => scrollTo(0, y)); keepScroll = false;
     } catch (e) { console.error(e); $("#app").innerHTML = frame("start", `<div class="err"><b>Fehler beim Anzeigen:</b> ${esc(e.message || e)}</div>`); }
     finally { rendering = false; if (again) { again = false; keepScroll = true; render(); } }
@@ -1016,7 +1016,7 @@
   const scrollMem = new Map(); let keepScroll = false;
   function frame(tab, page) {
     const meta = S.repo.meta, age = meta ? (Date.now() - new Date(meta.updated)) / 36e5 : 99;
-    return `<header class="wx"><div class="hd"><div class="brand">Zweite Chance</div><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine">${meta ? `<span class="${age > 3 ? "up" : ""}">Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div></header><main class="wx">${page}</main>`;
+    return `<header class="wx"><div class="hd"><div class="brand"><img src="icons/icon.svg" alt="" width="20" height="20">ÖVERBLICK <small>PRO</small></div><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine">${meta ? `<span class="${age > 3 ? "up" : ""}">Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div></header><main class="wx">${page}</main>`;
   }
   const rerender = () => { keepScroll = true; render(); };
   let rzW = innerWidth, rzT; addEventListener("resize", () => { if (Math.abs(innerWidth - rzW) < 30) return; clearTimeout(rzT); rzT = setTimeout(() => { rzW = innerWidth; rerender(); }, 250); });

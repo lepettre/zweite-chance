@@ -1,8 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
-  <rect width="512" height="512" rx="112" fill="#16181D"/>
-  <g transform="rotate(-20 256 256)">
-    <path d="M110 160h214l106 96-106 96H110a26 26 0 0 1-26-26V186a26 26 0 0 1 26-26z" fill="#FFDB00"/>
-    <circle cx="334" cy="256" r="20" fill="#16181D"/>
-    <text x="198" y="318" text-anchor="middle" font-family="Arial Black, Helvetica, Arial, sans-serif" font-weight="900" font-size="176" fill="#16181D">2</text>
-  </g>
+  <defs><clipPath id="c"><rect width="512" height="512" rx="112"/></clipPath></defs>
+  <rect width="512" height="512" rx="112" fill="#0051BA"/>
+  <g clip-path="url(#c)"><g transform="translate(312 200) rotate(-45) translate(-300 0)">
+    <rect x="-300" y="-85" width="438" height="170" fill="#FFDA1A"/>
+    <path d="M138 -85L300 0L138 85z" fill="#F1D7A8"/>
+    <path d="M244.9 -28.9L300 0L244.9 28.9z" fill="#2A2C30"/>
+  </g></g>
 </svg>
