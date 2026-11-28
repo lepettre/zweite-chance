@@ -336,3 +336,34 @@ details.morebox{margin-top:14px;border-top:1px solid var(--ink);padding-top:8px}
 .netp{margin-top:8px;font-size:13.5px}.netp .tw{margin-top:6px}
 @media(max-width:700px){.cards{grid-template-columns:1fr}.ssel select{max-width:118px}}
 table.st td.tn{white-space:nowrap}
+/* 2.22: Raster – 1 Spalte (Handy), 2 (iPad hoch), 3 (Laptop/iPad quer), 4 (großer Bildschirm) */
+main,.hd{max-width:1840px;box-sizing:content-box}
+svg[role=img]{max-width:100%}
+.cols,.cols2,.cols3{display:grid;gap:8px 40px;grid-template-columns:minmax(0,1fr);align-items:start}
+.cols>.sec,.cols2>.sec,.cols3>.sec,.cols>details{margin-top:0}
+.cols>*,.cols2>*,.cols3>*{min-width:0}
+@media(min-width:700px){.cols,.cols3{grid-template-columns:repeat(2,minmax(0,1fr))}.cols>.span2{grid-column:span 2}}
+@media(min-width:1100px){.cols,.cols3{grid-template-columns:repeat(3,minmax(0,1fr))}.cols2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:1600px){.cols{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.cols>.sec,.cols2>.sec,.cols3>.sec{padding-top:0}
+.start.cols{margin-top:18px}
+.daten>.two,.einst>.two,.einst>.sec.two{display:contents}
+.daten>.sec,.einst>div>div{border-top:1px solid var(--ink);padding-top:10px}
+/* Artikel: Fotos | Kopf mit Preis | Details */
+.art3{display:grid;gap:18px 36px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:820px){.art3{grid-template-columns:minmax(0,5fr) minmax(0,7fr)}.art3 .a3{grid-column:2}}
+@media(min-width:1100px){.art3{grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,5fr)}.art3 .a3{grid-column:3}.art3 .a3 .kv{margin-top:0}}
+.art3 .big{max-width:520px}
+.artlo{display:grid;gap:0 40px;grid-template-columns:minmax(0,1fr)}
+@media(min-width:1100px){.artlo{grid-template-columns:minmax(0,2fr) minmax(0,1fr)}.artlo .two{grid-template-columns:1fr}}
+/* Hauptlisten ab 1600 px zweispaltig */
+@media(min-width:1600px){
+  .mainlist .tw>table>thead{display:none}
+  .mainlist .tw>table>tbody{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));column-gap:32px}
+  .mainlist .tw>table>tbody>tr{display:grid;grid-template-columns:70px minmax(0,1fr) auto auto 30px;align-items:center;gap:0 10px;border-bottom:1px solid var(--rule)}
+  .mainlist .tw>table>tbody>tr>td{border:0;padding:6px 0}
+  .mainlist .tw>table>tbody>tr>td.hide{display:none}
+  .mainlist .tw>table>tbody>tr.grp,.mainlist .tw>table>tbody>tr.bsub{grid-column:1/-1}
+  .mainlist .tw>table>tbody>tr.grp>td{grid-column:1/-1}
+}
+.sgrid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,460px),1fr));gap:0 32px}
