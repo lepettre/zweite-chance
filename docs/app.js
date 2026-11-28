@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.22";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.23";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -452,7 +452,7 @@
   const favBtn = (no, label) => (no ? `<button class="fav ${FAVS().has(no) ? "on" : ""}" data-fav="${esc(no)}" data-label="${esc(label)}" aria-pressed="${FAVS().has(no)}" aria-label="${FAVS().has(no) ? "gemerkt" : "merken"}">${HEART}</button>` : "");
   const ausOf = (a) => [a.col, a.measure].filter(Boolean).join(" · ");
   const colOf = (a) => (a && a.col) || "";            // in Listen und Kacheln nur die Farbe, keine Maße
-  const VK = (k) => (S.view[k] ? S.view[k] === "kacheln" : innerWidth >= 1100);   // breite Bildschirme: Bildkacheln als Standard
+  const VK = (k) => (S.view[k] ? S.view[k] === "kacheln" : true);   // Standard überall: Bildkacheln
   const vsw = (k) => `<span class="vsw" role="group" aria-label="Darstellung"><button data-vk="${k}" data-vv="liste" aria-pressed="${!VK(k)}">Liste</button><button data-vk="${k}" data-vv="kacheln" aria-pressed="${VK(k)}">Kacheln</button></span>`;
   const artList = (list, k) => (VK(k) ? tiles(list, false) : rowsSort(list, "aus", false));
   const offList = (list, k, bund = true) => (VK(k) ? tiles(list, true, bund) : rowsFund(list, false, bund));
