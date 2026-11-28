@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.21";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.22";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -27,7 +27,7 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privat */ } };
   function toast(msg, t = 4500) { const el = document.createElement("div"); el.className = "toast"; el.innerHTML = msg; $("#toasts").appendChild(el); setTimeout(() => el.remove(), t); }
   const fold = (t) => ZC.fold(String(t || ""));
-  const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v2.view", intlOff: "zc.intlOff" };
+  const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v3.view", intlOff: "zc.intlOff" };
   const K_IMG = "https://www.ikea.com/de/de/images/products/", K_P = "https://www.ikea.com/de/de/p/";
   const IOS = /ikea of sweden/i;
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20s-7.2-4.5-9.1-8.7C1.5 8.2 3.4 5 6.7 5c2.1 0 3.4 1.2 4.3 2.5C11.9 6.2 13.2 5 15.3 5c3.3 0 5.2 3.2 3.8 6.3C19.2 15.5 12 20 12 20z"/></svg>';
@@ -51,7 +51,7 @@
     repo: { meta: null, current: [], archive: null, watch: [], runs: null },
     rules: ZC.dedupeRules(lsGet(LS.rules, [])), server: { ok: false, groups: {} },
     kat: null, rng: undefined, facets: undefined, details: undefined, state: undefined,
-    tab: "start", f: { fund: {}, sort: {} }, sort: { fund: "neu", sort: "chg" }, view: lsGet(LS.view, { fund: "liste", sort: "liste" }), grp: "aus",
+    tab: "start", f: { fund: {}, sort: {} }, sort: { fund: "neu", sort: "chg" }, view: lsGet(LS.view, {}), grp: "aus",
     open: null, sq: {}, more: {}, rev: {}, ss: {}, ts: {}, fo: {}, heatSort: "anteil", cmp: null, shown: 150, prevVisit: lsGet(LS.lastVisit, null),
   };
   const storeList = () => (S.repo.meta?.stores || []).slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
@@ -390,8 +390,8 @@
     if (f.q) toks.unshift(["q", "", `Suche: „${f.q}“`]);
     const opt = (attr, val, cur, l) => `<label class="opt"><input type="radio" ${attr}="${val}" ${cur ? "checked" : ""}><span>${esc(l)}</span></label>`;
     const sortB = `<span class="fb"><button data-pop="__sort" aria-expanded="${S.open === "__sort"}">${esc((SORT_L[tab].find(([k]) => k === S.sort[tab]) || SORT_L[tab][0])[1])}${S.rev[tab] ? " (umgekehrt)" : ""}</button>${S.open === "__sort" ? `<div class="pop"><div class="poph"><b>Sortierung</b><button class="lnk" data-shut>fertig</button></div>${SORT_L[tab].map(([k, l]) => opt("data-srtpick", k, S.sort[tab] === k, l)).join("")}<h4>Reihenfolge</h4>${opt("data-srtdir", "0", !S.rev[tab], "wie genannt")}${opt("data-srtdir", "1", !!S.rev[tab], "umgekehrt")}</div>` : ""}</span>`;
-    const viewL = tab === "sort" ? `${{ serie: "Serien", koll: "Kollektionen" }[S.grp] || "einzeln"} · ${S.view.sort === "kacheln" ? "Kacheln" : "Liste"}` : S.view.fund === "kacheln" ? "Kacheln" : "Liste";
-    const viewB = `<span class="fb"><button data-pop="__view" aria-expanded="${S.open === "__view"}">Ansicht: ${esc(viewL)}</button>${S.open === "__view" ? `<div class="pop"><div class="poph"><b>Ansicht</b><button class="lnk" data-shut>fertig</button></div>${tab === "sort" ? `<h4>Zeilen</h4>${opt("data-grppick", "aus", S.grp !== "serie" && S.grp !== "koll", "einzeln")}${opt("data-grppick", "serie", S.grp === "serie", "Serien")}${opt("data-grppick", "koll", S.grp === "koll", "Kollektionen")}<h4>Darstellung</h4>` : ""}${opt("data-viewpick", "liste", S.view[tab] !== "kacheln", "Liste")}${opt("data-viewpick", "kacheln", S.view[tab] === "kacheln", "Kacheln")}</div>` : ""}</span>`;
+    const viewL = tab === "sort" ? `${{ serie: "Serien", koll: "Kollektionen" }[S.grp] || "einzeln"} · ${VK("sort") ? "Kacheln" : "Liste"}` : VK("fund") ? "Kacheln" : "Liste";
+    const viewB = `<span class="fb"><button data-pop="__view" aria-expanded="${S.open === "__view"}">Ansicht: ${esc(viewL)}</button>${S.open === "__view" ? `<div class="pop"><div class="poph"><b>Ansicht</b><button class="lnk" data-shut>fertig</button></div>${tab === "sort" ? `<h4>Zeilen</h4>${opt("data-grppick", "aus", S.grp !== "serie" && S.grp !== "koll", "einzeln")}${opt("data-grppick", "serie", S.grp === "serie", "Serien")}${opt("data-grppick", "koll", S.grp === "koll", "Kollektionen")}<h4>Darstellung</h4>` : ""}${opt("data-viewpick", "liste", !VK(tab), "Liste")}${opt("data-viewpick", "kacheln", VK(tab), "Kacheln")}</div>` : ""}</span>`;
     const search = `<span class="fb srch"><input type="search" id="${extra.qid || "q-" + tab}" data-q="${tab}" placeholder="Suchen" value="${esc(f.q || "")}" aria-label="Name oder Artikelnummer suchen"></span>`;
     if (tab === "fund" && toks.length && !extra.noSave) toks.push(["__save", "", ""]);
     return `<div class="fbar">${search}${defs.filter((d) => d.base).map(btn).join("")}${moreB}${sortB}${viewB}</div>${toks.length ? `<div class="toks">${toks.map(([k, v, l]) => (k === "__save" ? "" : `<button data-untok="${k}" data-v="${esc(v)}" title="entfernen">${esc(l)} <span aria-hidden="true">×</span></button>`)).join("")}<button class="lnk" data-clear>alle entfernen</button>${toks.some((t) => t[0] === "__save") ? `<button class="lnk" data-savesearch>als Suche merken</button>` : ""}</div>` : ""}`;
@@ -402,7 +402,7 @@
   const NARROW = () => innerWidth < 700, VW = () => (NARROW() ? 400 : 760);
   function axisMonths(x, h) { const out = [], t0 = new Date(X0()); for (let d = new Date(Date.UTC(t0.getUTCFullYear(), t0.getUTCMonth() + 1, 1)); +d <= X1(); d.setUTCMonth(d.getUTCMonth() + 1)) { const xx = x(d.toISOString().slice(0, 10)); out.push(`<line x1="${xx}" x2="${xx}" y1="0" y2="${h}" stroke="var(--rule)"/><text x="${xx + 4}" y="${h - 4}">${["Jan", "Feb", "Mär", "Apr", "Mai", "Jun", "Jul", "Aug", "Sep", "Okt", "Nov", "Dez"][d.getUTCMonth()]}</text>`); } return out.join(""); }
   function timeline(a, offs) {
-    const W = innerWidth >= 1100 ? Math.round(Math.min(1840, innerWidth - 80) * 0.62) : VW(), pl = NARROW() ? 44 : 58, pr_ = NARROW() ? 44 : 16, h1 = 150, gap = 18, h2 = 46, H = h1 + gap + h2 + 22;
+    const W = VW(), pl = NARROW() ? 44 : 58, pr_ = NARROW() ? 44 : 16, h1 = 150, gap = 18, h2 = 46, H = h1 + gap + h2 + 22;
     const x = (d) => pl + (Math.min(Math.max(ms(d), X0()), X1()) - X0()) / Math.max(1, X1() - X0()) * (W - pl - pr_);
     const ph = a ? a.ph.map(([t, v]) => [day(t), v]).filter((p) => p[1] != null) : [];
     let line = "";
@@ -452,7 +452,7 @@
   const favBtn = (no, label) => (no ? `<button class="fav ${FAVS().has(no) ? "on" : ""}" data-fav="${esc(no)}" data-label="${esc(label)}" aria-pressed="${FAVS().has(no)}" aria-label="${FAVS().has(no) ? "gemerkt" : "merken"}">${HEART}</button>` : "");
   const ausOf = (a) => [a.col, a.measure].filter(Boolean).join(" · ");
   const colOf = (a) => (a && a.col) || "";            // in Listen und Kacheln nur die Farbe, keine Maße
-  const VK = (k) => S.view[k] === "kacheln";
+  const VK = (k) => (S.view[k] ? S.view[k] === "kacheln" : innerWidth >= 1100);   // breite Bildschirme: Bildkacheln als Standard
   const vsw = (k) => `<span class="vsw" role="group" aria-label="Darstellung"><button data-vk="${k}" data-vv="liste" aria-pressed="${!VK(k)}">Liste</button><button data-vk="${k}" data-vv="kacheln" aria-pressed="${VK(k)}">Kacheln</button></span>`;
   const artList = (list, k) => (VK(k) ? tiles(list, false) : rowsSort(list, "aus", false));
   const offList = (list, k, bund = true) => (VK(k) ? tiles(list, true, bund) : rowsFund(list, false, bund));
@@ -501,13 +501,14 @@
     return `<div class="tw"><table>${head}<tbody>${[...g.values()].map((l) => { const ps = l.map((a) => a.price), prods = byProd(l); return `<tr class="grp"><td colspan="${cols}">${esc(grp === "koll" ? `Kollektion ${l[0].name}` : `Serie ${l[0].name}`)} · ${prods.length} ${prods.length === 1 ? "Produkt" : "Produkte"}, ${l.length} Artikel · ${Math.min(...ps) === Math.max(...ps) ? eur(ps[0]) : `${eur(Math.min(...ps))} bis ${eur(Math.max(...ps))}`}</td></tr>${prods.map(prodRow).join("")}`; }).join("")}</tbody></table></div>`;
   }
   const mini = (list) => `<div class="tw"><table><tbody>${list.map((a) => `<tr data-go="#/artikel?id=${encodeURIComponent(a.id)}"><td class="im">${img(a.thumb)}</td><td><div class="nm">${esc(a.name)} <span style="font-weight:400">${esc(a.kind)}</span></div><div class="kd">${esc(colOf(a))}${a.nMk != null ? `${a.col ? " · " : ""}in ${a.nMk} Märkten` : ""}</div></td><td class="r">${pr(a.price)}</td></tr>`).join("")}</tbody></table></div>`;
+  const bigT = (src) => (src || "").replace("?f=xs", "?f=s");
   function tiles(list, fund, bund = false) {
-    const sumT = (l) => { const o = l[0], a = o.art, ps = l.map((x) => x.price), ds = l.map((x) => x.disc).filter((x) => x != null); return `<div data-go="${new Set(l.map((x) => x.no)).size > 1 && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${encodeURIComponent(o.no)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(o.thumb)}<div class="n">${nv(o)}${esc(a ? a.name : o.title)}</div><div class="k">${esc(shortKind(o))}${a && a.col ? `<br>${esc(a.col)}` : ""}</div>
+    const sumT = (l) => { const o = l[0], a = o.art, ps = l.map((x) => x.price), ds = l.map((x) => x.disc).filter((x) => x != null); return `<div data-go="${new Set(l.map((x) => x.no)).size > 1 && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${encodeURIComponent(o.no)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(bigT(o.thumb))}<div class="n">${nv(o)}${esc(a ? a.name : o.title)}</div><div class="k">${esc(shortKind(o))}</div>
       <div class="p"><span class="kd">ab</span> ${pr(Math.min(...ps))}<s class="kd">${eur(o.orig)}</s>${ds.length ? `<span class="dn tn">bis −${Math.max(...ds)} %</span>` : ""}</div><div class="f"><b>${l.length} Angebote</b>${new Set(l.map((x) => x.no)).size > 1 ? ` in ${new Set(l.map((x) => x.no)).size} Farben/Größen` : ""} · <span class="loc">${mkList(l)}</span></div></div>`; };
     if (fund && bund) return `<div class="imgs">${groupsOf(list).map((l) => (l.length > 1 ? sumT(l) : tiles([l[0]], true).slice(18, -6))).join("")}</div>`;
-    return `<div class="imgs">${list.map((o) => { const a = fund ? o.art : o, c = a ? lastChg(a) : null; return `<div data-go="${fund ? `#/angebot?id=${encodeURIComponent(o.id)}` : `#/artikel?id=${encodeURIComponent(o.id)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(fund ? o.thumb : o.thumb)}<div class="n">${fund ? nv(o) : ""}${esc(a ? a.name : o.title)}</div><div class="k">${esc(fund ? shortKind(o) : a.kind)}${a && a.col ? `<br>${esc(a.col)}` : ""}</div>
+    return `<div class="imgs">${list.map((o) => { const a = fund ? o.art : o, c = a ? lastChg(a) : null; return `<div data-go="${fund ? `#/angebot?id=${encodeURIComponent(o.id)}` : `#/artikel?id=${encodeURIComponent(o.id)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(bigT(o.thumb))}<div class="n">${fund ? nv(o) : ""}${esc(a ? a.name : o.title)}</div><div class="k">${esc(fund ? shortKind(o) : a.kind)}</div>
       <div class="p">${pr(o.price)}${fund ? `<s class="kd">${eur(o.orig)}</s>${o.disc != null ? `<span class="dn tn">−${o.disc} %</span>` : ""}` : a.prev ? `<s class="kd">${eur(a.prev)}</s>` : c && c.d >= dIso(30) ? `<span class="tn ${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span>` : ""}</div>
-      <div class="f">${fund ? `<span class="loc">${mineB(o)}</span> · ${esc(o.condition || "")} · ${o.active ? (o.base ? "seit Beginn" : ago(o.age)) : "weg"}` : `${o.nMk != null ? `${o.nMk} Märkte` : ""}${fundNow().has(o.no) ? `${o.nMk != null ? " · " : ""}<b>${fundNow().get(o.no).length} in der Fundgrube</b>` : ""}`}</div></div>`; }).join("")}</div>`;
+      <div class="f">${fund ? `<span class="loc">${mineB(o)}</span>` : fundNow().has(o.no) ? `<b>${fundNow().get(o.no).length} in der Fundgrube</b>` : o.nMk != null ? `in ${o.nMk} Märkten` : ""}</div></div>`; }).join("")}</div>`;
   }
   // Kacheln mit Gruppierung: eine Kachel je Produkt (alle Farben und Größen zusammen), bei Serie/Kollektion mit Zwischenüberschrift
   function tilesGrouped(list, grp) {
@@ -516,7 +517,7 @@
     for (const vs of prods.values()) {
       const a = vs.find((x) => !x.gone) || vs[0], ps = vs.map((x) => x.price), cols = [...new Set(vs.flatMap((x) => x.cols.slice(0, 1)))], total = Math.max(vs.length, ...vs.map((x) => x.nvar || 0)), offers = vs.reduce((n, x) => n + (fundNow().get(x.no)?.length || 0), 0);
       if (grp !== "prod" && a.name !== last) { last = a.name; out += `<div class="tg">${esc(grp === "koll" ? "Kollektion " : "Serie ")}${esc(a.name)}</div>`; }
-      out += `<div data-go="#/artikel?id=${encodeURIComponent(a.id)}">${favBtn(a.no, a.name)}${img(a.thumb)}<div class="n">${esc(a.name)}</div><div class="k">${esc(a.kind)}</div>
+      out += `<div data-go="#/artikel?id=${encodeURIComponent(a.id)}">${favBtn(a.no, a.name)}${img(bigT(a.thumb))}<div class="n">${esc(a.name)}</div><div class="k">${esc(a.kind)}</div>
         <div class="p">${Math.min(...ps) === Math.max(...ps) ? pr(ps[0]) : `<span class="kd">ab</span> ${pr(Math.min(...ps))}`}</div>
         <div class="f vh">${vs.length} ${vs.length === 1 ? "Farbe/Größe" : "Farben/Größen"}${total > vs.length ? `, ${total - vs.length} weitere bei IKEA` : ""}${offers ? ` · <b>${offers} in der Fundgrube</b>` : ""}</div></div>`;
     }
@@ -548,7 +549,7 @@
     // 1) Treffer der Merkliste: je gemerktem Artikel und je Suche, gleiche Artikel gebündelt
     const favArts = favNos.map((no) => ({ no, a: S.kat.byNo.get(no), l: fa.filter((o) => o.no === no) })).filter((x) => x.l.length);
     const blocks = [...favArts.map((x) => ({ t: `Gemerkt: ${x.a ? `${x.a.name} ${x.a.kind}` : fNo(x.no)}`, l: ssort(x.l, "st-hit", "fund", "preis") })), ...hitsS.filter((x) => x.l.length).map((x) => ({ t: `Suche: ${ruleText(x.r)}`, l: ssort(x.l, "st-hit", "fund", "preis"), r: x.r }))];
-    const hitsHtml = blocks.length ? (tv ? blocks.map((b) => `<div class="tg">${esc(b.t)} · ${b.l.length}${b.r ? ` <button class="lnk" data-runsearch="${esc(b.r.id)}">alle ansehen</button>` : ""}</div>${tiles(groupsOf(b.l).slice(0, LIM).flat(), true, true)}`).join("")
+    const hitsHtml = blocks.length ? (tv ? tiles(groupsOf([...new Set(blocks.flatMap((b) => b.l))]).slice(0, 2 * LIM).flat(), true, true)
       : `<div class="tw"><table><tbody>${blocks.map((b) => { const gs = groupsOf(b.l); return `<tr class="grp"><td colspan="3">${esc(b.t)} · ${b.l.length} ${b.l.length === 1 ? "Angebot" : "Angebote"}${gs.length < b.l.length ? `, ${gs.length} Artikel` : ""}</td></tr>${bundled(gs.slice(0, 4).flat(), row, sum)}${gs.length > 4 && b.r ? `<tr><td colspan="3"><button class="lnk" data-runsearch="${esc(b.r.id)}">alle ${b.l.length} ansehen</button></td></tr>` : ""}`; }).join("")}</tbody></table></div>`)
       : `<p class="kd">${favNos.length || searches.length ? "Gerade passt kein Angebot zu deiner Merkliste." : "Noch nichts gemerkt: Herz an einem Artikel oder eine Suche in der Fundgrube merken."}</p>`;
     // 2) Neu in der Fundgrube (meine Märkte; ohne Märkte: alle), seit dem letzten Besuch bzw. 24 Stunden
@@ -591,12 +592,12 @@
     const gs = tab === "fund" ? groupsOf(list) : null, nUnits = gs ? gs.length : list.length;
     const tmBar0 = `<div class="tm">${S.asof ? `<b>Zeitmaschine:</b> so war es am ${fD(S.asof)}. Preise, Erscheinen und Auslisten sind rekonstruiert${tab === "sort" && S.rng ? "; Verfügbarkeit je Markt zeigt die jüngste Messung" : ""}. <button class="lnk" data-asof-off>zurück zu heute</button>` : `<span class="kd">Stand am</span>`} <input type="date" id="asof-${tab}" data-asof min="${S.t0 || ""}" max="${TODAY}" value="${S.asof || ""}" aria-label="Stand an einem früheren Tag"></div>`;
     const cnt = `${nf(list.length)} ${tab === "fund" ? "Angebote" : "Artikel"}${tab === "fund" && nUnits < list.length ? ` · ${nf(nUnits)} Artikel` : ""}`;
-    const viewSeg = tab === "fund" ? `<button data-view="liste" aria-pressed="${S.view.fund !== "kacheln"}">Liste</button><button data-view="kacheln" aria-pressed="${S.view.fund === "kacheln"}">Kacheln</button>`
-      : `<span class="lab">Ansicht</span><button data-grp="aus" aria-pressed="${S.grp !== "serie" && S.grp !== "koll"}">einzeln</button><button data-grp="serie" aria-pressed="${S.grp === "serie"}">Serien</button><button data-grp="koll" aria-pressed="${S.grp === "koll"}">Kollektionen</button><span class="lab">·</span><button data-view="liste" aria-pressed="${S.view.sort !== "kacheln"}">Liste</button><button data-view="kacheln" aria-pressed="${S.view.sort === "kacheln"}">Kacheln</button>`;
+    const viewSeg = tab === "fund" ? `<button data-view="liste" aria-pressed="${!VK("fund")}">Liste</button><button data-view="kacheln" aria-pressed="${VK("fund")}">Kacheln</button>`
+      : `<span class="lab">Ansicht</span><button data-grp="aus" aria-pressed="${S.grp !== "serie" && S.grp !== "koll"}">einzeln</button><button data-grp="serie" aria-pressed="${S.grp === "serie"}">Serien</button><button data-grp="koll" aria-pressed="${S.grp === "koll"}">Kollektionen</button><span class="lab">·</span><button data-view="liste" aria-pressed="${!VK("sort")}">Liste</button><button data-view="kacheln" aria-pressed="${VK("sort")}">Kacheln</button>`;
     const isCustom = Object.keys(f).some((k) => on(f[k]));
     const g = tab === "fund" && isCustom ? goodPrice(f) : null;
     const part = gs ? gs.slice(0, S.shown).flat() : list.slice(0, S.shown);
-    const body = !list.length ? `<div class="empty">Kein ${tab === "fund" ? "Angebot" : "Artikel"} passt zu diesem Satz. Entferne eine Angabe.</div>` : S.view[tab] === "kacheln" ? (tab === "sort" && S.grp !== "aus" ? tilesGrouped(part, S.grp) : tiles(part, tab === "fund", tab === "fund")) : tab === "fund" ? rowsFund(part, true, true) : rowsSort(part, S.grp);
+    const body = !list.length ? `<div class="empty">Kein ${tab === "fund" ? "Angebot" : "Artikel"} passt zu diesem Satz. Entferne eine Angabe.</div>` : VK(tab) ? (tab === "sort" && S.grp !== "aus" ? tilesGrouped(part, S.grp) : tiles(part, tab === "fund", tab === "fund")) : tab === "fund" ? rowsFund(part, true, true) : rowsSort(part, S.grp);
     if (opts.embedded) return `<div class="lay">${innerWidth >= 1000 ? sideFilters(tab, f) : ""}<div style="min-width:0">${filterBar(tab, f, { qid: "q-tm", noSave: true })}<p class="cnt">${cnt} am ${fD(S.asof)}</p>${body}${moreBtn(nUnits)}</div></div>`;
     return `<div class="lay" style="margin-top:14px">${innerWidth >= 1000 && !opts.noSide ? sideFilters(tab, f) : ""}<div style="min-width:0">${filterBar(tab, f)}<p class="cnt">${cnt}${tab === "sort" ? ` · von ${nf(S.kat.items.filter((a) => !a.stub && !a.gone).length)} erfassten` : ""}</p>
       ${g ? `<div class="gp"><b>Was ist ein guter Preis?</b> ${g.full ? "Seit Beginn der Erfassung" : "Unter den aktuellen Angeboten"} passten ${nf(g.n)} Angebote zu dieser Suche. Das günstigste Viertel lag unter <b>${eur(g.q1)}</b>, das günstigste bei ${eur(g.lo)}.${g.dw != null ? ` Ein Angebot war meist nach ${g.dw} Tagen weg.` : ""}</div>` : ""}
