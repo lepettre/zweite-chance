@@ -6,6 +6,6 @@
   vorher prüfen, dass alles andernorts erhalten ist; wo möglich bleibt ein früherer Stand wiederherstellbar.
 - Datenerhalt und Zuverlässigkeit gehen vor Geschwindigkeit; trotzdem schlank und schnell bauen.
 - Öffentlich so wenig wie möglich: veröffentlichte Daten sind verschlüsselt, README bleibt neutral.
-- Antworten an den Nutzer immer maximal kurz.
+- Antworten an den Nutzer immer maximal kurz; auf einzelne Fragen höchstens drei Sätze.
 - Vor jeder Änderung erst fragen, möglichst als anklickbare Auswahl (Multiple Choice); erst nach Antwort ändern.
 - Jede Änderung: Versionsnummer (APP_VERSION in docs/app.js) erhöhen, Changelog und bei neuen Daten den Datenstandard im verschlüsselten Handbuch ergänzen (python -m tracker.docsec seal; Ergänzungen ohne Passwort als handbuch/Changelog+<Version>.md, neueste stehen oben).
