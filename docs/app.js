@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.23";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.24";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -644,7 +644,7 @@
         ${prods.length > 1 ? `<div class="alts" role="group" aria-label="Farben und Größen">${prods.map((x) => `<button data-go="#/artikel?id=${encodeURIComponent(x.id)}" aria-pressed="${x.id === a.id}" title="${esc(ausOf(x))}">${img(x.thumb, ausOf(x))}</button>`).join("")}</div><div class="kd">${esc(ausOf(a))} · ${prods.length} von ${Math.max(prods.length, a.nvar || 0)} Farben/Größen erfasst</div>` : ""}
         ${now.length ? `<div class="hint"><b>Gerade ${now.length} ${now.length === 1 ? "Angebot" : "Angebote"} in der Fundgrube</b> ab ${eur(Math.min(...now.map((o) => o.price)))}${now.some((o) => isMine(o.mid)) ? `, davon ${now.filter((o) => isMine(o.mid)).length} in deinen Märkten` : ""}. <button data-scroll="fg">ansehen</button></div>` : all.length ? `<div class="hint" style="border-color:var(--rule)">Zuletzt in der Fundgrube am ${fD(all.filter((o) => o.end).sort((x, y) => y.end.localeCompare(x.end))[0]?.end)} · insgesamt ${all.length} Angebote</div>` : ""}
         ${intlHint(a)}
-        <div class="btns"><a class="btn" href="${K_P}${esc(a.slug)}/" target="_blank" rel="noopener">Bei IKEA ansehen ↗</a></div></div><div class="a3">${coreFacts(a)}</div></div>
+        <div class="btns"><a class="btn" href="${K_P}${esc(a.slug)}/" target="_blank" rel="noopener">Bei IKEA ansehen ↗</a><a class="btn" href="https://web.archive.org/web/*/${esc(K_P + a.slug)}/" target="_blank" rel="noopener" title="frühere Stände dieser Seite im Internet Archive">Im Archiv ↗</a></div></div><div class="a3">${coreFacts(a)}</div></div>
       <div class="artlo"><div class="sec"><div class="h"><h2>Preis und Fundgrube</h2><span class="kd">${a.ph.length - 1} Preisänderung${a.ph.length === 2 ? "" : "en"} · ${all.length} Fundgrube-Angebote${S.repo.archive ? "" : " (Archiv lädt)"}</span></div>${timeline(a, all)}</div>
       <div class="sec"><div class="two"><div><div class="h2"><h2>Wo es den Artikel gibt</h2><span class="kd">${S.rng && a.nMk != null ? `${a.nMk} von ${a.nKn} Märkten` : "noch nicht gemessen"}</span></div>${S.rng && a.nMk != null ? `<p style="margin:6px 0 0;line-height:1.7"><span class="kd">${show[0]}:</span> ${show[1].map((s) => `<button class="${isMine(s.id) ? "lnk" : ""}" data-go="#/markt?id=${encodeURIComponent(s.id)}" style="${isMine(s.id) ? "" : "color:var(--ink2)"}">${isMine(s.id) ? "<b>" + esc(s.name) + "</b>" : esc(s.name)}</button>`).join(", ") || "keinem Markt"}</p>` : ""}</div>
         <div id="fg"><div class="h2"><h2>In der Fundgrube</h2></div><p class="sub">${now.length ? "aktuell, deine Märkte und günstigste zuerst" : "gerade kein Angebot"}</p>${now.length ? `${sortCtl("art-now", "fund", "markt")}${rowsFund(ssort(now, "art-now", "fund", "markt"), false)}` : ""}${all.length > now.length ? `<p class="kd" style="margin-top:8px">Früher: ${all.length - now.length} Angebote, ${eur(Math.min(...all.map((o) => o.price)))} bis ${eur(Math.max(...all.map((o) => o.price)))}, meist in ${[...all.reduce((m, o) => m.set(o.market, (m.get(o.market) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]).slice(0, 2).map((x) => esc(x[0])).join(" und ")}. <button class="lnk" data-go="#/produkt?art=${a.no}">alle ansehen</button></p>` : ""}</div></div></div></div>
@@ -850,6 +850,35 @@
     }
     return out.join("");
   }
+  // Prüfbericht: Stichprobe gegen IKEA, Gegenproben, Time Machine gegen echte Tagesabdrucke, Auffälligkeiten
+  async function pruefHtml() {
+    if (S.check === undefined) S.check = (await tryLoad(getK("check.bin"))) || null;
+    const months = [TODAY.slice(0, 7), dIso(31).slice(0, 7)].filter((m, i, l) => l.indexOf(m) === i);
+    if (S.snaps === undefined) S.snaps = (await Promise.all(months.map((m) => tryLoad(getK(`snap-${m}.bin`))))).filter(Boolean);
+    const items = S.kat.items.filter((a) => !a.stub), byId = S.kat.byId, runs = S.check?.runs || [], last = runs[runs.length - 1];
+    const tm = [];
+    for (const sn of S.snaps) for (const [d, col] of Object.entries(sn.days || {})) {
+      const inSnap = new Set(); let price = 0, missing = 0, n = 0;
+      col.forEach((v, i) => { if (v == null) return; n++; const id = sn.ids[i], a = byId.get(id); inSnap.add(id);
+        if (!a || day(a.first_seen) > d || (a.gone && day(a.gone) <= d)) { missing++; return; }
+        const rp = priceAt(a, d); if (rp != null && Math.abs(rp - v) > 0.011) price++; });
+      const extra = items.filter((a) => day(a.first_seen) <= d && (!a.gone || day(a.gone) > d) && !inSnap.has(a.id)).length;
+      tm.push({ d, n, missing, price, extra, ok: n ? Math.round((1 - (missing + price) / n) * 1000) / 10 : null });
+    }
+    tm.sort((x, y) => y.d.localeCompare(x.d));
+    const back = items.filter((a) => (a.log || []).some((l) => l[1] === "back"));
+    const jumps = items.filter((a) => a.ph.some(([, v], k) => k && v != null && a.ph[k - 1][1] && Math.abs(v / a.ph[k - 1][1] - 1) > 0.5));
+    const nm = (id) => { const a = byId.get(id); return a ? `<button class="lnk" data-go="#/artikel?id=${encodeURIComponent(id)}">${esc(a.name)} ${esc(a.kind)}</button>` : esc(id); };
+    const list = (l) => l.slice(0, 12).map((a) => nm(a.id || a)).join(", ") + (l.length > 12 ? ` <span class="kd">und ${l.length - 12} weitere</span>` : "");
+    return `<div class="sec"><div class="h"><h2>Prüfung</h2><span class="kd">täglich nach dem Sortimentslauf</span></div>
+      ${last ? `<dl class="dl2"><dt>Stichprobe</dt><dd>${fD(last.day)}: ${nf(last.sample)} zufällige Artikel mit ihrer Produktseite verglichen · ${last.mismatch.length ? `<span class="up">${last.mismatch.length} Abweichungen</span>: ${last.mismatch.slice(0, 10).map(([id, ours, theirs]) => `${nm(id)} <span class="kd">(bei uns ${eur(ours)}, bei IKEA ${theirs == null ? "nicht gefunden" : eur(theirs)})</span>`).join(", ")}` : "keine Abweichung"}</dd>
+        <dt>Gegenprobe</dt><dd>${nf(runs.reduce((n, r) => n + (r.kept || []).length, 0))} Artikel fehlten in den Listen, gibt es laut Produktseite aber noch, und wurden deshalb nicht ausgelistet${last.kept?.length ? ` (zuletzt: ${list(last.kept)})` : ""}</dd>
+        <dt>Ausgelistet, aber in der Sitemap</dt><dd>${(last.gone_in_sitemap || []).length ? list(last.gone_in_sitemap) : "keine (geprüft sonntags)"}</dd></dl>` : `<p class="kd">Noch kein Prüflauf.</p>`}
+      <h3 class="mdh">Time Machine gegen echte Tagesabdrucke</h3><p class="sub">Die Time Machine rechnet frühere Stände aus dem Preisverlauf zurück; hier werden sie mit dem jeweils am Tag gespeicherten Abdruck verglichen.</p>
+      ${tm.length ? stab("tm-pruef", [{ k: "d", l: "Tag", fmt: (v) => fD(v) }, { k: "n", l: "Artikel im Abdruck", num: 1, fmt: nf }, { k: "missing", l: "fehlen in der Rückrechnung", num: 1, fmt: nf }, { k: "price", l: "Preis abweichend", num: 1, fmt: nf }, { k: "extra", l: "zu viel zurückgerechnet", num: 1, fmt: nf }, { k: "ok", l: "stimmt", num: 1, fmt: (v) => (v == null ? "–" : `${String(v).replace(".", ",")} %`) }], tm, { def: "d" }) : `<p class="kd">Noch kein Tagesabdruck (ab dem nächsten Sortimentslauf).</p>`}
+      <h3 class="mdh">Auffälligkeiten</h3><dl class="dl2"><dt>Verschwunden und wieder da</dt><dd>${back.length ? list(back) : "keine"}</dd><dt>Preissprung über 50 %</dt><dd>${jumps.length ? list(jumps) : "keiner"}</dd></dl>
+      <p class="kd">Zusätzlich hat jede Artikelseite den Knopf „Im Archiv“: frühere Stände der IKEA-Seite im Internet Archive zum Nachprüfen.</p></div>`;
+  }
   async function pageDaten() {
     const meta = S.repo.meta, km = S.kat.meta;
     if (meta && !S.repo.runs) S.repo.runs = (await soft(getBin("runs.bin", meta.updated))) || [];
@@ -867,6 +896,7 @@
         <div><h2>Zuletzt per Telegram gemeldet</h2><p class="sub">Einstellungen im Reiter Einstellungen</p><div class="feed">${sent.map((m) => `<div style="grid-template-columns:96px minmax(0,1fr);cursor:default"><span class="kd tn">${fDT(m.ts)}</span><span style="font-size:13px">${esc(String(m.text || "").replace(/<[^>]+>/g, "")).replace(/\n/g, "<br>")}</span></div>`).join("") || "<p class='kd'>Noch nichts gemeldet.</p>"}</div>${S.state?.outbox?.length ? `<p class="kd">${S.state.outbox.length} Nachrichten warten auf den Versand.</p>` : ""}</div></div>
       <div class="sec"><div class="h"><h2>Märkte</h2><span class="kd">${storeList().length}</span></div><div class="tw"><table><thead><tr><th>Markt</th><th class="r">aktiv</th><th>zuletzt ok</th><th class="hide">Fehler</th></tr></thead><tbody>${storeList().map((s) => `<tr data-go="#/markt?id=${encodeURIComponent(s.id)}"><td>${isMine(s.id) ? `<b>${esc(s.name)}</b>` : esc(s.name)}</td><td class="r tn">${nf(s.active)}</td><td class="tn">${rel(s.last_ok)}</td><td class="hide kd">${esc(s.error || s.last_error || "")}</td></tr>`).join("")}</tbody></table></div></div></div>
       <div class="sec"><div class="h"><h2>Begriffe</h2></div><dl class="dl2"><dt>Sortiment</dt><dd>alle Artikel, die IKEA Deutschland regulär verkauft</dd><dt>Bereich</dt><dd>oberste Kategorie, z. B. „Sofas & Sessel“</dd><dt>Serie</dt><dd>alle Artikel mit demselben IKEA-Namen, z. B. STOCKHOLM, über alle Jahre und Kollektionen</dd><dt>Kollektion</dt><dd>Reihe mit Jahr im Namen, z. B. STOCKHOLM 2025; kann mehrere Jahre laufen</dd><dt>Produkt</dt><dd>Serie plus Art, z. B. VIMLE 3er-Sofa</dd><dt>Farbe/Größe</dt><dd>ein Produkt in einer bestimmten Farbe oder Größe, mit eigener Artikelnummer</dd><dt>Set</dt><dd>mehrere Artikel, die IKEA unter einer Nummer zusammen verkauft</dd><dt>Angebot</dt><dd>ein einzelnes Teil in einer Fundgrube, mit eigenem Preis, Zustand und Markt</dd><dt>Startbestand</dt><dd>was beim Beginn der Erfassung schon da war; zählt nie als „neu“, hat kein Einstelldatum</dd><dt>Tage bis weg</dt><dd>vom ersten bis zum letzten Tag, an dem ein Angebot gelistet war</dd><dt>Verschwunden</dt><dd>erst wenn ein Angebot in zwei erfolgreichen Abrufen seines Markts fehlt</dd></dl>
+        ${await pruefHtml()}
         ${hbHtml}
         <p class="kd" style="margin-top:12px">Alle Daten liegen verschlüsselt und werden erst in diesem Browser geöffnet. Nichts wird automatisch gelöscht. IKEA liefert kein Einstelldatum; alle Zeitangaben sind Beobachtungen der Abrufe. Die alte Ansicht bleibt unter <a class="lnk" href="alt.html">alt.html</a> erreichbar.</p></div>`;
   }
@@ -1016,7 +1046,7 @@
   const scrollMem = new Map(); let keepScroll = false;
   function frame(tab, page) {
     const meta = S.repo.meta, age = meta ? (Date.now() - new Date(meta.updated)) / 36e5 : 99;
-    return `<header class="wx"><div class="hd"><div class="brand"><img src="icons/icon.svg?v=${APP_VERSION}" alt="" width="20" height="20">ÖVERBLICK <small>PRO</small></div><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine">${meta ? `<span class="${age > 3 ? "up" : ""}">Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div></header><main class="wx">${page}</main>`;
+    return `<header class="wx"><div class="hd"><div class="brand"><img src="icons/icon.svg?v=${APP_VERSION}" alt="" width="20" height="20">ÖVERBLICK <small>PRO</small></div><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine">${meta ? `<span class="${age > 3 || !navigator.onLine ? "up" : ""}">${navigator.onLine ? "" : "Offline · "}Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div></header><main class="wx">${page}</main>`;
   }
   const rerender = () => { keepScroll = true; render(); };
   let rzW = innerWidth, rzT; addEventListener("resize", () => { if (Math.abs(innerWidth - rzW) < 30) return; clearTimeout(rzT); rzT = setTimeout(() => { rzW = innerWidth; rerender(); }, 250); });
@@ -1155,9 +1185,11 @@
     const m = await getBin("meta.bin").catch(() => null);
     if (!m || m.updated === S.repo.meta?.updated) return;
     await loadRepo().catch(() => {});
-    { S.kat = null; S.rng = undefined; S.facets = undefined; S.details = undefined; S.state = undefined; S.repo.runs = null; memo.clear(); await loadKatalog(); toast("Neue Daten geladen."); rerender(); }
+    { S.kat = null; S.rng = undefined; S.facets = undefined; S.details = undefined; S.state = undefined; S.repo.runs = null; S.check = undefined; S.snaps = undefined; memo.clear(); await loadKatalog(); toast("Neue Daten geladen."); rerender(); }
   }
   async function init() {
+    if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});   // Offline: App und letzte Daten im Browser
+    addEventListener("online", () => { refresh(); rerender(); }); addEventListener("offline", rerender);
     await unlock();
     document.body.classList.remove("locked");
     render();
@@ -1165,6 +1197,21 @@
     document.addEventListener("visibilitychange", () => { if (document.hidden) lsSet(LS.lastVisit, new Date().toISOString()); else refresh(); });
     setInterval(refresh, 10 * 60 * 1000);
   }
+  // Gesicherte Fotos (k/img-*.bin): nur wenn das IKEA-Bild nicht mehr lädt
+  const IMGX = { idx: undefined, packs: new Map() };
+  document.addEventListener("error", async (e) => {
+    const im = e.target;
+    if (!(im instanceof HTMLImageElement) || im.dataset.fb || !im.src.startsWith(K_IMG)) return;
+    im.dataset.fb = "1";
+    const key = im.src.slice(K_IMG.length).split("?")[0], large = /[?&]f=(xl|l|s)\b/.test(im.src) && !/f=x?xs/.test(im.src);
+    try {
+      if (IMGX.idx === undefined) IMGX.idx = (await tryLoad(getK("img-index.bin"))) || null;
+      const hit = IMGX.idx?.[key]; if (!hit) return;
+      if (!IMGX.packs.has(hit[0])) IMGX.packs.set(hit[0], tryLoad(getK(`img-${hit[0]}.bin`)));
+      const pack = await IMGX.packs.get(hit[0]), b = (large && pack?.[key + "@l"]) || pack?.[key];
+      if (b) { im.src = `data:image/webp;base64,${b}`; im.title = "gesichertes Foto (bei IKEA nicht mehr verfügbar)"; }
+    } catch { /* ohne gesichertes Foto bleibt die Lücke */ }
+  }, true);
   window.ZCApp = { state: S, render };
   init().catch((e) => { $("#app").innerHTML = `<div class="err wx"><b>Start fehlgeschlagen:</b> ${esc(e.message || e)}</div>`; });
 })();

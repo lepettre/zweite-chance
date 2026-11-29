@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import api, model, store
+from . import api, fotos, model, pruef, store
 
 MIN_SHARE = 0.7        # weniger als 70 % des bekannten aktiven Bestands gesehen -> Lauf zaehlt als unvollstaendig
 
@@ -134,6 +134,14 @@ def main(argv=None) -> int:
     active_before = sum(1 for o in db.values() if o["status"] == "active")
     uniq = {i["id"] for i in items}
     complete = (not failed and not a.limit and not blocked and (active_before == 0 or len(uniq) >= MIN_SHARE * active_before))
+    kept = []
+    if complete:                                    # Gegenprobe: vor dem Auslisten die eigene Produktseite fragen
+        try:
+            kept = pruef.verify_before_gone(db, items, uniq)
+            if kept:
+                print(f"[katalog] {len(kept)} Artikel fehlten in den Listen, gibt es laut Produktseite aber noch")
+        except Exception as ex:
+            print(f"[katalog] Gegenprobe fehlgeschlagen: {ex}")
     stats = model.merge(db, items, day, complete)
     if len(db) < before:
         raise SystemExit(f"Abbruch: Bestand waere von {before} auf {len(db)} geschrumpft.")
@@ -155,6 +163,19 @@ def main(argv=None) -> int:
                 print(f"[katalog] Nachladen gesperrt: {ex}")
             gap = {**gaps(db, in_map), "day": day, "filled": gap.get("filled", 0)}
     version = store.save_db(db)
+    if not blocked:                                 # Prüfung: Tagesabdruck, Stichprobe, Fotos sichern
+        try:
+            pruef.write_snapshot(db, day)
+            n, bad = pruef.sample_check(db)
+            gis = sorted(i for i, o in db.items() if o["status"] == "gone" and in_map and i in in_map) if a.sitemap else []
+            pruef.log_run(day, n, bad, kept, gis)
+            print(f"[katalog] Stichprobe: {n} geprüft, {len(bad)} Abweichungen; ausgelistet aber in der Sitemap: {len(gis)}")
+        except Exception as ex:
+            print(f"[katalog] Prüfung fehlgeschlagen: {ex}")
+        try:
+            fotos.run(db, day)
+        except Exception as ex:
+            print(f"[katalog] Fotos sichern fehlgeschlagen: {ex}")
     run = {"ts": ts, "categories": len(keys), "failed": len(failed), "seen": len(uniq), "complete": int(complete),
            "total": len(db), "active": sum(1 for o in db.values() if o["status"] == "active"), **stats,
            "duration_s": round(time.time() - t0, 1)}
