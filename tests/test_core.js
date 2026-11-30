@@ -116,3 +116,10 @@ assert.deepStrictEqual(top.map((x) => x.n), [1, 2, 3]);
   assert.strictEqual(ZC.ruleKey({ keywords: ["billy"] }), ZC.ruleKey({ keywords: ["BILLY"] }), "alte Schlüssel unverändert");
   console.log("regeln: ok");
 }
+{ // Designer: Schreibvarianten und Tippfehler bei IKEA
+  const m = ZC.designerPeople(["Henrik Preutz", "Henrik Preutz", "H Preutz/W Braach", "Wiebke Braasch", "W Braasche"], { "Wiebke Braasch": 20, "Henrik Preutz": 30 });
+  assert.deepStrictEqual(m.get("Henrik Preutz").map((x) => x.name), ["Henrik Preutz"], "unsichtbare Zeichen");
+  assert.deepStrictEqual(m.get("H Preutz/W Braach").map((x) => x.name), ["Henrik Preutz", "Wiebke Braasch"], "Tippfehler im Kürzel");
+  assert.deepStrictEqual(m.get("W Braasche").map((x) => x.name), ["Wiebke Braasch"]);
+  console.log("designer-namen: ok");
+}

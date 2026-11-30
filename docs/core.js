@@ -263,19 +263,35 @@
   const SPLIT = /\s*(?:\/|;|,|&|\bund\b|\band\b|\bsowie\b)\s*/i;
   const isAbbr = (n) => /^(?:[A-ZÀ-Þ]\.?[-\s]?){1,3}\s+\S/.test(n) && /^[A-ZÀ-Þ]\.?(\s|$)/.test(n) && n.split(/\s+/)[0].replace(/\./g, "").length <= 2;
   const lastOf = (n) => n.trim().split(/\s+/).slice(-1)[0];
-  function designerPeople(rawNames) {
+  // Namen vereinheitlichen: unsichtbare Zeichen, doppelte Leerzeichen, Groß-/Kleinschreibung
+  const cleanName = (n) => String(n).normalize("NFKC").replace(/[  -‍⁠﻿]/g, " ").replace(/\s+/g, " ").trim();
+  const nameKey = (n) => cleanName(n).toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "");
+  const dist = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+  // Rohname -> [{name, resolved}]. counts (optional): Rohname -> Zahl der Artikel, entscheidet bei Schreibvarianten.
+  function designerPeople(rawNames, counts = {}) {
     const parts = new Map();                                        // Rohname -> Teile
-    for (const raw of rawNames) parts.set(raw, String(raw).split(SPLIT).map((x) => x.trim()).filter(Boolean));
-    const full = new Set();                                         // vollständig genannte Namen (mind. ein Vorname ausgeschrieben)
-    for (const ps of parts.values()) for (const n of ps) if (!isAbbr(n) && /\s/.test(n)) full.add(n);
-    const byLast = new Map(); for (const n of full) { const l = lastOf(n); (byLast.get(l) || byLast.set(l, []).get(l)).push(n); }
+    for (const raw of rawNames) parts.set(raw, String(raw).split(SPLIT).map(cleanName).filter(Boolean));
+    // vollständig genannte Namen; gleiche Namen in anderer Schreibweise zusammenfassen (häufigste gewinnt)
+    const freq = new Map(), canon = new Map();
+    for (const [raw, ps] of parts) for (const n of ps) if (!isAbbr(n) && /\s/.test(n)) freq.set(n, (freq.get(n) || 0) + (counts[raw] || 1));
+    for (const n of [...freq.keys()].sort((a, b) => freq.get(b) - freq.get(a))) { const k = nameKey(n); if (!canon.has(k)) canon.set(k, n); }
+    const full = [...canon.values()];
+    // Tippfehler bei IKEA (z. B. „Braach“ statt „Braasch“): gleicher Vorname, Nachname fast gleich -> häufigerer Name
+    const typo = new Map();
+    for (const a of full) for (const b of full) { if (a === b || (freq.get(b) || 0) <= (freq.get(a) || 0)) continue; const [fa, la] = [a.split(" ")[0], lastOf(a)], [fb, lb] = [b.split(" ")[0], lastOf(b)];
+      if (nameKey(fa) === nameKey(fb) && la.length >= 5 && dist(nameKey(la), nameKey(lb)) <= 2) typo.set(a, b); }
+    const fix = (n) => { const c = canon.get(nameKey(n)) || n; return typo.get(c) || c; };
+    const fullSet = new Set(full.filter((n) => !typo.has(n)));
+    const byLast = new Map(); for (const n of fullSet) { const l = nameKey(lastOf(n)); (byLast.get(l) || byLast.set(l, []).get(l)).push(n); }
     const resolve = (n) => {
-      if (!isAbbr(n)) return { name: n, resolved: true };
-      const ini = n.replace(/\./g, "").split(/\s+/)[0][0], c = (byLast.get(lastOf(n)) || []).filter((x) => x[0] === ini);
-      return c.length === 1 ? { name: c[0], resolved: true } : { name: n, resolved: false };
+      if (!isAbbr(n)) return /\s/.test(n) ? { name: fix(n), resolved: true } : { name: n, resolved: true };
+      const ini = n.replace(/\./g, "").split(/\s+/)[0][0].toUpperCase(), l = nameKey(lastOf(n));
+      let c = (byLast.get(l) || []).filter((x) => x[0].toUpperCase() === ini);
+      if (!c.length) c = [...fullSet].filter((x) => x[0].toUpperCase() === ini && l.length >= 5 && dist(l, nameKey(lastOf(x))) <= 2);   // Kürzel mit Tippfehler
+      return c.length === 1 ? { name: c[0], resolved: true } : { name: cleanName(n), resolved: false };
     };
-    const map = new Map(); for (const [raw, ps] of parts) map.set(raw, ps.map(resolve));
-    return map;                                                      // Rohname -> [{name, resolved}]
+    const map = new Map(); for (const [raw, ps] of parts) { const seen = new Set(); map.set(raw, ps.map(resolve).filter((x) => !seen.has(x.name) && seen.add(x.name))); }
+    return map;
   }
   const sortByLast = (a, b) => lastOf(a).localeCompare(lastOf(b), "de") || a.localeCompare(b, "de");
   const api = { designerPeople, sortByLast, lastOf, compileRule, deriveKeyB64, importKey, openBlob, unpackOffers, IKEA_PAGE, KNOWN_SLUGS, storeName, storeSlug, offerLink, fold, normArticle, fmtArticle, flatten, merge, plausible, ingestSnapshot, matches, offerKey, ruleKey, dedupeRules, cleanRule, topSorted };
