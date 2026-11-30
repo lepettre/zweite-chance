@@ -293,7 +293,16 @@
     const map = new Map(); for (const [raw, ps] of parts) { const seen = new Set(); map.set(raw, ps.map(resolve).filter((x) => !seen.has(x.name) && seen.add(x.name))); }
     return map;
   }
+  // Vorschau: Angaben, in denen nach dem Zerlegen einzelne Vornamen übrig bleiben, und wie sie aufgeteilt würden
+  function designerSingles(raw) {
+    const ps = String(raw).split(SPLIT).map(cleanName).filter(Boolean);
+    const single = ps.filter((n) => !/\s/.test(n) && !isAbbr(n));
+    if (!single.length) return null;
+    const multi = ps.filter((n) => /\s/.test(n));
+    const last = multi.length ? lastOf(multi[multi.length - 1]) : null;
+    return { parts: ps, proposal: last ? ps.map((n) => (/\s/.test(n) ? n : `${n} ${last}`)) : [cleanName(raw)] };
+  }
   const sortByLast = (a, b) => lastOf(a).localeCompare(lastOf(b), "de") || a.localeCompare(b, "de");
-  const api = { designerPeople, sortByLast, lastOf, compileRule, deriveKeyB64, importKey, openBlob, unpackOffers, IKEA_PAGE, KNOWN_SLUGS, storeName, storeSlug, offerLink, fold, normArticle, fmtArticle, flatten, merge, plausible, ingestSnapshot, matches, offerKey, ruleKey, dedupeRules, cleanRule, topSorted };
+  const api = { designerPeople, designerSingles, sortByLast, lastOf, compileRule, deriveKeyB64, importKey, openBlob, unpackOffers, IKEA_PAGE, KNOWN_SLUGS, storeName, storeSlug, offerLink, fold, normArticle, fmtArticle, flatten, merge, plausible, ingestSnapshot, matches, offerKey, ruleKey, dedupeRules, cleanRule, topSorted };
   if (typeof module !== "undefined" && module.exports) module.exports = api; else root.ZC = api;
 })(typeof window !== "undefined" ? window : globalThis);

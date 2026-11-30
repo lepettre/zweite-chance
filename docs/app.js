@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.27";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.28";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -921,6 +921,15 @@
         <dt>Verschwunden und wieder da</dt><dd>${back.length ? `${nf(back.length)}<details class="fx"><summary>anzeigen</summary>${list(back)}</details>` : "keine"}</dd>
         <dt>Preissprung über 50 %</dt><dd>${jumps.length ? `${nf(jumps.length)}<details class="fx"><summary>anzeigen</summary>${list(jumps)}</details>` : "keiner"}</dd></dl>` : `<p class="kd">Noch kein Prüflauf.</p>`}</div>`;
   }
+  // Liste zur Prüfung: IKEA-Designerangaben, aus denen einzelne Vornamen entstehen (z. B. „Petrus“), mit Vorschlag zur Aufteilung
+  function designerListe() {
+    const F = S.facets; if (!F?.raw) return "";
+    const cnt = new Map(); for (const r of F.by.values()) cnt.set(r, (cnt.get(r) || 0) + 1); const n = (raw) => cnt.get(raw) || 0;
+    const rows = F.raw.map((raw) => ({ raw, x: ZC.designerSingles(raw) })).filter((r) => r.x).map((r) => ({ ...r, n: n(r.raw) })).sort((a, b) => b.n - a.n);
+    if (!rows.length) return "";
+    return `<div class="sec"><div class="h"><h2>Designer-Angaben mit einzelnen Vornamen</h2><span class="kd">${rows.length} Angaben · noch nicht geändert</span></div>
+      <div class="tw"><table><thead><tr><th>Angabe bei IKEA</th><th class="r">Artikel</th><th>bisher</th><th>Vorschlag</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.raw)}</td><td class="r tn">${nf(r.n)}</td><td>${r.x.parts.map(esc).join(" · ")}</td><td>${r.x.proposal.map(esc).join(" · ")}</td></tr>`).join("")}</tbody></table></div></div>`;
+  }
   async function pageDaten() {
     const meta = S.repo.meta, km = S.kat.meta;
     if (meta && !S.repo.runs) S.repo.runs = (await soft(getBin("runs.bin", meta.updated))) || [];
@@ -940,6 +949,7 @@
       <div class="sec"><div class="h"><h2>Märkte</h2><span class="kd">${storeList().length}</span></div><div class="tw"><table><thead><tr><th>Markt</th><th class="r">aktiv</th><th>zuletzt ok</th><th class="hide">Fehler</th></tr></thead><tbody>${storeList().map((s) => `<tr data-go="#/markt?id=${encodeURIComponent(s.id)}"><td>${isMine(s.id) ? `<b>${esc(s.name)}</b>` : esc(s.name)}</td><td class="r tn">${nf(s.active)}</td><td class="tn">${rel(s.last_ok)}</td><td class="hide kd">${esc(s.error || s.last_error || "")}</td></tr>`).join("")}</tbody></table></div></div></div>
       <div class="sec"><div class="h"><h2>Begriffe</h2></div><dl class="dl2"><dt>Sortiment</dt><dd>alle Artikel, die IKEA Deutschland regulär verkauft</dd><dt>Bereich</dt><dd>oberste Kategorie, z. B. „Sofas & Sessel“</dd><dt>Serie</dt><dd>alle Artikel mit demselben IKEA-Namen, z. B. STOCKHOLM, über alle Jahre und Kollektionen</dd><dt>Kollektion</dt><dd>Reihe mit Jahr im Namen, z. B. STOCKHOLM 2025; kann mehrere Jahre laufen</dd><dt>Produkt</dt><dd>Serie plus Art, z. B. VIMLE 3er-Sofa</dd><dt>Farbe/Größe</dt><dd>ein Produkt in einer bestimmten Farbe oder Größe, mit eigener Artikelnummer</dd><dt>Set</dt><dd>mehrere Artikel, die IKEA unter einer Nummer zusammen verkauft</dd><dt>Angebot</dt><dd>ein einzelnes Teil in einer Fundgrube, mit eigenem Preis, Zustand und Markt</dd><dt>Startbestand</dt><dd>was beim Beginn der Erfassung schon da war; zählt nie als „neu“, hat kein Einstelldatum</dd><dt>Tage bis weg</dt><dd>vom ersten bis zum letzten Tag, an dem ein Angebot gelistet war</dd><dt>Verschwunden</dt><dd>erst wenn ein Angebot in zwei erfolgreichen Abrufen seines Markts fehlt</dd></dl>
         ${await pruefHtml()}
+        ${designerListe()}
         ${hbHtml}
         <p class="kd" style="margin-top:12px">Alle Daten liegen verschlüsselt und werden erst in diesem Browser geöffnet. Nichts wird automatisch gelöscht. IKEA liefert kein Einstelldatum; alle Zeitangaben sind Beobachtungen der Abrufe. Die alte Ansicht bleibt unter <a class="lnk" href="alt.html">alt.html</a> erreichbar.</p></div>`;
   }
@@ -1062,7 +1072,7 @@
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start"].includes(name) || detailPage;
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen"].includes(name) || (name === "analyse" && p.get("b") === "laender");
       await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl() : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
