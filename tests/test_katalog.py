@@ -313,3 +313,17 @@ class TestLaender(unittest.TestCase):
         # zweiter Lauf: nichts faellig, Daten bleiben
         self.assertEqual(self.l.main([]), 0)
         self.assertEqual(len(self.store.read_bin("intl.bin")["ids"]), 4)
+
+
+class TestLaenderNummern(unittest.TestCase):
+    def test_weltweite_nummer_und_uebernahme(self):
+        from katalog import laender
+        it = {"itemNo": "00522047", "itemNoGlobal": "20522046", "itemType": "ART", "name": "BILLY", "typeName": "Regal",
+              "salesPrice": {"numeral": 3499.0, "currencyCode": "PHP"}, "pipUrl": "https://www.ikea.com/ph/en/p/billy-00522047/"}
+        r = laender.parse(it, "ph", "en")
+        self.assertEqual((r["id"], r["no"], r["_lid"]), ("20522046", "20522046", "00522047"))
+        db = {"00522047": {"id": "00522047", "no": "00522047", "status": "active", "ph": [["2026-11-25", 3399.0]], "log": [], "first_seen": "2026-11-25"}}
+        self.assertEqual(laender.migrate_ids(db, [r], "2026-11-30"), 1)
+        self.assertEqual(db["20522046"]["ph"], [["2026-11-25", 3399.0]], "Preisverlauf uebernommen")
+        self.assertEqual(db["00522047"]["status"], "moved", "alter Eintrag bleibt erhalten")
+        self.assertEqual(laender.migrate_ids(db, [r], "2026-11-30"), 0, "nur einmal")

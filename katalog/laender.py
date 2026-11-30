@@ -60,7 +60,27 @@ def parse(it: dict, cc: str, lang: str) -> dict | None:
     r["slug"] = pip                                   # volle Adresse im jeweiligen Land
     r["img"] = img.split("?")[0]
     r["cur"] = (it.get("salesPrice") or {}).get("currencyCode", "")
+    # Manche Länder (z. B. Philippinen, Malaysia) haben eigene örtliche Nummern; verglichen wird über IKEAs weltweite Nummer
+    g = str(it.get("itemNoGlobal") or "")
+    if g.isdigit() and g != r["no"]:
+        r["_lid"], r["no"] = r["id"], g
+        r["id"] = model.item_id(g, it.get("itemType", "ART"))
     return r
+
+
+def migrate_ids(db: dict, items: list[dict], day: str) -> int:
+    """Einträge, die bisher unter der örtlichen Nummer stehen, samt Preisverlauf unter die weltweite Nummer übernehmen.
+    Der alte Eintrag bleibt erhalten und verweist im Protokoll auf den neuen."""
+    n = 0
+    for r in items:
+        lid = r.get("_lid")
+        if not lid or lid not in db or r["id"] in db or db[lid].get("status") == "moved":
+            continue
+        db[r["id"]] = {**db[lid], "id": r["id"], "no": r["no"], "log": list(db[lid].get("log") or []) + [[day, "von " + lid]]}
+        db[lid]["status"] = "moved"
+        db[lid].setdefault("log", []).append([day, "weiter unter " + r["id"]])
+        n += 1
+    return n
 
 
 def measure_country(cc: str, lang: str, workers: int = 3, budget_s: float = 1e9) -> tuple[list[dict], int, bool]:
@@ -158,6 +178,9 @@ def main(argv=None) -> int:
             continue
         db = model.unpack(store.read_bin(f"intl-{cc}.bin"))
         before = len(db)
+        moved = migrate_ids(db, items, now()[:10])
+        if moved:
+            print(f"[laender] {cc}: {moved} Einträge auf IKEAs weltweite Artikelnummer übernommen")
         stats = model.merge(db, items, now()[:10], complete)
         if len(db) < before:
             raise SystemExit(f"Abbruch: {cc} wuerde schrumpfen")

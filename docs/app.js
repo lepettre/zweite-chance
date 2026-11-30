@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.25";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.26";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -526,7 +526,7 @@
       if (grp !== "prod" && a.name !== last) { last = a.name; out += `<div class="tg">${esc(grp === "koll" ? "Kollektion " : "Serie ")}${esc(a.name)}</div>`; }
       out += `<div data-go="#/artikel?id=${encodeURIComponent(a.id)}">${favBtn(a.no, a.name)}${img(bigT(a.thumb))}<div class="n">${esc(a.name)}</div><div class="k">${esc(a.kind)}</div>
         <div class="p">${Math.min(...ps) === Math.max(...ps) ? pr(ps[0]) : `<span class="kd">ab</span> ${pr(Math.min(...ps))}`}</div>
-        <div class="f vh">${vs.length} ${vs.length === 1 ? "Farbe/Größe" : "Farben/Größen"}${total > vs.length ? `, ${total - vs.length} weitere bei IKEA` : ""}${offers ? ` · <b>${offers} in der Fundgrube</b>` : ""}</div></div>`;
+        <div class="f vh">${[vs.length > 1 ? `${vs.length} Farben/Größen${total > vs.length ? `, ${total - vs.length} weitere bei IKEA` : ""}` : total > 1 ? `${total} Farben/Größen bei IKEA` : "", offers ? `<b>${offers} in der Fundgrube</b>` : ""].filter(Boolean).join(" · ")}</div></div>`;
     }
     return `<div class="imgs">${out}</div>`;
   }
@@ -538,6 +538,7 @@
   const sortCtl = (key, kind, def) => { const c = S.ss[key] || {}, k = c.k || def || ""; return `<span class="ssel"><select data-ssel="${key}" aria-label="Sortierung">${k ? "" : `<option value="" selected>Sortierung …</option>`}${SS_L[kind].map(([v, l]) => `<option value="${v}" ${v === k ? "selected" : ""}>${l}</option>`).join("")}</select><button data-srev="${key}" title="Reihenfolge umkehren" aria-label="Reihenfolge umkehren">${c.rev ? "↑" : "↓"}</button></span>`; };
   // sortierbare Tabelle: cols [{k, l, num, fmt, cls, bar, v}], rows = Objekte; Kopf antippen sortiert, nochmal antippen kehrt um
   function stab(id, cols, rows, { def, go, lim = 0, hl, ra } = {}) {
+    cols = cols.filter((x) => !x.num || rows.some((r) => { const v = x.v ? x.v(r) : r[x.k]; return v != null && v !== 0; }));   // Spalten nur mit 0 weglassen
     const c = S.ts[id] || { k: def || cols[1]?.k || cols[0].k, rev: false }, col = cols.find((x) => x.k === c.k) || cols[0], val = (r, x) => (x.v ? x.v(r) : r[x.k]);
     const sorted = rows.slice().sort((a, b) => { const va = val(a, col), vb = val(b, col); const r = col.num ? (vb ?? -Infinity) - (va ?? -Infinity) : String(va ?? "").localeCompare(String(vb ?? ""), "de"); return c.rev ? -r : r; });
     const mx = {}; cols.filter((x) => x.bar).forEach((x) => { mx[x.k] = Math.max(1, ...rows.map((r) => Math.abs(val(r, x)) || 0)); });
@@ -706,24 +707,53 @@
     const N = names.length, ix = new Map(names.map((n, i) => [n, i])), P = names.map((_, i) => ({ x: Math.cos(i * 2.399) * (50 + i * 3), y: Math.sin(i * 2.399) * (50 + i * 3), vx: 0, vy: 0 }));
     for (let it = 0; it < 320; it++) {
       const al = 1 - it / 320;
-      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = Math.max(dx * dx + dy * dy, 25), f = 900 / d2 * al; P[i].vx += dx * f / Math.sqrt(d2); P[i].vy += dy * f / Math.sqrt(d2); P[j].vx -= dx * f / Math.sqrt(d2); P[j].vy -= dy * f / Math.sqrt(d2); }
-      for (const e of edges) { const i = ix.get(e.a), j = ix.get(e.b), dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 60) * 0.02 * al * Math.min(3, 1 + Math.log(e.n)); P[i].vx += dx / d * f; P[i].vy += dy / d * f; P[j].vx -= dx / d * f; P[j].vy -= dy / d * f; }
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) { const dx = P[i].x - P[j].x, dy = P[i].y - P[j].y, d2 = Math.max(dx * dx + dy * dy, 25), f = 2600 / d2 * al; P[i].vx += dx * f / Math.sqrt(d2); P[i].vy += dy * f / Math.sqrt(d2); P[j].vx -= dx * f / Math.sqrt(d2); P[j].vy -= dy * f / Math.sqrt(d2); }
+      for (const e of edges) { const i = ix.get(e.a), j = ix.get(e.b), dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 110) * 0.02 * al * Math.min(3, 1 + Math.log(e.n)); P[i].vx += dx / d * f; P[i].vy += dy / d * f; P[j].vx -= dx / d * f; P[j].vy -= dy / d * f; }
       for (const q of P) { q.vx -= q.x * 0.004 * al; q.vy -= q.y * 0.004 * al; q.x += q.vx; q.y += q.vy; q.vx *= 0.55; q.vy *= 0.55; }
     }
     const out = { names, edges, P, ix, arts }; memo.set("net", out); return out;
   }
+  // Namenswolke: Namen statt Punkte (größer = mehr Artikel), Linien = gemeinsame Artikel. Ziehen verschiebt, Mausrad/zwei Finger zoomen.
   function netSvg() {
     const D = netData(); if (!D.names.length) return `<p class="kd">Noch keine gemeinsamen Artikel erfasst.</p>`;
-    const xs = D.P.map((q) => q.x), ys = D.P.map((q) => q.y), cx = (Math.min(...xs) + Math.max(...xs)) / 2, cy = (Math.min(...ys) + Math.max(...ys)) / 2, ww = Math.max(Math.max(...xs) - Math.min(...xs) + 180, NARROW() ? 420 : 760), hh = Math.max(Math.max(...ys) - Math.min(...ys) + 60, NARROW() ? 300 : 340), x0 = cx - ww / 2, x1 = cx + ww / 2, y0 = cy - hh / 2, y1 = cy + hh / 2;
+    const xs = D.P.map((q) => q.x), ys = D.P.map((q) => q.y), pad = 90;
+    const vb = S.netVB || [Math.min(...xs) - pad, Math.min(...ys) - 40, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 80];
     const sel = S.netSel && D.ix.has(S.netSel) ? S.netSel : null, nb = new Set(sel ? D.edges.filter((e) => e.a === sel || e.b === sel).flatMap((e) => [e.a, e.b]) : []);
-    const mx = Math.max(...D.edges.map((e) => e.n)), w = (n) => 0.8 + 5 * Math.sqrt(n / mx), r = (n) => 3 + Math.sqrt(D.arts.get(n) || 1) * 0.9;
-    const lines = D.edges.map((e) => { const p = D.P[D.ix.get(e.a)], q = D.P[D.ix.get(e.b)], on = sel && (e.a === sel || e.b === sel); return `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" stroke="${on ? "var(--blue)" : "var(--ink)"}" stroke-opacity="${sel ? (on ? 0.9 : 0.06) : 0.25}" stroke-width="${w(e.n).toFixed(2)}"><title>${esc(e.a)} und ${esc(e.b)}: ${e.n} gemeinsame Artikel</title></line>`; }).join("");
-    const nodes = D.names.map((n) => { const q = D.P[D.ix.get(n)], act = n === sel, dim = sel && !nb.has(n); return `<g class="nn" data-net="${esc(n)}" style="cursor:pointer" opacity="${dim ? 0.25 : 1}"><circle cx="${q.x.toFixed(1)}" cy="${q.y.toFixed(1)}" r="${r(n).toFixed(1)}" fill="${act ? "var(--blue)" : "#fff"}" stroke="${act || nb.has(n) ? "var(--blue)" : "var(--ink)"}" stroke-width="1.5"/><text x="${(q.x + r(n) + 3).toFixed(1)}" y="${(q.y + 4).toFixed(1)}" class="${act ? "lab" : ""}">${esc(n)}</text><title>${esc(n)}: ${D.arts.get(n) || 0} Artikel</title></g>`; }).join("");
-    let panel = `<p class="kd">Punkt antippen: Zusammenarbeiten dieser Person hervorheben. Linie: gemeinsame Artikel, dicker = mehr. Punktgröße: Zahl der Artikel.</p>`;
-    if (sel) { const es = D.edges.filter((e) => e.a === sel || e.b === sel); panel = `<div class="netp"><b>${esc(sel)}</b> <span class="kd">${nf(D.arts.get(sel) || 0)} Artikel · ${es.length} Partner</span> <button class="lnk" data-desfilter="${esc(sel)}">im Sortiment</button> ${followBtn("des", sel)} <button class="lnk" data-net="">Auswahl aufheben</button>
-      <div class="tw"><table><tbody>${es.map((e) => { const o = e.a === sel ? e.b : e.a; return `<tr><td><button class="lnk" data-net="${esc(o)}">${esc(o)}</button></td><td class="r tn">${e.n} gemeinsame Artikel</td><td class="kd">${[...e.series].slice(0, 4).map(esc).join(", ")}${e.colls.size ? ` · Kollektion ${[...e.colls].map(esc).join(", ")}` : ""}</td></tr>`; }).join("")}</tbody></table></div></div>`; }
-    return `<div class="net"><svg viewBox="${x0.toFixed(0)} ${y0.toFixed(0)} ${(x1 - x0).toFixed(0)} ${(y1 - y0).toFixed(0)}" width="100%" role="img" aria-label="Netzwerk der Designer">${lines}${nodes}</svg></div>${panel}`;
+    const ed = S.netEdge != null ? D.edges[S.netEdge] : null;
+    const mx = Math.max(...D.edges.map((e) => e.n)), mxA = Math.max(...D.names.map((n) => D.arts.get(n) || 1)), w = (n) => 0.8 + 5 * Math.sqrt(n / mx), fs = (n) => 10 + 13 * Math.sqrt((D.arts.get(n) || 1) / mxA);
+    const on = (e) => (ed ? e === ed : sel ? e.a === sel || e.b === sel : false);
+    const lines = D.edges.map((e, k) => { const p = D.P[D.ix.get(e.a)], q = D.P[D.ix.get(e.b)], hl = on(e), dim = (sel || ed) && !hl;
+      return `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" stroke="${hl ? "var(--blue)" : "var(--ink)"}" stroke-opacity="${dim ? 0.06 : hl ? 0.9 : 0.22}" stroke-width="${w(e.n).toFixed(2)}"/><line class="hit" data-edge="${k}" x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}"><title>${esc(e.a)} und ${esc(e.b)}: ${e.n} gemeinsame Artikel</title></line>`; }).join("");
+    const names = D.names.map((n) => { const q = D.P[D.ix.get(n)], act = n === sel || (ed && (ed.a === n || ed.b === n)), dim = (sel && !nb.has(n)) || (ed && !act);
+      return `<text data-net="${esc(n)}" x="${q.x.toFixed(1)}" y="${(q.y + fs(n) / 3).toFixed(1)}" text-anchor="middle" font-size="${fs(n).toFixed(1)}" class="${act ? "on" : ""}" opacity="${dim ? 0.25 : 1}">${esc(n)}<title>${esc(n)}: ${D.arts.get(n) || 0} Artikel</title></text>`; }).join("");
+    let panel = `<p class="kd">Name antippen: Partner hervorheben. Linie antippen: gemeinsame Artikel zeigen. Ziehen verschiebt, zwei Finger oder Mausrad zoomen.${S.netVB ? ` <button class="lnk" data-netreset>Ansicht zurücksetzen</button>` : ""}</p>`;
+    if (ed) {
+      const its = ed.ids.map((id) => S.kat.byId.get(id)).filter(Boolean);
+      panel = `<div class="netp"><b>${esc(ed.a)} und ${esc(ed.b)}</b> <span class="kd">${ed.n} gemeinsame Artikel</span> <button class="lnk" data-edge="">schließen</button>${tiles(its.slice(0, 60), false)}</div>`;
+    } else if (sel) {
+      const es = D.edges.filter((e) => e.a === sel || e.b === sel);
+      panel = `<div class="netp"><b>${esc(sel)}</b> <span class="kd">${nf(D.arts.get(sel) || 0)} Artikel · ${es.length} Partner</span> <button class="lnk" data-desfilter="${esc(sel)}">im Sortiment</button> ${followBtn("des", sel)} <button class="lnk" data-net="">Auswahl aufheben</button>
+        <div class="tw"><table><tbody>${es.map((e) => { const o = e.a === sel ? e.b : e.a; return `<tr><td><button class="lnk" data-net="${esc(o)}">${esc(o)}</button></td><td class="r tn"><button class="lnk" data-edge="${D.edges.indexOf(e)}">${e.n} gemeinsame Artikel</button></td><td class="kd">${[...e.series].slice(0, 4).map(esc).join(", ")}</td></tr>`; }).join("")}</tbody></table></div></div>`;
+    }
+    return `<div class="net"><svg id="netsvg" viewBox="${vb.map((v) => v.toFixed(1)).join(" ")}" width="100%" role="img" aria-label="Designer und ihre Zusammenarbeiten">${lines}${names}</svg></div>${panel}`;
   }
+  // Verschieben und Zoomen der Namenswolke ohne Neuzeichnen
+  (() => {
+    const pts = new Map(); let start = null, moved = false;
+    const svgOf = (e) => e.target.closest && e.target.closest("#netsvg");
+    const vbOf = (svg) => svg.getAttribute("viewBox").split(" ").map(Number);
+    const setVB = (svg, vb) => { svg.setAttribute("viewBox", vb.map((v) => v.toFixed(1)).join(" ")); S.netVB = vb; };
+    const zoomAt = (svg, f, cx, cy) => { const r = svg.getBoundingClientRect(), vb = vbOf(svg), px = vb[0] + (cx - r.left) / r.width * vb[2], py = vb[1] + (cy - r.top) / r.height * vb[3], w = Math.min(6000, Math.max(120, vb[2] * f)), h = vb[3] * (w / vb[2]); setVB(svg, [px - (px - vb[0]) * (w / vb[2]), py - (py - vb[1]) * (h / vb[3]), w, h]); };
+    document.addEventListener("pointerdown", (e) => { const svg = svgOf(e); if (!svg) return; pts.set(e.pointerId, [e.clientX, e.clientY]); start = { vb: vbOf(svg), x: e.clientX, y: e.clientY, d: null }; moved = false; });
+    document.addEventListener("pointermove", (e) => { if (!pts.has(e.pointerId)) return; const svg = $("#netsvg"); if (!svg) return; pts.set(e.pointerId, [e.clientX, e.clientY]); const r = svg.getBoundingClientRect();
+      if (pts.size === 2) { const [a, b] = [...pts.values()], d = Math.hypot(a[0] - b[0], a[1] - b[1]); if (start.d == null) start.d = d; else { zoomAt(svg, start.d / d, (a[0] + b[0]) / 2, (a[1] + b[1]) / 2); start.d = d; } moved = true; e.preventDefault(); return; }
+      const dx = e.clientX - start.x, dy = e.clientY - start.y; if (Math.abs(dx) + Math.abs(dy) > 4) moved = true; if (!moved) return;
+      setVB(svg, [start.vb[0] - dx / r.width * start.vb[2], start.vb[1] - dy / r.height * start.vb[3], start.vb[2], start.vb[3]]); e.preventDefault(); }, { passive: false });
+    const end = (e) => { pts.delete(e.pointerId); if (pts.size < 2 && start) start.d = null; };
+    document.addEventListener("pointerup", end); document.addEventListener("pointercancel", end);
+    document.addEventListener("click", (e) => { if (moved && svgOf(e)) { e.stopPropagation(); e.preventDefault(); moved = false; } }, true);
+    document.addEventListener("wheel", (e) => { const svg = svgOf(e); if (!svg) return; e.preventDefault(); zoomAt(svg, e.deltaY > 0 ? 1.12 : 1 / 1.12, e.clientX, e.clientY); }, { passive: false });
+  })();
   // Kompakte Erkenntnis-Karte: Titel, wenige konkrete Artikel, Link zu allen
   const card = (title, kd, rows, more) => (!rows.length ? "" : `<div class="card"><div class="ch"><b>${title}</b><span class="kd">${kd}</span></div>${rows.length ? rows.map((r) => `<div class="cr" data-go="${esc(r.go)}">${r.img ? img(r.img) : "<span></span>"}<span class="cn">${r.l}</span><span class="cv tn">${r.v}</span></div>`).join("") : `<p class="kd">Keine.</p>`}${more ? `<button class="lnk" ${more}>alle zeigen</button>` : ""}</div>`);
   function pageAna(b) {
@@ -821,6 +851,8 @@
       if (R) {
         const cats = tops.filter((t) => act.some((a) => a.top === t)), rows = R.st.map((s) => { const known = act.filter((a) => carries(a, s.id) !== null); return { id: s.id, m: s.name, all: known.length ? known.filter((a) => carries(a, s.id)).length / known.length : 0, c: cats.map((t) => { const l = known.filter((a) => a.top === t); return l.length ? l.filter((a) => carries(a, s.id)).length / l.length : 0; }) }; });
         rows.sort(S.heatSort === "name" ? (a, b2) => a.m.localeCompare(b2.m, "de") : (a, b2) => b2.all - a.all);
+        const keepC = cats.map((_, i) => rows.some((r) => Math.round(r.c[i] * 100) > 0));     // Bereiche, die kein Markt führt (nur 0), weglassen
+        cats.splice(0, cats.length, ...cats.filter((_, i) => keepC[i])); rows.forEach((r) => { r.c = r.c.filter((_, i) => keepC[i]); });
         const colr = (v) => `color-mix(in srgb, var(--ink) ${Math.round(v * 55)}%, #fff)`;
         heat = `<div class="sec"><div class="h"><h2>Welcher Markt führt wie viel?</h2><span class="kd">Anteil der Artikel je Bereich in % · dunkler = mehr</span><span class="seg"><button data-heat="anteil" aria-pressed="${S.heatSort !== "name"}">nach Anteil</button><button data-heat="name" aria-pressed="${S.heatSort === "name"}">nach Name</button></span></div>
           <div class="tw"><table class="heat"><thead><tr><th>Markt</th><th>gesamt</th>${cats.map((t) => `<th>${esc(t)}</th>`).join("")}</tr></thead><tbody>${rows.map((r) => `<tr data-go="#/markt?id=${encodeURIComponent(r.id)}" class="${isMine(r.id) ? "me" : ""}"><td class="n">${esc(r.m)}</td><td class="c" style="background:${colr(r.all)};color:${r.all > 0.75 ? "#fff" : "var(--ink2)"}">${Math.round(r.all * 100)}</td>${r.c.map((v) => `<td class="c" style="background:${colr(v)};color:${v > 0.75 ? "#fff" : "var(--ink2)"}">${Math.round(v * 100)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>
@@ -1071,7 +1103,7 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); a.download = `zweite-chance_${tab === "fund" ? "fundgrube" : "sortiment"}_${TODAY}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("button,[data-go],[data-runsearch],th[data-sortby],th[data-ts],label[data-addk],[data-intl],[data-bund],[data-href],[data-net]");
+    const t = e.target.closest("button,[data-go],[data-runsearch],th[data-sortby],th[data-ts],label[data-addk],[data-intl],[data-bund],[data-href],[data-net],[data-edge],[data-netreset]");
     if (S.open && !e.target.closest(".pop") && !(t && t.dataset.pop)) { S.open = null; S.sq = {}; if (!t) return rerender(); }
     if (!t || t.tagName === "A") return;
     const d = t.dataset, tab = tabKey();
@@ -1098,7 +1130,9 @@
     if (d.untok) { if (d.untok === "q") setF(tab, "q", ""); else { const cur = S.f[tab][d.untok]; setF(tab, d.untok, Array.isArray(cur) ? cur.filter((x) => x !== d.v) : null); } return rerender(); }
     if (d.reset) { setF(tab, d.reset, null); S.open = null; return rerender(); }
     if (d.more) { S.more[d.more] = !S.more[d.more]; return rerender(); }
-    if (d.net !== undefined) { S.netSel = d.net || null; return rerender(); }
+    if (d.net !== undefined) { S.netSel = d.net || null; S.netEdge = null; return rerender(); }
+    if (d.edge !== undefined) { S.netEdge = d.edge === "" ? null : +d.edge; return rerender(); }
+    if (d.netreset !== undefined) { S.netVB = null; return rerender(); }
     if (d.bund) { S.more["b" + d.bund] = !S.more["b" + d.bund]; return rerender(); }
     if (d.vk) { S.view[d.vk] = d.vv; lsSet(LS.view, S.view); return rerender(); }
     if (d.gal) { const b = $("#bigimg img"); if (b) b.src = d.gal; t.parentElement.querySelectorAll("button").forEach((x) => x.setAttribute("aria-pressed", x === t)); return; }
