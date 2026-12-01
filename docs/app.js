@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.31";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.32";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -296,6 +296,7 @@
       { k: "gemerkt", g: "Was", l: "Nur gemerkte Artikel", t: "toggle", txt: "nur gemerkte Artikel", test: (o) => FAVS().has(o.no) },
       { k: "rabatt", g: "Preis", l: "Rabatt", pre: "mit", t: "single", opts: [["30", "mind. 30 % Rabatt"], ["40", "mind. 40 % Rabatt"], ["50", "mind. 50 % Rabatt"]], test: (o, v) => (o.disc ?? 0) >= +v },
       { k: "seit", g: "Zeit", l: "Eingestellt", pre: "eingestellt", t: "single", opts: [["1", "heute"], ["3", "in den letzten 3 Tagen"], ["7", "in den letzten 7 Tagen"], ["30", "in den letzten 30 Tagen"]], test: (o, v) => !o.base && o.age < +v },
+      { k: "des", g: "Was", l: "Designer", pre: "von", need: "F", t: "multi", get: (o) => (o.art ? S.facets.ppl.get(o.art.id) || (S.facets.by.has(o.art.id) ? ["ohne Namen (IKEA of Sweden)"] : ["noch unbekannt"]) : ["noch unbekannt"]), ord: (a, b) => ((a.startsWith("ohne") || a.startsWith("noch")) - (b.startsWith("ohne") || b.startsWith("noch"))) || ZC.sortByLast(a, b), search: true },
       { k: "besuch", g: "Zeit", l: "Neu seit letztem Besuch", t: "toggle", txt: "neu seit meinem letzten Besuch", test: (o) => isNewV(o) },
     ],
     sort: [
@@ -477,7 +478,7 @@
     const sum = cheap.length ? `ab <b>${eur(best.eur)}</b> in ${esc(CN(best.c.cc))} <span class="dn">−${Math.abs(d)} %</span> · ${cheap.length} von ${ab.length} Ländern günstiger` : `in keinem von ${ab.length} Ländern günstiger`;
     return `<details class="ih" ${innerWidth >= 820 ? "open" : ""}><summary><span class="kd">Andere Länder</span> ${sum}</summary><div class="ihl">${ab.map((x) => { const p = pc(x); return `<span title="${esc(CN(x.c.cc))}${x.c.cur !== "EUR" ? `: ${esc(local(x.c, x.v))}` : ""}"><b>${esc(x.c.cc.toUpperCase())}</b> ${eur0(x.eur)} <i class="${p < 0 ? "dn" : p > 0 ? "up" : ""}">${p === 0 ? "gleich" : `${p > 0 ? "+" : "−"}${Math.abs(p)} %`}</i></span>`; }).join("")}<span class="kd">Preis in Euro (EZB-Kurs) · Abweichung zum Preis in Deutschland</span></div></details>`;
   }
-  const img = (src, alt = "") => (src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async">` : "");
+  const img = (src, alt = "") => (src ? `<img src="${esc(src)}" alt="${esc(alt)}" loading="lazy" decoding="async">` : `<span class="noimg" aria-hidden="true"></span>`);
   const fundHint = (a) => { const n = fundNow().get(a.no); return n ? `<span class="fh"><b>${n.length} ${n.length === 1 ? "Angebot" : "Angebote"}</b> ab ${eur(Math.min(...n.map((o) => o.price)))}</span>` : ""; };
   const mineB = (o) => (isMine(o.mid) ? `<b>${esc(o.market)}</b>` : esc(o.market));
   const shortKind = (o) => (o.art ? o.art.kind : String(o.product_description || "").split(",")[0].slice(0, 48));
@@ -567,9 +568,51 @@
     return `<h2 style="margin:18px 0 0;font-size:22px">Bausteine</h2><p class="kd">Alle Bausteine der Revision mit echten Daten. Diese Seite ist nur zur Durchsicht.</p>
       <p class="kd" style="margin-top:20px">B5 Kachelband mit B1 Artikelkacheln</p>${band("Preisänderungen", "letzte Änderungen", chg.map((x) => cellA(x, chgTxt(x))), `data-go="#/sortiment"`)}
       <p class="kd" style="margin-top:20px">B5 Kachelband mit B2 Angebotskacheln (gleiche Artikel gebündelt)</p>${band("Neu in der Fundgrube", "neueste zuerst", og.map(cellO), `data-go="#/fundgrube"`)}
-      <p class="kd" style="margin-top:20px">B3 Gruppenkarten</p><div class="band gb">${top.map((p) => gcard(p.name, `${nf(p.n)} Artikel`, items.find((x) => (F.ppl.get(x.id) || []).includes(p.name) && x.thumb)?.thumb, `#/sortiment?des=${encodeURIComponent(p.name)}`)).join("")}</div>
+      <p class="kd" style="margin-top:20px">B3 Gruppenkarten</p><div class="band gb">${top.map((p) => gcard(p.name, `${nf(p.n)} Artikel`, items.find((x) => (F.ppl.get(x.id) || []).includes(p.name) && x.thumb)?.thumb, `#/gruppe?t=des&n=${encodeURIComponent(p.name)}`)).join("")}</div>
       <p class="kd" style="margin-top:20px">B9 Hinweiszeilen</p><div style="max-width:560px">${hintRow("Fundgrube", `<b>${nf(fa.length)} Angebote</b> in ${storeList().length} Märkten`, "ansehen", "#/fundgrube")}${hintRow("Sortiment", `${nf(items.length)} Artikel`, "ansehen", "#/sortiment")}</div>
       <p class="kd" style="margin-top:20px">B4 Kennzahlen</p><div class="nums"><div><b class="tn">${nf(items.length)}</b><span>Artikel im Sortiment</span></div><div><b class="tn">${nf(fa.length)}</b><span>Angebote in der Fundgrube</span></div><div><b class="tn">${nf(F?.persons?.length || 0)}</b><span>Designer</span></div><div><b class="tn">${nf(storeList().length)}</b><span>Märkte</span></div></div>`;
+  }
+  // Gruppenseite (Muster: Designer): Kopf mit Kennzahlen, Fundgrube-Link, Bänder, alle Artikel als Kacheln oder Liste
+  function pageGroup(t, n) {
+    const F = S.facets, has = (a) => t === "des" ? (F.ppl.get(a.id) || []).includes(n) : t === "serie" ? seriesOf(a) === n : a.coll === n;
+    const all = S.kat.items.filter((a) => !a.stub && has(a)), act = all.filter((a) => !a.gone), gone = all.length - act.length;
+    if (!all.length) return `<button class="back" data-back>← zurück</button><div class="empty">Zu ${esc(n)} ist kein Artikel erfasst.</div>`;
+    const offs = FA().filter((o) => o.art && has(o.art)), ps = act.map((a) => a.price), firsts = all.map((a) => day(a.first)).filter(Boolean).sort();
+    const prodGroups = (l) => { const m = new Map(); for (const a of l) m.set(a.pk, [...(m.get(a.pk) || []), a]); return [...m.values()]; };
+    const newL = act.filter((a) => a.first).sort((x, y) => day(y.first).localeCompare(day(x.first)));
+    const chgL = act.filter((a) => lastChg(a)).sort((x, y) => lastChg(y).d.localeCompare(lastChg(x).d));
+    const chgTxt = (x) => { const c = lastChg(x); return `<span class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span> am ${fS(c.d)}`; };
+    const one = (l) => prodGroups(l).map((vs) => vs[0]);
+    const showGone = S.more["grp-gone"], list = ssort(showGone ? all : act, "grp-all", "sort", "name"), lim = S.more["grp-all"] ? list.length : 48;
+    const fundGo = `data-go="#/fundgrube" data-pre="${t === "des" ? "des" : "q"}:${esc(n)}"`;
+    const label = t === "des" ? "Designer" : t === "serie" ? "Serie" : "Kollektion";
+    return `<button class="back" data-back>← zurück</button><div class="crumb">${label}</div><h1 style="margin:2px 0 14px">${esc(n)}</h1>
+      <div class="nums"><div><b class="tn">${nf(act.length)}</b><span>Artikel im Sortiment</span></div><div><b class="tn">${nf(new Set(act.map((a) => t === "serie" ? a.kind : a.name)).size)}</b><span>${t === "serie" ? "Produkte" : "Serien"}</span></div><div><b class="tn">${!ps.length ? "–" : Math.min(...ps) === Math.max(...ps) ? eur0(ps[0]) : `${eur0(Math.min(...ps))} – ${eur0(Math.max(...ps))}`}</b><span>Preise im Sortiment</span></div><div><b class="tn">${nf(gone)}</b><span>ausgelistet seit Beginn</span></div></div>
+      <div style="max-width:640px;margin-top:6px">${hintRow("Fundgrube", offs.length ? `<b>${nf(offs.length)} Angebote</b> in ${new Set(offs.map((o) => o.mid)).size} Märkten` : "gerade kein Angebot", offs.length ? "ansehen" : "", "#/fundgrube").replace(`data-go="#/fundgrube"`, fundGo)}${firsts.length ? hintRow("Im Sortiment", `erster neuer Artikel am ${fD(firsts[0])}, zuletzt am ${fD(firsts[firsts.length - 1])}`) : ""}</div>
+      ${newL.length ? band("Neu im Sortiment", "neueste zuerst", one(newL).map((x) => cellA(x, `neu am ${fS(day(x.first))}`))) : ""}
+      ${chgL.length ? band("Preisänderungen", "letzte zuerst", one(chgL).map((x) => cellA(x, chgTxt(x)))) : ""}
+      <section class="sec"><div class="h"><h2>Alle Artikel</h2><span class="kd">${nf(list.length)} Artikel${showGone ? " mit ausgelisteten" : ""}</span>${sortCtl("grp-all", "sort", "name")}${gone ? `<button class="lnk" data-more="grp-gone">${showGone ? "ohne ausgelistete" : `auch ${nf(gone)} ausgelistete`}</button>` : ""}${vsw("grp")}</div>
+        ${VK("grp") ? tilesGrouped(list.slice(0, lim), "prod") : rowsSort(list.slice(0, lim), "aus", false)}
+        ${list.length > 48 ? `<button class="lnk" data-more="grp-all">${S.more["grp-all"] ? "weniger" : `alle ${nf(list.length)} zeigen`}</button>` : ""}</section>`;
+  }
+  // Land: gleicher Aufbau wie die Gruppenseiten
+  function pageLand(cc) {
+    const I = S.intl, c = I?.countries.find((x) => x.cc === cc);
+    if (!c) return `<button class="back" data-back>← zurück</button><div class="empty">Für dieses Land gibt es noch keine Daten.</div>`;
+    const col = I.p[cc] || [], both = [], only = [];
+    I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) { const e = toEur(c, v); if (e != null && a.price) both.push({ a, v, e, r: e / a.price }); } else if (!S.gapIds?.has(id)) only.push([id, v]); });
+    const idx = qn(both.map((x) => x.r), 0.5), cheap = both.filter((x) => x.r < 0.95).sort((x, y) => x.r - y.r), dear = both.filter((x) => x.r > 1.05).sort((x, y) => y.r - x.r);
+    const ex = (x) => `dort ${eur(x.e)} <span class="${x.r < 1 ? "dn" : "up"}">${x.r < 1 ? "−" : "+"}${Math.abs(Math.round((x.r - 1) * 100))} %</span>`;
+    const lim = S.more["land-only"] ? only.length : 48, part = only.slice(0, lim);
+    return `<button class="back" data-back>← zurück</button><div class="crumb">Land</div><h1 style="margin:2px 0 14px">${esc(CN(cc))} <small>${esc(c.cur)}</small></h1>
+      <div class="nums"><div><b class="tn">${nf(both.length + only.length)}</b><span>Artikel erfasst</span></div><div><b class="tn">${nf(both.length)}</b><span>auch in Deutschland</span></div><div><b class="tn">${nf(only.length)}</b><span>nur dort</span></div><div><b class="tn ${idx < 1 ? "dn" : "up"}">${idx == null ? "–" : `${Math.round(idx * 100)} %`}</b><span>Preisniveau (Deutschland = 100 %)</span></div></div>
+      <div style="max-width:640px;margin-top:6px">${hintRow("Stand", `erfasst am ${fD(day(c.updated))}, Preise in Euro nach EZB-Kurs`)}</div>
+      ${cheap.length ? band("Günstiger als in Deutschland", `${nf(cheap.length)} Artikel · größter Abstand zuerst`, cheap.map((x) => cellA(x.a, ex(x)))) : ""}
+      ${dear.length ? band("Teurer als in Deutschland", `${nf(dear.length)} Artikel · größter Abstand zuerst`, dear.map((x) => cellA(x.a, ex(x)))) : ""}
+      <section class="sec"><div class="h"><h2>Nur dort, nicht in Deutschland</h2><span class="kd">${nf(only.length)} Artikel</span>${vsw("land")}</div>
+        ${VK("land") ? `<div class="imgs">${part.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<div ${x[4] ? `data-href="${esc(x[4])}"` : ""}>${img(x[2] ? `${x[2]}?f=xs` : "")}<div class="n">${esc(x[0])}</div><div class="k">${esc(x[1])}</div><div class="p">${local(c, v)}${toEur(c, v) != null && c.cur !== "EUR" ? ` <span class="kd">${eur(toEur(c, v))}</span>` : ""}</div></div>`; }).join("")}</div>`
+          : `<div class="tw"><table><tbody>${part.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<tr ${x[4] ? `data-href="${esc(x[4])}"` : ""}><td class="im">${img(x[2] ? `${x[2]}?f=xs` : "")}</td><td><div class="nm">${esc(x[0])} <span style="font-weight:400">${esc(x[1])}</span></div><div class="kd">${esc((x[5] || "").split(" › ").slice(0, 2).join(" › "))}</div></td><td class="r tn">${local(c, v)}</td></tr>`; }).join("")}</tbody></table></div>`}
+        ${only.length > 48 ? `<button class="lnk" data-more="land-only">${S.more["land-only"] ? "weniger" : `alle ${nf(only.length)} zeigen`}</button>` : ""}</section>`;
   }
   const moreBtn = (n) => (n > S.shown ? `<p><button class="btn" data-showmore>${nf(Math.min(150, n - S.shown))} weitere zeigen (${nf(n - S.shown)} übrig)</button></p>` : "");
 
@@ -646,8 +689,8 @@
       <dl class="kv">${extra}<dt>Design</dt><dd>${people.length && !IOS.test(people[0]) ? people.map((n) => `<button class="lnk" data-desfilter="${esc(n)}">${esc(n)}</button> ${followBtn("des", n)}`).join(", ") + (D?.designer && people.join("/") !== D.designer ? ` <span class="kd">(bei IKEA: ${esc(D.designer)})</span>` : "") : dOk ? "<span class='kd'>kein Name genannt (IKEA of Sweden)</span>" : D ? "<span class='kd'>wird neu geprüft</span>" : "<span class='kd'>noch nicht abgerufen</span>"}</dd>
         ${D?.material ? `<dt>Material</dt><dd>${esc(D.material)}</dd>` : ""}<dt>Farbe/Größe</dt><dd>${esc(ausOf(a) || "–")}${a.nvar > 1 ? ` <span class="kd">· ${a.nvar} Farben/Größen insgesamt</span>` : ""}</dd>${D && (D.w || D.h || D.d) ? `<dt>Maße</dt><dd>${esc([D.w && `B ${D.w}`, D.h && `H ${D.h}`, D.d && `T ${D.d}`].filter(Boolean).join(" · "))}</dd>` : ""}
         <dt>Kategorie</dt><dd><button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top] }))}">${esc(a.top)}</button>${a.sub ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub] }))}">${esc(a.sub)}</button>` : ""}${a.sub2 ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub], sub2: [a.sub2] }))}">${esc(a.sub2)}</button>` : ""}</dd>
-        <dt>Serie</dt><dd><button class="lnk" data-crumb="${esc(JSON.stringify({ q: seriesOf(a) }))}">${esc(seriesOf(a))}</button> ${followBtn("serie", seriesOf(a))}</dd>
-        ${a.coll ? `<dt>Kollektion</dt><dd><button class="lnk" data-crumb="${esc(JSON.stringify({ coll: [a.coll], stand: "auch" }))}">${esc(a.coll)}</button> ${followBtn("koll", a.coll)}</dd>` : ""}
+        <dt>Serie</dt><dd><button class="lnk" data-go="#/gruppe?t=serie&n=${encodeURIComponent(seriesOf(a))}">${esc(seriesOf(a))}</button> ${followBtn("serie", seriesOf(a))}</dd>
+        ${a.coll ? `<dt>Kollektion</dt><dd><button class="lnk" data-go="#/gruppe?t=koll&n=${encodeURIComponent(a.coll)}">${esc(a.coll)}</button> ${followBtn("koll", a.coll)}</dd>` : ""}
         <dt>Preis im Sortiment</dt><dd>${eur(a.price)}${a.prev ? ` <span class="kd">vorher ${eur(a.prev)}</span>` : ""}</dd>
         <dt>Bewertung</dt><dd>${a.rcount ? `${String(a.rating).replace(".", ",")} von 5 · ${nf(a.rcount)} Stimmen` : "–"}</dd><dt>Im Sortiment</dt><dd>${a.first ? `seit ${fD(day(a.first))}` : "schon vor Beginn der Erfassung"}${a.gone ? ` · <span class="up">ausgelistet am ${fD(day(a.gone))}</span>` : ""}${a.last && !a.gone ? " · <b>letzte Chance</b>" : ""}</dd>
         ${S.rng ? `<dt>Märkte</dt><dd>${a.nMk != null ? `${a.nMk} von ${a.nKn}` : "noch nicht gemessen"}${MINE().length ? (missMine.length ? ` · <span class="up">fehlt in ${esc(missMine.map(nameOf).join(", "))}</span>` : " · in deinen Märkten") : ""}</dd>` : ""}</dl>`;
@@ -704,7 +747,7 @@
       <div class="sec"><div class="h"><h2>Dieser Artikel in der Fundgrube</h2><span class="kd">${all.length + 1} Angebote · ${new Set([o, ...all].map((x) => x.mid)).size} Märkte${S.repo.archive ? "" : " · Archiv lädt"}</span>${all.length ? sortCtl("art-off", "fund") + vsw("art") : ""}</div>${timeline(a, [o, ...all])}${all.length ? offList(ssort(all, "art-off", "fund"), "art", false) : ""}</div>`;
   }
   function pageMarket(id) {
-    const name = nameOf(id), fa = FA().filter((o) => o.mid === id), items = S.kat.items.filter((a) => !a.stub && !a.gone), R = S.rng, s = R?.byId[id];
+    const name = nameOf(id), fa = FA().filter((o) => o.mid === id), fh = () => `<div style="max-width:640px;margin-top:6px">${hintRow("Fundgrube", fa.length ? `<b>${nf(fa.length)} Angebote</b> hier` : "gerade kein Angebot", fa.length ? "ansehen" : "", "#/fundgrube").replace(`data-go="#/fundgrube"`, `data-go="#/fundgrube" data-pre="markt:${esc(id)}"`)}</div>`, items = S.kat.items.filter((a) => !a.stub && !a.gone), R = S.rng, s = R?.byId[id];
     let top = "";
     if (s) {
       const carr = items.filter((a) => carries(a, id)), share = carr.length / Math.max(1, items.filter((a) => carries(a, id) !== null).length);
@@ -714,12 +757,12 @@
       const onlyHere = items.filter((a) => carries(a, id) && carries(a, cmp) === false), onlyThere = items.filter((a) => carries(a, id) === false && carries(a, cmp));
       const tops = [...new Set(items.map((a) => a.top))];
       top = `<div class="nums"><div><b class="tn">${Math.round(share * 100)} %</b><span>des Sortiments (${nf(carr.length)} Artikel)</span></div><div><b class="tn">${rank}.</b><span>von ${R.st.length} Märkten nach Sortimentsbreite</span></div><div><b class="tn">${nf(fa.length)}</b><span>Angebote in der Fundgrube</span></div><div><b class="tn">${nf(fa.filter((o) => !o.base && o.age < 7).length)}</b><span>neue Angebote in 7 Tagen</span></div></div>
-        <div class="sec"><div class="h"><h2>Bereiche</h2><span class="kd">Anteil der Artikel, die dieser Markt führt · Fundgrube aktuell</span></div>${stab("mkb", [{ k: "t", l: "Bereich" }, { k: "p", l: "führt", num: 1, bar: 1, fmt: (v) => `${v} %` }, { k: "n", l: "Artikel hier", num: 1, fmt: (v, r) => `${nf(v)} von ${nf(r.of)}`, cls: "hide" }, { k: "f", l: "Fundgrube", num: 1, fmt: nf }], tops.map((t) => { const l = items.filter((a) => a.top === t && carries(a, id) !== null), h = l.filter((a) => carries(a, id)).length; return { t, p: l.length ? Math.round(h / l.length * 100) : 0, n: h, of: l.length, f: fa.filter((o) => o.top === t).length }; }).filter((r) => r.of || r.f), { def: "p" })}</div>
+        ${fh()}<div class="sec"><div class="h"><h2>Bereiche</h2><span class="kd">Anteil der Artikel, die dieser Markt führt · Fundgrube aktuell</span></div>${stab("mkb", [{ k: "t", l: "Bereich" }, { k: "p", l: "führt", num: 1, bar: 1, fmt: (v) => `${v} %` }, { k: "n", l: "Artikel hier", num: 1, fmt: (v, r) => `${nf(v)} von ${nf(r.of)}`, cls: "hide" }, { k: "f", l: "Fundgrube", num: 1, fmt: nf }], tops.map((t) => { const l = items.filter((a) => a.top === t && carries(a, id) !== null), h = l.filter((a) => carries(a, id)).length; return { t, p: l.length ? Math.round(h / l.length * 100) : 0, n: h, of: l.length, f: fa.filter((o) => o.top === t).length }; }).filter((r) => r.of || r.f), { def: "p" })}</div>
         <div class="cols2"><div class="sec"><div class="h"><h2>Fehlt hier, gibt es fast überall</h2><span class="kd">${nf(missing.length)} Artikel · in mind. 80 % der Märkte</span>${sortCtl("mk-miss", "sort", "verb")}${vsw("markt")}</div>${missing.length ? artList(ssort(missing, "mk-miss", "sort").slice(0, 60), "markt") : `<p class="kd">Nichts.</p>`}</div>
         <div class="sec"><div class="h"><h2>Gibt es hier, aber kaum anderswo</h2><span class="kd">${nf(rare.length)} Artikel · höchstens 3 Märkte</span>${sortCtl("mk-rare", "sort", "verb")}${vsw("markt")}</div>${rare.length ? artList(ssort(rare, "mk-rare", "sort").slice(0, 60), "markt") : `<p class="kd">Nichts.</p>`}</div></div>
         <div class="sec"><div class="h"><h2>Vergleich mit <select id="cmp" data-cmp style="font:inherit;font-weight:700;border:0;border-bottom:2px solid var(--blue);color:var(--blue);background:none">${R.st.filter((x) => x.id !== id).sort((a, b) => a.name.localeCompare(b.name, "de")).map((x) => `<option value="${esc(x.id)}" ${x.id === cmp ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></h2><span class="kd">${nf(onlyHere.length)} nur hier · ${nf(onlyThere.length)} nur dort</span>${sortCtl("mk-cmp", "sort", "name")}${vsw("markt")}</div><div class="two"><div><p class="sub">nur in ${esc(name)}</p>${onlyHere.length ? (VK("markt") ? tiles(ssort(onlyHere, "mk-cmp", "sort").slice(0, 40), false) : mini(ssort(onlyHere, "mk-cmp", "sort").slice(0, 40))) : "<p class='kd'>–</p>"}</div><div><p class="sub">nur in ${esc(nameOf(cmp))}</p>${onlyThere.length ? (VK("markt") ? tiles(ssort(onlyThere, "mk-cmp", "sort").slice(0, 40), false) : mini(ssort(onlyThere, "mk-cmp", "sort").slice(0, 40))) : "<p class='kd'>–</p>"}</div></div></div>`;
-    } else top = `<p class="kd">Sortiment dieses Markts noch nicht gemessen.</p>`;
-    return `<button class="back" data-back>← zurück</button><h1>${esc(name)}${isMine(id) ? `<small>einer deiner Märkte</small>` : ""}</h1>${top}
+    } else top = `<p class="kd">Sortiment dieses Markts noch nicht gemessen.</p>${fh()}`;
+    return `<button class="back" data-back>← zurück</button><div class="crumb">Markt</div><h1 style="margin:2px 0 14px">${esc(name)}${isMine(id) ? `<small>einer deiner Märkte</small>` : ""}</h1>${top}
       <div class="sec"><div class="h"><h2>Fundgrube hier</h2><button data-go="#/fundgrube" data-pre="markt:${esc(id)}">alle mit Filter öffnen</button>${sortCtl("mk-fund", "fund", "neu")}${vsw("markt")}</div>${offList(groupsOf(ssort(fa, "mk-fund", "fund", "neu")).slice(0, 12).flat(), "markt")}</div>`;
   }
   // Designer-Netzwerk: Personen als Punkte, Linie = gemeinsame Artikel (dicker = mehr). Anordnung einmal berechnet (Kräfte-Simulation).
@@ -771,7 +814,7 @@
       panel = `<div class="netp"><b>${esc(ed.a)} und ${esc(ed.b)}</b> <span class="kd">${ed.n} gemeinsame Artikel</span> <button class="lnk" data-edge="">schließen</button>${tiles(its.slice(0, 60), false)}</div>`;
     } else if (sel) {
       const es = D.edges.filter((e) => e.a === sel || e.b === sel);
-      panel = `<div class="netp"><b>${esc(sel)}</b> <span class="kd">${nf(D.arts.get(sel) || 0)} Artikel · ${es.length} Partner</span> <button class="lnk" data-desfilter="${esc(sel)}">im Sortiment</button> ${followBtn("des", sel)} <button class="lnk" data-net="">Auswahl aufheben</button>
+      panel = `<div class="netp"><b>${esc(sel)}</b> <span class="kd">${nf(D.arts.get(sel) || 0)} Artikel · ${es.length} Partner</span> <button class="lnk" data-desfilter="${esc(sel)}">Seite öffnen</button> ${followBtn("des", sel)} <button class="lnk" data-net="">Auswahl aufheben</button>
         <div class="tw"><table><tbody>${es.map((e) => { const o = e.a === sel ? e.b : e.a; return `<tr><td><button class="lnk" data-net="${esc(o)}">${esc(o)}</button></td><td class="r tn"><button class="lnk" data-edge="${D.edges.indexOf(e)}">${e.n} gemeinsame Artikel</button></td><td class="kd">${[...e.series].slice(0, 4).map(esc).join(", ")}</td></tr>`; }).join("")}</tbody></table></div></div>`;
     }
     return `<div class="net"><svg id="netsvg" viewBox="${vb.map((v) => v.toFixed(1)).join(" ")}" width="100%" role="img" aria-label="Designer und ihre Zusammenarbeiten">${lines}${names}</svg></div>${panel}`;
@@ -843,15 +886,15 @@
       const rows = [...m].map(([n, l]) => { const la = l.filter((a) => !a.gone), ps = la.map((a) => a.price); return { n, l, art: la.length, prod: new Set(la.map((a) => a.pk)).size, neu: l.filter((a) => a.first).length, weg: l.filter((a) => a.gone).length, lo: ps.length ? Math.min(...ps) : null, hi: ps.length ? Math.max(...ps) : null, top: la[0]?.top || l[0].top, img: (la.find((a) => a.thumb) || l[0]).thumb }; }).filter((r) => r.l.length > 1 || r.art);
       const moving = rows.filter((r) => r.neu + r.weg && r.l.length > 1).sort((a, b2) => b2.neu + b2.weg - (a.neu + a.weg)).slice(0, 6);
       body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:70ch">Eine Serie sind alle Artikel mit demselben IKEA-Namen, etwa STOCKHOLM, auch über mehrere Kollektionen hinweg.</p>
-        <div class="sec"><div class="h"><h2>Alle Serien</h2><span class="kd">${nf(rows.length)} Serien · Spalte antippen sortiert</span>${vsw("ana")}</div>${VK("ana") ? gTiles(rows.slice().sort((a, b2) => b2.art - a.art).slice(0, 60).map((r) => ({ l: r.n, s: `${nf(r.art)} Artikel · ${r.prod} Produkte`, img: r.img, go: `#/sortiment?q=${encodeURIComponent(r.n)}`, p: r.lo != null ? `${eur0(r.lo)}–${eur0(r.hi)}` : "" })))
-          : stab("serien", [{ k: "n", l: "Serie", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "art", l: "Artikel", num: 1, bar: 1, fmt: nf }, { k: "prod", l: "Produkte", num: 1, fmt: nf }, { k: "lo", l: "ab", num: 1, fmt: eur0 }, { k: "hi", l: "bis", num: 1, fmt: eur0, cls: "hide" }, { k: "neu", l: "neu", num: 1, fmt: nf, cls: "hide" }, { k: "weg", l: "ausgelistet", num: 1, fmt: nf, cls: "hide" }, { k: "top", l: "Bereich", cls: "hide" }], rows, { def: "art", lim: 40, go: (r) => `#/sortiment?q=${encodeURIComponent(r.n)}` })}</div>
+        <div class="sec"><div class="h"><h2>Alle Serien</h2><span class="kd">${nf(rows.length)} Serien · Spalte antippen sortiert</span>${vsw("ana")}</div>${VK("ana") ? gTiles(rows.slice().sort((a, b2) => b2.art - a.art).slice(0, 60).map((r) => ({ l: r.n, s: `${nf(r.art)} Artikel · ${r.prod} Produkte`, img: r.img, go: `#/gruppe?t=serie&n=${encodeURIComponent(r.n)}`, p: r.lo != null ? `${eur0(r.lo)}–${eur0(r.hi)}` : "" })))
+          : stab("serien", [{ k: "n", l: "Serie", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "art", l: "Artikel", num: 1, bar: 1, fmt: nf }, { k: "prod", l: "Produkte", num: 1, fmt: nf }, { k: "lo", l: "ab", num: 1, fmt: eur0 }, { k: "hi", l: "bis", num: 1, fmt: eur0, cls: "hide" }, { k: "neu", l: "neu", num: 1, fmt: nf, cls: "hide" }, { k: "weg", l: "ausgelistet", num: 1, fmt: nf, cls: "hide" }, { k: "top", l: "Bereich", cls: "hide" }], rows, { def: "art", lim: 40, go: (r) => `#/gruppe?t=serie&n=${encodeURIComponent(r.n)}` })}</div>
         ${moving.map((x) => `<div class="sec"><div class="h"><h2>Serie ${esc(x.n)}</h2><span class="kd">${x.prod} Produkte · ${x.l.length} Artikel · ${x.neu} neu · ${x.weg} ausgelistet</span></div>${lanes(x.l.sort((p, q) => p.kind.localeCompare(q.kind, "de") || (p.col || "").localeCompare(q.col || "", "de")).slice(0, 30), null, (p) => [p.kind, p.col].filter(Boolean).join(", "))}</div>`).join("")}`;
     } else if (b === "kollektionen") {
       const m = items.filter((a) => a.coll).reduce((mm, a) => mm.set(a.coll, [...(mm.get(a.coll) || []), a]), new Map()), ks = [...m].sort((a, b2) => b2[0].localeCompare(a[0], "de"));
       const rows = ks.map(([n, l]) => { const la = l.filter((a) => !a.gone), ps = l.map((a) => a.price); return { n, l, art: la.length, weg: l.length - la.length, prod: new Set(l.map((a) => a.kind)).size, lo: Math.min(...ps), hi: Math.max(...ps), ber: [...new Set(l.map((a) => a.top))].join(", "), img: (la.find((a) => a.thumb) || l[0]).thumb }; });
       body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:72ch">Kollektionen tragen ein Jahr im Namen, etwa IKEA PS 2026 oder STOCKHOLM 2025, und mischen ganz verschiedene Produkte.</p>
-        ${ks.length ? `<div class="sec"><div class="h"><h2>Kollektionen</h2><span class="kd">${ks.length}</span>${vsw("ana")}</div>${VK("ana") ? gTiles(rows.map((r) => ({ l: r.n, s: `${nf(r.art)} Artikel${r.weg ? ` · ${r.weg} ausgelistet` : ""}`, img: r.img, go: `#/sortiment?coll=${encodeURIComponent(r.n)}`, p: `${eur0(r.lo)}–${eur0(r.hi)}` })))
-          : stab("koll", [{ k: "n", l: "Kollektion", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "art", l: "im Sortiment", num: 1, bar: 1, fmt: nf }, { k: "weg", l: "ausgelistet", num: 1, fmt: nf }, { k: "prod", l: "Produkte", num: 1, fmt: nf, cls: "hide" }, { k: "lo", l: "ab", num: 1, fmt: eur0 }, { k: "hi", l: "bis", num: 1, fmt: eur0 }, { k: "ber", l: "Bereiche", cls: "hide" }], rows, { def: "n", go: (r) => `#/sortiment?coll=${encodeURIComponent(r.n)}` })}</div>
+        ${ks.length ? `<div class="sec"><div class="h"><h2>Kollektionen</h2><span class="kd">${ks.length}</span>${vsw("ana")}</div>${VK("ana") ? gTiles(rows.map((r) => ({ l: r.n, s: `${nf(r.art)} Artikel${r.weg ? ` · ${r.weg} ausgelistet` : ""}`, img: r.img, go: `#/gruppe?t=koll&n=${encodeURIComponent(r.n)}`, p: `${eur0(r.lo)}–${eur0(r.hi)}` })))
+          : stab("koll", [{ k: "n", l: "Kollektion", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "art", l: "im Sortiment", num: 1, bar: 1, fmt: nf }, { k: "weg", l: "ausgelistet", num: 1, fmt: nf }, { k: "prod", l: "Produkte", num: 1, fmt: nf, cls: "hide" }, { k: "lo", l: "ab", num: 1, fmt: eur0 }, { k: "hi", l: "bis", num: 1, fmt: eur0 }, { k: "ber", l: "Bereiche", cls: "hide" }], rows, { def: "n", go: (r) => `#/gruppe?t=koll&n=${encodeURIComponent(r.n)}` })}</div>
         ${ks.map(([n, l]) => `<div class="sec"><div class="h"><h2>${esc(n)}</h2><span class="kd">${new Set(l.map((a) => a.kind)).size} Produkte · ${l.length} Artikel</span></div>${lanes(l.sort((p, q) => p.kind.localeCompare(q.kind, "de") || (p.col || "").localeCompare(q.col || "", "de")).slice(0, 40), null, (p) => [p.kind, p.col].filter(Boolean).join(", "))}</div>`).join("")}` : "<p class='kd'>Keine Kollektion im Sortiment gefunden.</p>"}`;
     } else if (b === "laender") {
       const I = S.intl;
@@ -865,7 +908,7 @@
         body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:72ch">Dieselben IKEA-Listen in anderen Ländern, je Land einmal pro Woche erfasst. Preise in Euro nach EZB-Kurs. Preisniveau: mittleres Verhältnis zum deutschen Preis bei Artikeln, die es in beiden Ländern gibt (100 % = gleich teuer).${learning ? " Artikel, die IKEA Deutschland führt, die hier aber noch nicht nachgeladen sind, zählen nicht als „nur dort“." : ""}</p>
           ${stab("laender", [{ k: "land", l: "Land", fmt: (v, r) => `<b>${esc(v)}</b> <span class="kd">${esc(r.c.cur)}</span>` }, { k: "n", l: "Artikel", num: 1, fmt: nf }, { k: "common", l: "auch in DE", num: 1, fmt: nf, cls: "hide" }, { k: "only", l: "nur dort", num: 1, fmt: nf }, { k: "idx", l: "Preisniveau", num: 1, fmt: (v) => (v == null ? "–" : `<span class="${v < 1 ? "dn" : "up"}">${Math.round(v * 100)} %</span>`) }, { k: "cheaper", l: "günstiger als DE", num: 1, fmt: (v) => (v == null ? "–" : `${v} % der Artikel`) }, { k: "upd", l: "Stand", cls: "hide", fmt: (v) => fD(day(v)) }], rows, { def: "idx", ra: (r) => `data-intl="${esc(r.c.cc)}" style="cursor:pointer"`, hl: (r) => r.c.cc === sel })}
           <p class="kd" style="margin-top:6px">Zeile antippen zeigt unten die Artikel, die es nur dort gibt.</p>
-          <div class="sec"><div class="h"><h2>Nur in ${esc(CN(sel))}, nicht in Deutschland</h2><span class="kd">${nf(rows.find((r) => r.c.cc === sel)?.only || 0)} Artikel${onlyThere.length === 200 ? " · die ersten 200" : ""}</span>${vsw("ana")}</div>
+          <div class="sec"><div class="h"><h2>Nur in ${esc(CN(sel))}, nicht in Deutschland</h2><button class="lnk" data-go="#/land?cc=${esc(sel)}">Seite ${esc(CN(sel))} öffnen</button><span class="kd">${nf(rows.find((r) => r.c.cc === sel)?.only || 0)} Artikel${onlyThere.length === 200 ? " · die ersten 200" : ""}</span>${vsw("ana")}</div>
           ${VK("ana") ? `<div class="imgs">${onlyThere.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<div ${x[4] ? `data-href="${esc(x[4])}"` : ""}>${x[2] ? img(`${x[2]}?f=xs`) : "<span></span>"}<div class="n">${esc(x[0])}</div><div class="k">${esc(x[1])}</div><div class="p">${local(cSel, v)}${toEur(cSel, v) != null && cSel.cur !== "EUR" ? ` <span class="kd">${eur(toEur(cSel, v))}</span>` : ""}</div></div>`; }).join("")}</div>`
             : `<div class="tw"><table><tbody>${onlyThere.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<tr><td class="im">${x[2] ? img(`${x[2]}?f=xs`) : ""}</td><td><div class="nm">${esc(x[0])} <span style="font-weight:400">${esc(x[1])}</span></div><div class="kd">${esc((x[5] || "").split(" › ").slice(0, 2).join(" › "))}</div></td><td class="r tn">${local(cSel, v)}${toEur(cSel, v) != null && cSel.cur !== "EUR" ? `<div class="kd">${eur(toEur(cSel, v))}</div>` : ""}</td><td>${x[4] ? `<a class="lnk" href="${esc(x[4])}" target="_blank" rel="noopener">bei IKEA</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`}</div>`;
       }
@@ -878,7 +921,7 @@
         const rows = F.persons.map((p) => { const l = act.filter((a) => (F.ppl.get(a.id) || []).includes(p.name)), ps = l.map((a) => a.price), tc = [...l.reduce((m, a) => m.set(a.top, (m.get(a.top) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]); return { name: p.name, n: l.length, ser: new Set(l.map((a) => a.name)).size, med: qn(ps, 0.5), lo: ps.length ? Math.min(...ps) : null, hi: ps.length ? Math.max(...ps) : null, top: tc[0]?.[0] || "", par: partners.get(p.name) || 0, img: l.find((a) => a.thumb)?.thumb, res: p.resolved }; });
         body = `<div class="nums"><div><b class="tn">${nf(F.persons.length)}</b><span>Personen</span></div><div><b class="tn">${withD.length ? Math.round(named.length / withD.length * 100) : 0} %</b><span>der Artikel mit Details nennen eine Person</span></div><div><b class="tn">${nf(D.edges.length)}</b><span>Paare, die zusammengearbeitet haben</span></div><div><b class="tn">${nf(F.n)}</b><span>Artikel mit abgerufenen Details</span></div></div>
           <div class="sec"><div class="h"><h2>Wer arbeitet mit wem?</h2><span class="kd">Netzwerk aus gemeinsamen Artikeln</span></div>${netSvg()}</div>
-          <div class="cols2"><div class="sec"><div class="h"><h2>Personen</h2><span class="kd">Artikel im Sortiment · Preise in Euro · antippen filtert das Sortiment</span></div>${stab("pers", [{ k: "name", l: "Person", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "n", l: "Artikel", num: 1, bar: 1, fmt: nf }, { k: "ser", l: "Serien", num: 1, fmt: nf, cls: "hide" }, { k: "med", l: "Median-Preis", num: 1, fmt: eur0 }, { k: "lo", l: "ab", num: 1, fmt: eur0, cls: "hide" }, { k: "hi", l: "bis", num: 1, fmt: eur0, cls: "hide" }, { k: "par", l: "Partner", num: 1, fmt: nf }, { k: "top", l: "meist im Bereich", cls: "hide" }], rows, { def: "n", lim: 30, go: (r) => `#/sortiment?des=${encodeURIComponent(r.name)}` })}</div>
+          <div class="cols2"><div class="sec"><div class="h"><h2>Personen</h2><span class="kd">Artikel im Sortiment · Preise in Euro · antippen öffnet die Seite</span></div>${stab("pers", [{ k: "name", l: "Person", fmt: (v) => `<b>${esc(v)}</b>` }, { k: "n", l: "Artikel", num: 1, bar: 1, fmt: nf }, { k: "ser", l: "Serien", num: 1, fmt: nf, cls: "hide" }, { k: "med", l: "Median-Preis", num: 1, fmt: eur0 }, { k: "lo", l: "ab", num: 1, fmt: eur0, cls: "hide" }, { k: "hi", l: "bis", num: 1, fmt: eur0, cls: "hide" }, { k: "par", l: "Partner", num: 1, fmt: nf }, { k: "top", l: "meist im Bereich", cls: "hide" }], rows, { def: "n", lim: 30, go: (r) => `#/gruppe?t=des&n=${encodeURIComponent(r.name)}` })}</div>
           
           <div class="sec"><div class="h"><h2>Häufigste Zusammenarbeiten</h2><span class="kd">gemeinsame Artikel im Sortiment</span></div>${stab("paare", [{ k: "a", l: "Person" }, { k: "b", l: "mit" }, { k: "n", l: "gemeinsame Artikel", num: 1, bar: 1, fmt: nf }, { k: "s", l: "Serien", v: (e) => [...e.series].slice(0, 4).join(", "), cls: "hide" }, { k: "c", l: "Kollektionen", v: (e) => [...e.colls].join(", "), cls: "hide" }], D.edges, { def: "n", lim: 15, ra: (e) => `data-net="${esc(e.a)}" style="cursor:pointer"` })}</div></div>
           ${unres.length ? `<p class="kd" style="margin-top:20px">Noch nicht ausgeschrieben (nur Kürzel bekannt): ${unres.map((p) => esc(p.name)).join(", ")}. Namen ergänzt die App, sobald ein Artikel sie ausgeschrieben nennt.</p>` : ""}`;
@@ -1109,8 +1152,8 @@
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine"].includes(name) || detailPage;
-      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen"].includes(name) || (name === "analyse" && p.get("b") === "laender");
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
+      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land"].includes(name) || (name === "analyse" && p.get("b") === "laender");
       await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl() : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1120,6 +1163,8 @@
       else if (name === "angebot") { const o = FALL().find((x) => x.id === p.get("id")); page = o ? pageOffer(o) : S.repo.archive ? `<button class="back" data-back>← zurück</button><h1>Angebot nicht gefunden</h1>` : `<p class="wait">Archiv lädt …</p>`; }
       else if (name === "markt") page = pageMarket(p.get("id"));
       else if (name === "bausteine") page = pageBausteine();
+      else if (name === "gruppe") page = pageGroup(p.get("t") || "des", p.get("n") || "");
+      else if (name === "land") page = pageLand(p.get("cc") || "");
       else if (tab === "start") page = pageStart();
       else if (tab === "fundgrube") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("fund"); }
       else if (tab === "sortiment") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("sort"); }
@@ -1166,6 +1211,8 @@
       if (d.pre === "newmine") S.f.fund = { markt: [...MINE()], besuch: true };
       if (d.pre === "favchg") S.f.sort = { gemerkt: true, chg: "any" };
       if (d.pre?.startsWith("markt:")) S.f.fund = { markt: [d.pre.slice(6)] };
+      if (d.pre?.startsWith("des:")) S.f.fund = { des: [d.pre.slice(4)] };
+      if (d.pre?.startsWith("q:")) S.f.fund = { q: d.pre.slice(2) };
       if (d.pre?.startsWith("{")) { S.f.sort = JSON.parse(d.pre); if (S.f.sort.coll) S.grp = "prod"; }
       scrollMem.set(location.hash, scrollY);
       if (location.hash === d.go) return render();
@@ -1213,7 +1260,7 @@
       memo.clear(); return rerender();
     }
     if (d.crumb !== undefined) { S.f.sort = d.crumb ? JSON.parse(d.crumb) : {}; S.grp = d.crumb && JSON.parse(d.crumb).coll ? "prod" : S.grp; location.hash = "#/sortiment"; return; }
-    if (d.desfilter) { S.f.sort = { des: [d.desfilter] }; location.hash = "#/sortiment"; return; }
+    if (d.desfilter) { location.hash = `#/gruppe?t=des&n=${encodeURIComponent(d.desfilter)}`; return; }
     if (d.savesearch !== undefined) {
       const f = JSON.parse(JSON.stringify(S.f.fund)), name = sentence("fund", f).replace(/^Zeige aktuelle /, "");
       S.rules.push({ id: newId(), name: name.slice(0, 120), enabled: true, notify: true, ui: f, keywords: f.q ? [f.q] : [], stores: f.markt || [], conditions: f.zust || [], min_price: f.preis?.min ? +f.preis.min : null, max_price: f.preis?.max ? +f.preis.max : null, min_discount_pct: f.rabatt ? +f.rabatt : null });

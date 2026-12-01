@@ -443,3 +443,4 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .band.gb{grid-auto-columns:230px}
 .g{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid var(--rule);cursor:pointer}.g img{width:56px;height:56px;object-fit:contain}.g b{display:block;font-size:13.5px}.g span{font-size:12px;color:var(--mut)}
 .hr{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--rule);font-size:13.5px}.hr .l{color:var(--mut);min-width:100px}.hr .lnk{margin-left:auto;font-weight:600}
+.noimg{display:block;width:100%;aspect-ratio:1;background:var(--rule);opacity:.35;margin-bottom:6px}td.im .noimg,.g .noimg{width:56px;height:56px;aspect-ratio:auto}.alts .noimg{width:44px;height:44px}
