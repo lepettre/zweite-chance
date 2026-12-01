@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.30";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.31";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -547,6 +547,30 @@
     const shown = lim && !S.more["t" + id] ? sorted.slice(0, lim) : sorted;
     return `<div class="tw"><table class="st"><thead><tr>${cols.map((x) => `<th class="${x.num ? "r" : ""} ${x.cls || ""}" data-ts="${id}|${x.k}" ${x.k === col.k ? `aria-sort="${(col.num ? !c.rev : c.rev) ? "descending" : "ascending"}"` : ""}>${x.l}</th>`).join("")}</tr></thead><tbody>${shown.map((r) => `<tr ${go ? `data-go="${esc(go(r))}"` : ""} ${ra ? ra(r) : ""} class="${hl && hl(r) ? "me" : ""}">${cols.map((x) => { const v = val(r, x); return `<td class="${x.num ? "r tn" : ""} ${x.cls || ""}">${x.bar && v ? `<span class="ib"><i style="width:${(Math.abs(v) / mx[x.k] * 100).toFixed(1)}%"></i></span>` : ""}${x.fmt ? x.fmt(v, r) : esc(v ?? "–")}</td>`; }).join("")}</tr>`).join("")}</tbody></table></div>${lim && sorted.length > lim ? `<button class="lnk" data-more="t${id}">${S.more["t" + id] ? "weniger" : `alle ${nf(sorted.length)} zeigen`}</button>` : ""}`;
   }
+  /* ================= Bausteine der Revision (B1–B9) ================= */
+  // B5 Kachelband: eine Reihe, seitlich wischbar, höchstens 12, dahinter „alle“
+  const band = (title, kd, cells, all) => `<section class="sec bandsec"><div class="sh"><h2>${title}</h2>${kd ? `<span class="kd">${kd}</span>` : ""}${all ? `<button class="lnk alle" ${all}>alle →</button>` : ""}</div><div class="band">${cells.slice(0, 12).join("")}</div></section>`;
+  // B1 Artikelkachel und B2 Angebotskachel als einzelne Zellen
+  const cellA = (a, extra = "") => `<div class="t" data-go="#/artikel?id=${encodeURIComponent(a.id)}">${favBtn(a.no, a.name)}${img(bigT(a.thumb))}<div class="n">${esc(a.name)}</div><div class="k">${esc(a.kind)}</div><div class="p">${pr(a.price)}${a.prev ? `<s>${eur(a.prev)}</s>` : ""}</div>${extra ? `<div class="f">${extra}</div>` : ""}</div>`;
+  const cellO = (l) => { const o = l[0], ps = l.map((x) => x.price), ds = l.map((x) => x.disc).filter((x) => x != null); return `<div class="t" data-go="${l.length > 1 && o.art ? `#/artikel?id=${encodeURIComponent(o.art.id)}` : `#/angebot?id=${encodeURIComponent(o.id)}`}">${favBtn(o.no, o.art ? o.art.name : o.title)}${img(bigT(o.thumb))}<div class="n">${esc(o.art ? o.art.name : o.title)}</div><div class="k">${esc(shortKind(o))}</div><div class="p">${l.length > 1 ? `<span class="ab">ab</span> ` : ""}${pr(Math.min(...ps))}${o.orig ? `<s>${eur(o.orig)}</s>` : ""}${ds.length ? `<em>−${Math.max(...ds)} %</em>` : ""}</div><div class="f">${l.length > 1 ? `<b>${l.length} Angebote</b> · ` : ""}${esc(o.market || "")}</div></div>`; };
+  // B3 Gruppenkarte
+  const gcard = (name, sub, im, go) => `<div class="g" data-go="${esc(go)}">${im ? img(im) : "<span></span>"}<div><b>${esc(name)}</b><span>${esc(sub)}</span></div></div>`;
+  // B9 Hinweiszeile
+  const hintRow = (label, text, link, go) => `<div class="hr"><span class="l">${label}</span><span class="v">${text}</span>${link ? `<button class="lnk" data-go="${esc(go)}">${link}</button>` : ""}</div>`;
+  // Übersicht aller Bausteine mit echten Daten (zur Durchsicht, nicht in der Navigation)
+  function pageBausteine() {
+    const items = S.kat.items.filter((a) => !a.stub && !a.gone), fa = FA();
+    const chg = items.filter((a) => lastChg(a)).sort((x, y) => lastChg(y).d.localeCompare(lastChg(x).d)).slice(0, 12);
+    const og = groupsOf(fa.slice().sort(SORTS.fund.neu)).slice(0, 12);
+    const a = chg[0] || items[0], F = S.facets, top = F?.persons?.slice().sort((x, y) => y.n - x.n).slice(0, 6) || [];
+    const chgTxt = (x) => { const c = lastChg(x); return `<span class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span> am ${fS(c.d)}`; };
+    return `<h2 style="margin:18px 0 0;font-size:22px">Bausteine</h2><p class="kd">Alle Bausteine der Revision mit echten Daten. Diese Seite ist nur zur Durchsicht.</p>
+      <p class="kd" style="margin-top:20px">B5 Kachelband mit B1 Artikelkacheln</p>${band("Preisänderungen", "letzte Änderungen", chg.map((x) => cellA(x, chgTxt(x))), `data-go="#/sortiment"`)}
+      <p class="kd" style="margin-top:20px">B5 Kachelband mit B2 Angebotskacheln (gleiche Artikel gebündelt)</p>${band("Neu in der Fundgrube", "neueste zuerst", og.map(cellO), `data-go="#/fundgrube"`)}
+      <p class="kd" style="margin-top:20px">B3 Gruppenkarten</p><div class="band gb">${top.map((p) => gcard(p.name, `${nf(p.n)} Artikel`, items.find((x) => (F.ppl.get(x.id) || []).includes(p.name) && x.thumb)?.thumb, `#/sortiment?des=${encodeURIComponent(p.name)}`)).join("")}</div>
+      <p class="kd" style="margin-top:20px">B9 Hinweiszeilen</p><div style="max-width:560px">${hintRow("Fundgrube", `<b>${nf(fa.length)} Angebote</b> in ${storeList().length} Märkten`, "ansehen", "#/fundgrube")}${hintRow("Sortiment", `${nf(items.length)} Artikel`, "ansehen", "#/sortiment")}</div>
+      <p class="kd" style="margin-top:20px">B4 Kennzahlen</p><div class="nums"><div><b class="tn">${nf(items.length)}</b><span>Artikel im Sortiment</span></div><div><b class="tn">${nf(fa.length)}</b><span>Angebote in der Fundgrube</span></div><div><b class="tn">${nf(F?.persons?.length || 0)}</b><span>Designer</span></div><div><b class="tn">${nf(storeList().length)}</b><span>Märkte</span></div></div>`;
+  }
   const moreBtn = (n) => (n > S.shown ? `<p><button class="btn" data-showmore>${nf(Math.min(150, n - S.shown))} weitere zeigen (${nf(n - S.shown)} übrig)</button></p>` : "");
 
   /* ================= Seiten ================= */
@@ -1085,7 +1109,7 @@
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten"].includes(name) || detailPage;
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen"].includes(name) || (name === "analyse" && p.get("b") === "laender");
       await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl() : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
@@ -1095,6 +1119,7 @@
       else if (name === "produkt") page = pageProduct(ZC.normArticle(p.get("art")));
       else if (name === "angebot") { const o = FALL().find((x) => x.id === p.get("id")); page = o ? pageOffer(o) : S.repo.archive ? `<button class="back" data-back>← zurück</button><h1>Angebot nicht gefunden</h1>` : `<p class="wait">Archiv lädt …</p>`; }
       else if (name === "markt") page = pageMarket(p.get("id"));
+      else if (name === "bausteine") page = pageBausteine();
       else if (tab === "start") page = pageStart();
       else if (tab === "fundgrube") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("fund"); }
       else if (tab === "sortiment") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("sort"); }

@@ -429,3 +429,17 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .net text.on{fill:var(--blue)}
 .net line.hit{stroke:transparent;stroke-width:14;cursor:pointer}
 @media(min-width:1000px){.side{top:64px;max-height:calc(100vh - 76px)}}
+/* 2.31: Bausteine der Revision */
+.tabs{white-space:nowrap}.tabs>*{flex:none}
+.sh{display:flex;align-items:baseline;gap:10px;margin-bottom:8px}.sh h2{margin:0}.sh .kd{font-size:12.5px}.sh .alle{margin-left:auto;font-size:13px;font-weight:600;white-space:nowrap}
+.band{display:grid;grid-auto-flow:column;grid-auto-columns:150px;gap:14px;overflow-x:auto;scrollbar-width:none;padding-bottom:4px;scroll-snap-type:x mandatory}.band::-webkit-scrollbar{display:none}
+.band>*{scroll-snap-align:start}
+@media(min-width:900px){.band{grid-auto-columns:184px;gap:20px}}
+.t{position:relative;min-width:0;cursor:pointer}.t img{width:100%;aspect-ratio:1;object-fit:contain;display:block;margin-bottom:6px}
+.t .n{font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.t .k{color:var(--mut);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t .p{margin-top:2px;display:flex;align-items:baseline;gap:5px;flex-wrap:wrap}.t .p .pr{font-size:16px}.t .p s{color:var(--mut);font-size:11.5px}.t .p em{font-style:normal;color:var(--green);font-weight:600;font-size:12.5px}.t .p .ab{font-size:12px;color:var(--mut)}
+.t .f{font-size:12px;color:var(--ink2);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t .fav{position:absolute;top:2px;right:2px}
+.band.gb{grid-auto-columns:230px}
+.g{display:grid;grid-template-columns:56px 1fr;gap:10px;align-items:center;padding:8px;border:1px solid var(--rule);cursor:pointer}.g img{width:56px;height:56px;object-fit:contain}.g b{display:block;font-size:13.5px}.g span{font-size:12px;color:var(--mut)}
+.hr{display:flex;gap:10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--rule);font-size:13.5px}.hr .l{color:var(--mut);min-width:100px}.hr .lnk{margin-left:auto;font-weight:600}
