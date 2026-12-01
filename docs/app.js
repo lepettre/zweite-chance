@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.33";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.34";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -619,36 +619,41 @@
 
   /* ================= Seiten ================= */
   function pageStart() {
-    const fa = FA(), searches = searchRules(), favNos = [...FAVS()], mine = MINE();
-    const hitsS = searches.filter((r) => r.enabled !== false).map((r) => ({ r, l: ruleHits(r) }));
-    const row = (o) => `<tr data-go="#/angebot?id=${encodeURIComponent(o.id)}"><td class="im">${img(o.thumb)}</td><td><div class="nm">${offerName(o)}</div><div class="loc">${mineB(o)} · ${esc(o.condition || "")} · ${o.base ? "seit Beginn" : ago(o.age)}</div></td><td class="r">${pr(o.price)}<div class="kd"><s>${eur(o.orig)}</s>${o.disc != null ? ` −${o.disc} %` : ""}</div></td></tr>`;
-    const sum = (l) => { const o = l[0], op = S.more["b" + bk(o)]; return `<tr class="bsum" data-bund="${esc(bk(o))}"><td class="im">${img(o.thumb)}</td><td><div class="nm">${offerName(o)}</div><div class="loc"><b>${l.length} Angebote</b>${new Set(l.map((x) => x.no)).size > 1 ? ` in ${new Set(l.map((x) => x.no)).size} Farben/Größen` : ""} · ${mkList(l)} · <span class="lnk">${op ? "zuklappen" : "alle zeigen"}</span></div></td><td class="r"><span class="kd">ab</span> ${pr(Math.min(...l.map((x) => x.price)))}<div class="kd"><s>${eur(o.orig)}</s></div></td></tr>`; };
-    const tv = VK("start"), LIM = 12;
-    // 1) Treffer der Merkliste: je gemerktem Artikel und je Suche, gleiche Artikel gebündelt
-    const favArts = favNos.map((no) => ({ no, a: S.kat.byNo.get(no), l: fa.filter((o) => o.no === no) })).filter((x) => x.l.length);
-    const blocks = [...favArts.map((x) => ({ t: `Gemerkt: ${x.a ? `${x.a.name} ${x.a.kind}` : fNo(x.no)}`, l: ssort(x.l, "st-hit", "fund", "preis") })), ...hitsS.filter((x) => x.l.length).map((x) => ({ t: `Suche: ${ruleText(x.r)}`, l: ssort(x.l, "st-hit", "fund", "preis"), r: x.r }))];
-    const hitsHtml = blocks.length ? (tv ? tiles(groupsOf([...new Set(blocks.flatMap((b) => b.l))]).slice(0, 2 * LIM).flat(), true, true)
-      : `<div class="tw"><table><tbody>${blocks.map((b) => { const gs = groupsOf(b.l); return `<tr class="grp"><td colspan="3">${esc(b.t)} · ${b.l.length} ${b.l.length === 1 ? "Angebot" : "Angebote"}${gs.length < b.l.length ? `, ${gs.length} Artikel` : ""}</td></tr>${bundled(gs.slice(0, 4).flat(), row, sum)}${gs.length > 4 && b.r ? `<tr><td colspan="3"><button class="lnk" data-runsearch="${esc(b.r.id)}">alle ${b.l.length} ansehen</button></td></tr>` : ""}`; }).join("")}</tbody></table></div>`)
-      : `<p class="kd">${favNos.length || searches.length ? "Gerade passt kein Angebot zu deiner Merkliste." : "Noch nichts gemerkt: Herz an einem Artikel oder eine Suche in der Fundgrube merken."}</p>`;
-    // 2) Neu in der Fundgrube (meine Märkte; ohne Märkte: alle), seit dem letzten Besuch bzw. 24 Stunden
-    const fresh = (o) => !o.base && (S.prevVisit ? isNewV(o) : o.age < 1), newF = ssort(fa.filter((o) => (!mine.length || isMine(o.mid)) && fresh(o)), "st-new", "fund", "neu"), gF = groupsOf(newF);
-    // 3) Neu im Sortiment und 4) Preisänderungen: je Produkt gebündelt
-    const items = S.kat.items.filter((a) => !a.stub);
-    const prodGroups = (l) => { const m = new Map(); for (const a of l) m.set(a.pk, [...(m.get(a.pk) || []), a]); return [...m.values()]; };
-    const newS = prodGroups(ssort(items.filter((a) => a.first && day(a.first) >= dIso(30)), "st-sort", "sort", "neu"));
-    const chgL = items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30); });
-    const chgS = prodGroups(ssort(chgL, "st-chg", "sort", "chg")).sort((x, y) => x.some((a) => FAVS().has(a.no)) === y.some((a) => FAVS().has(a.no)) ? 0 : x.some((a) => FAVS().has(a.no)) ? -1 : 1);
-    const prodRowS = (vs, extra) => { const a = vs[0], ps = vs.map((x) => x.price); return `<tr data-go="#/artikel?id=${encodeURIComponent(a.id)}"><td class="im">${img(a.thumb)}</td><td><div class="nm">${esc(a.name)} <span style="font-weight:400">${esc(a.kind)}</span>${FAVS().has(a.no) ? ` <span class="kd">· gemerkt</span>` : ""}</div><div class="kd">${vs.length > 1 ? `${vs.length} Farben/Größen` : esc(colOf(a))}${extra ? ` · ${extra(a)}` : ""}</div></td><td class="r">${Math.min(...ps) === Math.max(...ps) ? pr(ps[0]) : `<span class="kd">ab</span> ${pr(Math.min(...ps))}`}</td></tr>`; };
-    const chgTxt = (a) => { const c = lastChg(a); return `<span class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "gesenkt" : "erhöht"} ${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span> am ${fS(c.d)} (vorher ${eur(c.from)})`; };
-    const prodBlock = (gs, extra) => (tv ? tilesGrouped(gs.slice(0, LIM).flat(), "prod") : `<div class="tw"><table><tbody>${gs.slice(0, LIM).map((vs) => prodRowS(vs, extra)).join("")}</tbody></table></div>`);
-    const sec = (title, kd, ctl, body, more) => `<div class="sec${title === "Merkliste" ? " span2" : ""}"><div class="h"><h2>${title}</h2><span class="kd">${kd}</span>${ctl}${vsw("start")}</div>${body}${more || ""}</div>`;
-    const learning = !S.kat.meta?.baseline_until;
-    return `<div class="start cols">
-      ${sec("Merkliste", "", sortCtl("st-hit", "fund", "preis"), hitsHtml)}
-      ${sec(`Neu in der Fundgrube${mine.length ? " meiner Märkte" : ""}`, `${S.prevVisit ? `seit ${fDT(S.prevVisit)}` : "letzte 24 Stunden"} · ${nf(newF.length)} Angebote, ${nf(gF.length)} Artikel`, sortCtl("st-new", "fund", "neu"), gF.length ? offList(gF.slice(0, LIM).flat(), "start") : `<p class="kd">Nichts Neues.</p>`, gF.length > LIM ? `<p><button class="lnk" data-go="#/fundgrube" data-pre="newmine">alle ${nf(newF.length)} in der Fundgrube</button></p>` : "")}
-      ${sec("Neu im Sortiment", learning ? "Anlernphase: bis alle Lücken geschlossen sind, zählt alles als Startbestand" : `letzte 30 Tage · ${nf(newS.length)} Produkte`, learning ? "" : sortCtl("st-sort", "sort", "neu"), newS.length ? prodBlock(newS) : `<p class="kd">${learning ? "Neuheiten erscheinen hier nach der Anlernphase." : "Keine Neuheiten."}</p>`, newS.length > LIM ? `<p><button class="lnk" data-go="#/sortiment" data-pre="${esc(JSON.stringify({ neu: "30" }))}">alle im Sortiment</button></p>` : "")}
-      ${sec("Preisänderungen", `letzte 30 Tage · gemerkte zuerst · ${nf(chgS.length)} Produkte`, sortCtl("st-chg", "sort", "chg"), chgS.length ? prodBlock(chgS, chgTxt) : `<p class="kd">Keine.</p>`, chgS.length > LIM ? `<p><button class="lnk" data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "any" }))}">alle im Sortiment</button></p>` : "")}
-    </div>`;
+    const fa = FA(), searches = searchRules(), favNos = [...FAVS()], mine = MINE(), learning = !S.kat.meta?.baseline_until;
+    const items = S.kat.items.filter((a) => !a.stub), act = items.filter((a) => !a.gone);
+    const onePer = (l) => { const m = new Map(); for (const x of l) if (!m.has(x.pk)) m.set(x.pk, x); return [...m.values()]; };
+    const chgTxt = (x) => { const c = lastChg(x); return `<span class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span> am ${fS(c.d)}`; };
+    // 1) Merkliste: Angebote zu gemerkten Artikeln und gemerkten Suchen, gleiche Artikel gebündelt
+    const hits = [...new Set([...fa.filter((o) => FAVS().has(o.no)), ...searches.filter((r) => r.enabled !== false).flatMap((r) => ruleHits(r))])];
+    const hg = groupsOf(hits.sort(SORTS.fund.preis));
+    const favChg = onePer(items.filter((a) => FAVS().has(a.no) && lastChg(a)?.d >= dIso(30)));
+    const merk = hg.length || favChg.length ? band("Merkliste", `${nf(hits.length)} Angebote zu ${nf(favNos.length)} gemerkten Artikeln und ${nf(searches.length)} Suchen`, [...favChg.map((x) => cellA(x, chgTxt(x))), ...hg.map(cellO)], `data-go="#/einstellungen"`)
+      : `<section class="sec bandsec"><div class="sh"><h2>Merkliste</h2></div><p class="kd">${favNos.length || searches.length ? "Gerade passt kein Angebot zu deiner Merkliste." : "Noch nichts gemerkt: Herz an einem Artikel oder eine Suche in der Fundgrube merken."}</p></section>`;
+    // 2) Neu in der Fundgrube (meine Märkte; ohne Märkte: alle)
+    const fresh = (o) => !o.base && (S.prevVisit ? isNewV(o) : o.age < 1), newF = fa.filter((o) => (!mine.length || isMine(o.mid)) && fresh(o)).sort(SORTS.fund.neu), gF = groupsOf(newF);
+    const bNewF = band(`Neu in der Fundgrube${mine.length ? " meiner Märkte" : ""}`, `${S.prevVisit ? `seit ${fDT(S.prevVisit)}` : "letzte 24 Stunden"} · ${nf(newF.length)} Angebote`, gF.map(cellO), `data-go="#/fundgrube" data-pre="newmine"`);
+    // 3) Preisänderungen und 4) Neu im Sortiment, je Produkt einmal
+    const chgL = onePer(items.filter((a) => lastChg(a)?.d >= dIso(30)).sort((x, y) => (FAVS().has(y.no) - FAVS().has(x.no)) || lastChg(y).d.localeCompare(lastChg(x).d)));
+    const newS = learning ? [] : onePer(act.filter((a) => a.first && day(a.first) >= dIso(30)).sort((x, y) => y.first.localeCompare(x.first)));
+    // 5) Kurz aus der Analyse: je eine Zahl und ein Beispiel, Link zu mehr
+    const d30 = items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30) && c.to < c.from; }).sort((x, y) => chgPct(x) - chgPct(y));
+    const u30 = items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30) && c.to > c.from; }).sort((x, y) => chgPct(y) - chgPct(x));
+    const last = act.filter((a) => a.last), gone = items.filter((a) => a.gone && day(a.gone) >= dIso(30));
+    const offs = fa.filter((o) => (!mine.length || isMine(o.mid)) && o.disc != null).sort((x, y) => y.disc - x.disc);
+    const cheapAb = S.intl ? act.map((a) => { const e = abroad(a).filter((x) => x.eur != null && a.price).map((x) => ({ ...x, d: (x.eur / a.price - 1) * 100 })).sort((p2, q) => p2.d - q.d)[0]; return e ? { a, e } : null; }).filter((x) => x && x.e.d <= -25 && x.a.price >= 20).sort((p2, q) => (p2.e.eur - p2.a.price) - (q.e.eur - q.a.price)) : [];
+    const nmA = (a) => `${esc(a.name)} ${esc(a.kind)}`;
+    const rows = [
+      d30.length && hintRow("Preis gesenkt", `<b>${nf(d30.length)} Artikel</b> in 30 Tagen · am stärksten ${nmA(d30[0])} <span class="dn">−${Math.abs(Math.round(chgPct(d30[0])))} %</span>`, "ansehen", "#/analyse?b=preise"),
+      u30.length && hintRow("Preis erhöht", `<b>${nf(u30.length)} Artikel</b> in 30 Tagen · am stärksten ${nmA(u30[0])} <span class="up">+${Math.round(chgPct(u30[0]))} %</span>`, "ansehen", "#/analyse?b=preise"),
+      offs.length && hintRow("Höchster Rabatt", `<b>−${offs[0].disc} %</b> auf ${esc(offerName(offs[0]).replace(/<[^>]+>/g, ""))} in ${esc(offs[0].market)}`, "ansehen", `#/angebot?id=${encodeURIComponent(offs[0].id)}`),
+      cheapAb.length && hintRow("Im Ausland günstiger", `<b>${nf(cheapAb.length)} Artikel</b> mind. 25 % · z. B. ${nmA(cheapAb[0].a)} in ${esc(CN(cheapAb[0].e.c.cc))} ${eur(cheapAb[0].e.eur)} statt ${eur(cheapAb[0].a.price)}`, "ansehen", "#/analyse?b=laender"),
+      last.length && hintRow("Letzte Chance", `<b>${nf(last.length)} Artikel</b> laufen aus`, "ansehen", "#/analyse?b=sortiment"),
+      gone.length && hintRow("Ausgelistet", `<b>${nf(gone.length)} Artikel</b> in 30 Tagen`, "ansehen", "#/analyse?b=sortiment"),
+    ].filter(Boolean);
+    return `<div class="start2">${merk}${bNewF}
+      ${chgL.length ? band("Preisänderungen", `letzte 30 Tage · gemerkte zuerst · ${nf(chgL.length)} Produkte`, chgL.map((x) => cellA(x, chgTxt(x))), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "any" }))}"`) : ""}
+      ${newS.length ? band("Neu im Sortiment", `letzte 30 Tage · ${nf(newS.length)} Produkte`, newS.map((x) => cellA(x, `neu am ${fS(day(x.first))}`)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ neu: "30" }))}"`) : learning ? `<p class="kd" style="margin-top:18px">Neu im Sortiment: erscheint nach der Anlernphase.</p>` : ""}
+      ${rows.length ? `<section class="sec"><div class="sh"><h2>Kurz aus der Analyse</h2><button class="lnk alle" data-go="#/analyse">alle →</button></div><div style="max-width:820px">${rows.join("")}</div></section>` : ""}</div>`;
   }
   const SORTS = {
     fund: { neu: (a, b) => (b.base ? "" : b.first_seen || "").localeCompare(a.base ? "" : a.first_seen || ""), preis: (a, b) => a.price - b.price, teuer: (a, b) => b.price - a.price, rabatt: (a, b) => (b.disc ?? -1) - (a.disc ?? -1), spar: (a, b) => ((b.orig || 0) - b.price) - ((a.orig || 0) - a.price), zust: (a, b) => condRank(a) - condRank(b) || a.price - b.price, markt: (a, b) => (isMine(b.mid) - isMine(a.mid)) || a.market.localeCompare(b.market, "de") },
@@ -835,13 +840,14 @@
   const card = (title, kd, rows, more) => (!rows.length ? "" : `<div class="card"><div class="ch"><b>${title}</b><span class="kd">${kd}</span></div>${rows.length ? rows.map((r) => `<div class="cr" data-go="${esc(r.go)}">${r.img ? img(r.img) : "<span></span>"}<span class="cn">${r.l}</span><span class="cv tn">${r.v}</span></div>`).join("") : `<p class="kd">Keine.</p>`}${more ? `<button class="lnk" ${more}>alle zeigen</button>` : ""}</div>`);
   function pageAna(b) {
     const items = S.kat.items.filter((a) => !a.stub), act = items.filter((a) => !a.gone), tops = [...new Set(items.map((a) => a.top))];
-    const nav = [["uebersicht", "Überblick"], ["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"]];
+    const nav = [["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"]];
     const weeks = Array.from({ length: 26 }, (_, i) => dIso((25 - i) * 7)), wl = weeks.map(fS), inWeek = (d, i) => d && day(d) > (i ? weeks[i - 1] : dIso(26 * 7)) && day(d) <= weeks[i];
     const learning = !S.kat.meta?.baseline_until, aGo = (a) => `#/artikel?id=${encodeURIComponent(a.id)}`, nm = (a) => `<b>${esc(a.name)}</b> ${esc(a.kind)}`;
     const chg30 = (dir) => items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30) && (dir < 0 ? c.to < c.from : c.to > c.from); }).sort((x, y) => dir * (chgPct(y) - chgPct(x)));
     const pct = (v) => `${v > 0 ? "+" : "−"}${Math.abs(Math.round(v))} %`;
     let body = "";
-    if (b === "uebersicht") {
+    let ovTree = "";
+    if (b === "sortiment") {
       const down = chg30(-1).reverse().sort((x, y) => chgPct(x) - chgPct(y)), up = chg30(1).sort((x, y) => chgPct(y) - chgPct(x)), last = act.filter((a) => a.last), gone = items.filter((a) => a.gone && day(a.gone) >= dIso(30)).sort((x, y) => y.gone.localeCompare(x.gone));
       const offs = FA().filter((o) => (!MINE().length || isMine(o.mid)) && o.disc != null).sort((x, y) => y.disc - x.disc), og = groupsOf(offs).slice(0, 5);
       const cheapAb = S.intl ? act.map((a) => { const e = abroad(a).map((x) => ({ ...x, d: x.eur != null && a.price ? (x.eur / a.price - 1) * 100 : null })).filter((x) => x.d != null).sort((p, q) => p.d - q.d)[0]; return e ? { a, e } : null; }).filter((x) => x && x.e.d <= -25 && x.a.price >= 20).sort((p, q) => (p.e.eur - p.a.price) - (q.e.eur - q.a.price)) : [];
@@ -849,25 +855,18 @@
       const useIkea = S.ovIkea && act.some((a) => a.hfb), lvl1 = (a) => (useIkea ? a.hfb || "ohne Angabe" : a.top), lvl2 = (a) => (useIkea ? a.pa || "ohne Angabe" : a.sub || "ohne Unterkategorie");
       const groups = [...act.reduce((m, a) => m.set(lvl1(a), [...(m.get(lvl1(a)) || []), a]), new Map())].sort((x, y) => y[1].length - x[1].length);
       const famChips = (l) => { const m = l.reduce((mm, a) => mm.set(a.name, (mm.get(a.name) || 0) + 1), new Map()); return [...m].sort((x, y) => y[1] - x[1]).slice(0, 12).map(([n, c]) => `<button class="pill2" data-crumb="${esc(JSON.stringify({ q: n }))}">${esc(n)} <small>${c}</small></button>`).join("") + (m.size > 12 ? ` <span class="kd">+${m.size - 12}</span>` : ""); };
-      body = `<div class="cards">
-        ${card("Preis gesenkt", `30 Tage · ${nf(down.length)} Artikel`, down.slice(0, 5).map((a) => ({ go: aGo(a), img: a.thumb, l: nm(a), v: `<span class="dn">${pct(chgPct(a))}</span><div class="kd">${eur(a.price)}</div>` })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "d30" }))}"`)}
-        ${card("Preis erhöht", `30 Tage · ${nf(up.length)} Artikel`, up.slice(0, 5).map((a) => ({ go: aGo(a), img: a.thumb, l: nm(a), v: `<span class="up">${pct(chgPct(a))}</span><div class="kd">${eur(a.price)}</div>` })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "u30" }))}"`)}
-        ${card("Beste Rabatte in der Fundgrube", `${MINE().length ? "meine Märkte" : "alle Märkte"} · gebündelt`, og.map((l) => ({ go: l.length > 1 ? `#/produkt?art=${l[0].no}` : `#/angebot?id=${encodeURIComponent(l[0].id)}`, img: l[0].thumb, l: `${offerName(l[0])}<div class="kd">${l.length > 1 ? `${l.length} Angebote · ` : ""}${mkList(l)}</div>`, v: `<span class="dn">−${l[0].disc} %</span><div class="kd">${eur(l[0].price)}</div>` })), `data-go="#/fundgrube"`)}
-        ${S.intl ? card("Im Ausland deutlich günstiger", "mind. 25 % · ab 20 € · größte Ersparnis in €", cheapAb.slice(0, 5).map(({ a, e }) => ({ go: aGo(a), img: a.thumb, l: `${nm(a)}<div class="kd">in ${esc(CN(e.c.cc))} ${eur(e.eur)} statt ${eur(a.price)}</div>`, v: `<span class="dn">${pct(e.d)}</span>` })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ ausland: "25" }))}"`) : ""}
-        ${card("Letzte Chance", `${nf(last.length)} Artikel laufen aus`, last.slice(0, 5).map((a) => ({ go: aGo(a), img: a.thumb, l: nm(a), v: eur(a.price) })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ letzte: true }))}"`)}
-        ${card("Ausgelistet", `30 Tage · ${nf(gone.length)} Artikel`, gone.slice(0, 5).map((a) => ({ go: aGo(a), img: a.thumb, l: nm(a), v: `<span class="kd">${fS(day(a.gone))}</span>` })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "weg" }))}"`)}
-        ${learning ? "" : card("Neu im Sortiment", `30 Tage · ${nf(newA.length)} Artikel`, newA.slice(0, 5).map((a) => ({ go: aGo(a), img: a.thumb, l: nm(a), v: eur(a.price) })), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ neu: "30" }))}"`)}
-        </div>
-        ${learning ? `<p class="kd">Anlernphase: Das Sortiment wird noch vervollständigt. Bis alle Lücken geschlossen sind, zählt alles als Startbestand; „neu“ gibt es erst danach.</p>` : ""}
+      ovTree = `
         <div class="sec"><div class="h"><h2>Das Sortiment im Überblick</h2><span class="kd">${nf(act.length)} Artikel · ${nf(new Set(act.map((a) => a.name)).size)} Serien · antippen öffnet das Sortiment</span>${act.some((a) => a.hfb) ? `<span class="seg"><button data-ov="0" aria-pressed="${!useIkea}">Website</button><button data-ov="1" aria-pressed="${useIkea}">IKEA-Bereiche</button></span>` : ""}</div>
         <div class="cols">${groups.map(([g1, l]) => { const subs = [...l.reduce((m, a) => m.set(lvl2(a), [...(m.get(lvl2(a)) || []), a]), new Map())].sort((x, y) => y[1].length - x[1].length);
           return `<details class="ovd"><summary><b>${esc(g1)}</b> <span class="kd">${nf(l.length)} Artikel · ${nf(new Set(l.map((a) => a.name)).size)} Serien · ${eur0(qn(l.map((a) => a.price), 0.5))} im Median</span></summary><table class="ov"><tbody>${subs.map(([g2, l2]) => `<tr><td class="n"><button class="lnk" data-crumb="${esc(JSON.stringify(useIkea ? { q: "" } : { bereich: [g1], sub: [g2] }))}">${esc(g2)}</button><div class="kd">${nf(l2.length)} Artikel</div></td><td>${famChips(l2)}</td></tr>`).join("")}</tbody></table></details>`; }).join("")}</div></div>`;
-    } else if (b === "sortiment") {
+    }
+    if (b === "sortiment") {
       const up = weeks.map((_, i) => items.filter((a) => inWeek(a.first, i)).length), down = weeks.map((_, i) => items.filter((a) => inWeek(a.gone, i)).length);
       const rows = tops.map((t) => { const l = items.filter((a) => a.top === t), la = l.filter((a) => !a.gone); return { t, n: la.length, ser: new Set(la.map((a) => a.name)).size, neu: learning ? null : l.filter((a) => a.first && day(a.first) >= dIso(90)).length, weg: l.filter((a) => a.gone).length, med: qn(la.map((a) => a.price), 0.5), sets: la.filter((a) => a.type === "SPR").length, last: la.filter((a) => a.last).length }; }).filter((r) => r.n);
       body = `<div class="nums"><div><b class="tn">${nf(act.length)}</b><span>Artikel im Sortiment</span></div><div><b class="tn">${nf(new Set(act.map((a) => a.name)).size)}</b><span>Serien</span></div><div><b class="tn">${learning ? "–" : "+" + nf(items.filter((a) => a.first).length)}</b><span>${learning ? "neu: erst nach der Anlernphase" : "neu seit Ende der Anlernphase"}</span></div><div><b class="tn">−${nf(items.filter((a) => a.gone).length)}</b><span>ausgelistet seit Beginn</span></div></div>
         <div class="cols2"><div class="sec"><div class="h"><h2>Bereiche</h2><span class="kd">Spalte antippen sortiert, nochmal antippen kehrt um</span></div>${stab("bereiche", [{ k: "t", l: "Bereich" }, { k: "n", l: "Artikel", num: 1, bar: 1, fmt: nf }, { k: "ser", l: "Serien", num: 1, fmt: nf }, { k: "med", l: "Median-Preis", num: 1, fmt: (v) => eur0(v) }, { k: "neu", l: "neu (90 T.)", num: 1, fmt: (v) => (v == null ? "–" : nf(v)), cls: "hide" }, { k: "weg", l: "ausgelistet", num: 1, fmt: nf, cls: "hide" }, { k: "last", l: "letzte Chance", num: 1, fmt: nf, cls: "hide" }, { k: "sets", l: "Sets", num: 1, fmt: nf, cls: "hide" }], rows, { def: "n", go: (r) => `#/sortiment?bereich=${encodeURIComponent(r.t)}` })}</div>
         <div class="sec"><h2>Zu- und Abgänge je Woche</h2><p class="sub">oben neu erschienene, unten ausgelistete Artikel${learning ? " · neu erst nach der Anlernphase" : ""}</p>${weekBars(up, down, wl)}</div></div>`;
+      body += ovTree;
     } else if (b === "preise") {
       const cuts = chg30(-1).filter((a) => lastChg(a).d >= dIso(14));
       const rows = tops.map((t) => { const ps = act.filter((a) => a.top === t).map((a) => a.price); return { t, n: ps.length, lo: ps.length ? Math.min(...ps) : null, q1: qn(ps, 0.25), med: qn(ps, 0.5), q3: qn(ps, 0.75), hi: ps.length ? Math.max(...ps) : null, d: items.filter((a) => a.top === t && lastChg(a)?.d >= dIso(30) && lastChg(a).to < lastChg(a).from).length, u: items.filter((a) => a.top === t && lastChg(a)?.d >= dIso(30) && lastChg(a).to > lastChg(a).from).length }; }).filter((r) => r.n);
@@ -1148,7 +1147,7 @@
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
-      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land"].includes(name) || (name === "analyse" && p.get("b") === "laender");
+      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start"].includes(name) || (name === "analyse" && p.get("b") === "laender");
       await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl() : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1164,7 +1163,7 @@
       else if (tab === "fundgrube") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("fund"); }
       else if (tab === "sortiment") { if (S.asof) { S.asof = null; memo.clear(); } page = pageList("sort"); }
       else if (tab === "timemachine") page = pageTM();
-      else if (tab === "analyse") page = pageAna(p.get("b") || "uebersicht");
+      else if (tab === "analyse") page = pageAna(p.get("b") === "uebersicht" || !p.get("b") ? "sortiment" : p.get("b"));
       else if (tab === "daten") page = await pageDaten();
       else page = await pageEinst();
       if (S.kat?.failed) page = `<div class="err">Die Sortimentsdaten konnten nicht geladen werden (Verbindung?). Ohne sie fehlen Sortiment, Artikeldetails und die Zuordnung der Fundgrube-Angebote. <button class="lnk" data-retry>Erneut versuchen</button></div>` + page;

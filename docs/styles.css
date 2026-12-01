@@ -447,3 +447,4 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 /* 2.33: Artikelseite – Preisverlauf neben dem Kopf ab 1200 px */
 .art3.v2 .a3 .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}.art3.v2 .a3 .h h2{margin:0}
 @media(min-width:1200px){.art3.v2{grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,5fr)}.art3.v2 .a1{grid-row:1}.art3.v2 .a3{grid-column:3;grid-row:1}}
+.hr .l{flex:0 0 120px;min-width:0}.hr .v{flex:1;min-width:0}
