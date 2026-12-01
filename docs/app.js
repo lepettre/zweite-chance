@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.29";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.30";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -251,7 +251,7 @@
   const subLabel = (sub) => `${SUBL[sub.k] || ""} ${sub.v}`;
   const subItem = (sub, a) => (sub.k === "des" ? (S.facets?.ppl.get(a.id) || []).includes(sub.v) : a.name === sub.v);
   const seriesOf = (a) => (a.coll ? a.name.replace(/\s*\b(19|20)\d\d\b\s*/, " ").trim() : a.name);   // STOCKHOLM 2025 -> Serie STOCKHOLM
-  const followBtn = (k, v) => { const on_ = allRules().some((r) => r.sub && r.sub.k === k && r.sub.v === v); return `<button class="follow ${on_ ? "on" : ""}" data-follow="${esc(JSON.stringify({ k, v }))}" aria-pressed="${on_}">${on_ ? "folge ich" : "folgen"}</button>`; };
+  const followBtn = () => "";   // „Folgen“ entfernt (2.30); gespeicherte Regeln bleiben unangetastet
   const FAVS = () => { if (!memo.has("favs")) memo.set("favs", new Set(favRules().map((r) => ZC.normArticle(r.article_numbers[0])))); return memo.get("favs"); };
   const memo = new Map();
   async function toggleFav(no, label) {
