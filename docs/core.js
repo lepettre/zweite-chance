@@ -267,13 +267,24 @@
   const cleanName = (n) => String(n).normalize("NFKC").replace(/[  -‍⁠﻿]/g, " ").replace(/\s+/g, " ").trim();
   const nameKey = (n) => cleanName(n).toLocaleLowerCase("de").normalize("NFD").replace(/[̀-ͯ]/g, "");
   const dist = (a, b) => { const m = a.length, n = b.length, d = Array.from({ length: m + 1 }, (_, i) => [i, ...Array(n).fill(0)]); for (let j = 1; j <= n; j++) d[0][j] = j; for (let i = 1; i <= m; i++) for (let j = 1; j <= n; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1)); return d[m][n]; };
+  // Kürzel, die IKEA nie ausschreibt, deren volle Namen aber öffentlich belegt sind (IKEA Museum, IKEA-Seiten, Designer-Seiten)
+  const KNOWN = {
+    "K Hagberg": "Knut Hagberg", "M Hagberg": "Marianne Hagberg",                 // ikeamuseum.com, Designer-Porträt
+    "K Malmvall": "Karl Malmvall",                                                // IKEA-Designer 1990–2002
+    "C Ledbetter": "Carl Ledbetter", "E Hsu": "Elliott Hsu", "R Whitaker": "Ryan Whitaker",   // IKEA × Xbox (YXSTABY)
+    "M Kjelstrup": "Morten Kjelstrup", "A Östgaard": "Allan Östgaard",           // MAMMUT, IKEA Icons
+    "C. Rude": "Charlotte Rude", "H. Olsson-Une": "Hjördis Olsson-Une",           // ikeamuseum.com, Designer-Porträt
+    "J Löfgren": "John Löfgren", "J Pettersson": "Jonas Pettersson",             // ODGER, IKEA Icons
+    "S Dahlman": "Sanna Dahlman", "P Amsell": "Pia Amsell", "H Dalsgaard": "Hanne Dalsgaard",
+  };
   // Rohname -> [{name, resolved}]. counts (optional): Rohname -> Zahl der Artikel, entscheidet bei Schreibvarianten.
   function designerPeople(rawNames, counts = {}) {
     const parts = new Map();                                        // Rohname -> Teile
     for (const raw of rawNames) parts.set(raw, String(raw).split(SPLIT).map(cleanName).filter(Boolean));
     // vollständig genannte Namen; gleiche Namen in anderer Schreibweise zusammenfassen (häufigste gewinnt)
     const freq = new Map(), canon = new Map();
-    for (const [raw, ps] of parts) for (const n of ps) if (!isAbbr(n) && /\s/.test(n)) freq.set(n, (freq.get(n) || 0) + (counts[raw] || 1));
+    for (const [raw, ps] of parts) for (const n of ps) if (!isAbbr(n) && /\s/.test(n) && !/^[A-ZÀ-Þ](?:-[A-ZÀ-Þ])+\.?\s/.test(n)) freq.set(n, (freq.get(n) || 0) + (counts[raw] || 1));
+    for (const v of Object.values(KNOWN)) if (!freq.has(v)) freq.set(v, 1);
     for (const n of [...freq.keys()].sort((a, b) => freq.get(b) - freq.get(a))) { const k = nameKey(n); if (!canon.has(k)) canon.set(k, n); }
     const full = [...canon.values()];
     // Tippfehler bei IKEA (z. B. „Braach“ statt „Braasch“): gleicher Vorname, Nachname fast gleich -> häufigerer Name
@@ -283,14 +294,31 @@
     const fix = (n) => { const c = canon.get(nameKey(n)) || n; return typo.get(c) || c; };
     const fullSet = new Set(full.filter((n) => !typo.has(n)));
     const byLast = new Map(); for (const n of fullSet) { const l = nameKey(lastOf(n)); (byLast.get(l) || byLast.set(l, []).get(l)).push(n); }
-    const resolve = (n) => {
-      if (!isAbbr(n)) return /\s/.test(n) ? { name: fix(n), resolved: true } : { name: n, resolved: true };
-      const ini = n.replace(/\./g, "").split(/\s+/)[0][0].toUpperCase(), l = nameKey(lastOf(n));
-      let c = (byLast.get(l) || []).filter((x) => x[0].toUpperCase() === ini);
-      if (!c.length) c = [...fullSet].filter((x) => x[0].toUpperCase() === ini && l.length >= 5 && dist(l, nameKey(lastOf(x))) <= 2);   // Kürzel mit Tippfehler
+    // gemeinsames Auftreten, um mehrdeutige Nachnamen (z. B. „Karlsson“) über die Partner zuzuordnen
+    const with_ = new Map();     // wird nach dem ersten Durchgang gefüllt
+    const known = (n) => KNOWN[n] || KNOWN[n.replace(/\s+/g, " ")];
+    const resolve = (n, ctx) => {
+      if (known(n)) return { name: known(n), resolved: true };
+      const hy = n.match(/^([A-ZÀ-Þ](?:-[A-ZÀ-Þ])+)\.?\s+(.+)$/);           // „A-M Nilsson“ = Anna-Maria Nilsson
+      if (hy) { const c = (byLast.get(nameKey(lastOf(n))) || []).filter((x) => x.split(" ")[0].split("-").map((t) => t[0]).join("-").toUpperCase() === hy[1]); if (c.length === 1) return { name: c[0], resolved: true }; }
+      if (/\s/.test(n) && !isAbbr(n)) return { name: fix(n), resolved: true };
+      const single = !/\s/.test(n), l = nameKey(single ? n : lastOf(n));
+      let c = byLast.get(l) || [];
+      if (!single) { const ini = n.replace(/\./g, "").split(/\s+/)[0][0].toUpperCase(); c = c.filter((x) => x[0].toUpperCase() === ini);
+        if (!c.length) c = [...fullSet].filter((x) => x[0].toUpperCase() === ini && l.length >= 5 && dist(l, nameKey(lastOf(x))) <= 2); }   // Kürzel mit Tippfehler
+      if (c.length > 1) { const score = (x) => ctx.reduce((s, o) => s + (with_.get(x + "|" + o) || 0), 0), best = c.map((x) => [x, score(x)]).sort((a, b) => b[1] - a[1]); if (best[0][1] > 0 && best[0][1] > (best[1]?.[1] || 0)) c = [best[0][0]]; }
       return c.length === 1 ? { name: c[0], resolved: true } : { name: cleanName(n), resolved: false };
     };
-    const map = new Map(); for (const [raw, ps] of parts) { const seen = new Set(); map.set(raw, ps.map(resolve).filter((x) => !seen.has(x.name) && seen.add(x.name))); }
+    const firstOf = new Map(); for (const [raw, ps] of parts) firstOf.set(raw, ps.map((n) => resolve(n, [])));
+    for (const [raw, fs] of firstOf) { const ok = fs.filter((x) => x.resolved).map((x) => x.name); for (const a of ok) for (const b of ok) if (a !== b) with_.set(a + "|" + b, (with_.get(a + "|" + b) || 0) + (counts[raw] || 1)); }
+    const map = new Map();
+    for (const [raw, ps] of parts) {
+      // nur Vornamen ohne Nachnamen (z. B. „John/Jonas/Petrus/Paul/Caroline“): nicht als einzelne Personen zählen
+      if (ps.length > 1 && ps.every((n) => !/\s/.test(n) && !(byLast.get(nameKey(n)) || []).length)) { map.set(raw, [{ name: ps.join(", "), resolved: false }]); continue; }
+      // erst eindeutige Namen auflösen, dann mehrdeutige über die übrigen Personen derselben Angabe
+      const first = firstOf.get(raw), ctx = first.filter((x) => x.resolved).map((x) => x.name), seen = new Set();
+      map.set(raw, ps.map((n, i) => (first[i].resolved ? first[i] : resolve(n, ctx))).filter((x) => !seen.has(x.name) && seen.add(x.name)));
+    }
     return map;
   }
   // Vorschau: Angaben, in denen nach dem Zerlegen einzelne Vornamen übrig bleiben, und wie sie aufgeteilt würden

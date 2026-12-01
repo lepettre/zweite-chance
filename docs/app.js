@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.28";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.29";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -713,7 +713,20 @@
       for (const e of edges) { const i = ix.get(e.a), j = ix.get(e.b), dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, d = Math.sqrt(dx * dx + dy * dy) || 1, f = (d - 110) * 0.02 * al * Math.min(3, 1 + Math.log(e.n)); P[i].vx += dx / d * f; P[i].vy += dy / d * f; P[j].vx -= dx / d * f; P[j].vy -= dy / d * f; }
       for (const q of P) { q.vx -= q.x * 0.004 * al; q.vy -= q.y * 0.004 * al; q.x += q.vx; q.y += q.vy; q.vx *= 0.55; q.vy *= 0.55; }
     }
-    const out = { names, edges, P, ix, arts }; memo.set("net", out); return out;
+    // Namen dürfen sich nicht überlagern: Textflächen so lange auseinanderschieben, bis keine sich mehr überschneiden
+    const mxA = Math.max(1, ...names.map((n) => arts.get(n) || 1)), FS = (n) => 13 + 17 * Math.sqrt((arts.get(n) || 1) / mxA);
+    const box = names.map((n) => ({ w: n.length * FS(n) * 0.58 + 8, h: FS(n) * 1.35 }));
+    for (let it = 0; it < 400; it++) {
+      let moved = false;
+      for (let i = 0; i < N; i++) for (let j = i + 1; j < N; j++) {
+        const dx = P[j].x - P[i].x, dy = P[j].y - P[i].y, ox = (box[i].w + box[j].w) / 2 - Math.abs(dx), oy = (box[i].h + box[j].h) / 2 - Math.abs(dy);
+        if (ox <= 0 || oy <= 0) continue;
+        moved = true;
+        if (ox / box[i].w < oy / box[i].h) { const m = (ox / 2 + 0.5) * (dx < 0 ? -1 : 1); P[i].x -= m; P[j].x += m; } else { const m = (oy / 2 + 0.5) * (dy < 0 ? -1 : 1); P[i].y -= m; P[j].y += m; }
+      }
+      if (!moved) break;
+    }
+    const out = { names, edges, P, ix, arts, FS }; memo.set("net", out); return out;
   }
   // Namenswolke: Namen statt Punkte (größer = mehr Artikel), Linien = gemeinsame Artikel. Ziehen verschiebt, Mausrad/zwei Finger zoomen.
   function netSvg() {
@@ -722,7 +735,7 @@
     const vb = S.netVB || [Math.min(...xs) - pad, Math.min(...ys) - 40, Math.max(...xs) - Math.min(...xs) + 2 * pad, Math.max(...ys) - Math.min(...ys) + 80];
     const sel = S.netSel && D.ix.has(S.netSel) ? S.netSel : null, nb = new Set(sel ? D.edges.filter((e) => e.a === sel || e.b === sel).flatMap((e) => [e.a, e.b]) : []);
     const ed = S.netEdge != null ? D.edges[S.netEdge] : null;
-    const mx = Math.max(...D.edges.map((e) => e.n)), mxA = Math.max(...D.names.map((n) => D.arts.get(n) || 1)), w = (n) => 0.8 + 5 * Math.sqrt(n / mx), fs = (n) => 10 + 13 * Math.sqrt((D.arts.get(n) || 1) / mxA);
+    const mx = Math.max(...D.edges.map((e) => e.n)), w = (n) => 0.8 + 5 * Math.sqrt(n / mx), fs = D.FS;
     const on = (e) => (ed ? e === ed : sel ? e.a === sel || e.b === sel : false);
     const lines = D.edges.map((e, k) => { const p = D.P[D.ix.get(e.a)], q = D.P[D.ix.get(e.b)], hl = on(e), dim = (sel || ed) && !hl;
       return `<line x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}" stroke="${hl ? "var(--blue)" : "var(--ink)"}" stroke-opacity="${dim ? 0.06 : hl ? 0.9 : 0.22}" stroke-width="${w(e.n).toFixed(2)}"/><line class="hit" data-edge="${k}" x1="${p.x.toFixed(1)}" y1="${p.y.toFixed(1)}" x2="${q.x.toFixed(1)}" y2="${q.y.toFixed(1)}"><title>${esc(e.a)} und ${esc(e.b)}: ${e.n} gemeinsame Artikel</title></line>`; }).join("");
