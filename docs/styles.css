@@ -448,3 +448,33 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .art3.v2 .a3 .h{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:8px}.art3.v2 .a3 .h h2{margin:0}
 @media(min-width:1200px){.art3.v2{grid-template-columns:minmax(0,4fr) minmax(0,4fr) minmax(0,5fr)}.art3.v2 .a1{grid-row:1}.art3.v2 .a3{grid-column:3;grid-row:1}}
 .hr .l{flex:0 0 120px;min-width:0}.hr .v{flex:1;min-width:0}
+/* 2.35: Filter immer offen – Seitenleiste am Computer, wischbare Zeilen am Handy */
+.chips{margin:8px 0 4px;border-top:1px solid var(--rule)}
+.cr{display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--rule);padding:5px 0}
+.cr .cl{flex:0 0 84px;font:700 10.5px var(--f);letter-spacing:.06em;text-transform:uppercase;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cr.set .cl{color:var(--ink)}.cr .cl .lnk{font-size:14px;padding:0 2px}
+.cr .co{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;align-items:center;flex:1;min-width:0}.cr .co::-webkit-scrollbar{display:none}
+.cr .opt{flex:none;padding:4px 10px;border:1px solid var(--rule);border-radius:999px;font-size:13px;gap:5px;white-space:nowrap}
+.cr .opt input{position:absolute;opacity:0;width:1px;height:1px}
+.cr .opt small{color:var(--mut);font-size:11px}
+.cr .opt:has(input:checked){background:var(--ink);color:var(--bg,#fff);border-color:var(--ink)}.cr .opt:has(input:checked) small{color:inherit;opacity:.7}
+.cr .opt.zero{opacity:.45}
+.cr input[type=search]{flex:none;width:92px;border:0;border-bottom:1px solid var(--rule);font-size:13px;padding:3px 0}
+.cr input[type=number],.cr input[type=text]{width:70px}
+.cr .more{flex:none;font-size:12.5px;white-space:nowrap}
+.cr .lnk[data-reset]{display:inline}
+.cr{padding:3px 0}.cr .opt{padding:2px 9px;font-size:12.5px}.cr .cl{flex-basis:76px;font-size:10px}
+/* Handy-Filter ohne Chips: Textzeilen, kompakt */
+.chips{margin:6px 0 2px;border-top:1px solid var(--rule)}
+.cr{padding:0;gap:6px;min-height:27px;border-bottom:1px solid var(--rule)}
+.cr .cl{flex-basis:68px;font-size:9.5px;letter-spacing:.05em}
+.cr .co{gap:12px}
+.cr .opt{border:0;border-radius:0;padding:4px 0;font-size:12.5px;gap:3px;color:var(--ink2)}
+.cr .opt small{display:none}
+.cr .opt:has(input:checked){background:none;color:var(--ink);border:0;font-weight:700;text-decoration:underline;text-decoration-thickness:2px;text-underline-offset:4px}
+.cr .opt span .sq,.cr .opt span i{width:9px;height:9px}
+.cr input[type=search]{width:64px;font-size:12px;padding:2px 0}
+.cr input[type=number],.cr input[type=text]{width:56px;font-size:12px;padding:2px 4px;height:22px}
+.cr .more{font-size:12px}
+.cr .opt{position:relative}.cr .opt input{left:0;top:0}.chips,.cr,.cr .co{max-width:100%}
+.cr .cl{white-space:normal;line-height:1.15;overflow:visible;text-overflow:clip;flex-basis:74px;padding:3px 0}

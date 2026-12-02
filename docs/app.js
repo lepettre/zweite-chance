@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.34";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.35";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -300,7 +300,7 @@
       { k: "besuch", g: "Zeit", l: "Neu seit letztem Besuch", t: "toggle", txt: "neu seit meinem letzten Besuch", test: (o) => isNewV(o) },
     ],
     sort: [
-      { k: "stand", g: "Zeit", l: "Ausgelistete", pre: "Zeige Artikel", any: "im Sortiment", t: "single", opts: [["auch", "im Sortiment und ausgelistet"], ["weg", "die ausgelistet sind"]], test: (o, v) => (v === "weg" ? !!o.gone : true), dflt: (o) => !o.gone },
+      { k: "stand", g: "Zeit", l: "Ausgelistete", pre: "", any: "ohne ausgelistete", t: "single", opts: [["auch", "auch ausgelistete"], ["weg", "nur ausgelistete"]], test: (o, v) => (v === "weg" ? !!o.gone : true), dflt: (o) => !o.gone },
       { k: "bereich", l: "Bereich", base: 1, pre: "aus", any: "allen Bereichen", t: "multi", get: (o) => [o.top] },
       { k: "farbe", g: "Was", l: "Farbe", pre: "in", t: "multi", get: (o) => (o.cols.length ? o.cols : ["ohne Angabe"]) },
       { k: "preis", l: "Preis", base: 1, pre: "für", any: "jeden Preis", t: "range", get: (o) => o.price },
@@ -380,7 +380,12 @@
   function sideFilters(tab, f) {
     const defs = defsOf(tab), box = (d) => `<div class="fg"><h4>${esc(d.l)}${on(f[d.k]) ? `<button class="on" data-reset="${d.k}">zurücksetzen</button>` : ""}</h4>${optList(d, tab, f, "side", 7)}</div>`;
     const nMore = defs.filter((d) => !d.base && on(f[d.k])).length;
-    return `<aside class="side" aria-label="Filter">${defs.filter((d) => d.base).map(box).join("")}<details class="morebox" ${nMore || S.fo.__side ? "open" : ""} data-fd="__side"><summary>Weitere Filter${nMore ? ` <b>· ${nMore} aktiv</b>` : ""}</summary>${moreFilters(tab, f, "side")}</details></aside>`;
+    return `<aside class="side" aria-label="Filter">${defs.filter((d) => d.base).map(box).join("")}${GRP.map((g) => [g, defs.filter((d) => !d.base && d.g === g)]).filter(([, l]) => l.length).map(([g, l]) => `<div class="grp">${g}</div>${l.map(box).join("")}`).join("")}</aside>`;
+  }
+  // Handy: je Filter eine wischbare Zeile mit direkt anklickbaren Werten
+  function chipFilters(tab, f) {
+    const defs = defsOf(tab), row = (d) => `<div class="cr${on(f[d.k]) ? " set" : ""}"><span class="cl">${esc(d.l)}${on(f[d.k]) ? ` <button class="lnk" data-reset="${d.k}" aria-label="${esc(d.l)} zurücksetzen">×</button>` : ""}</span><div class="co">${optList(d, tab, f, "chip", 10)}</div></div>`;
+    return `<div class="chips" aria-label="Filter">${defs.filter((d) => d.base).map(row).join("")}${defs.filter((d) => !d.base).map(row).join("")}</div>`;
   }
   // Filterleiste: ein Knopf je Angabe; Tippen öffnet die Auswahl, jede Auswahl wirkt sofort. Aktive Angaben darunter als Marken.
   function filterBar(tab, f, extra = {}) {
@@ -404,7 +409,7 @@
       : od ? panel(od.l, optList(od, tab, f)) : "";
     const search = `<span class="fb srch"><input type="search" id="${extra.qid || "q-" + tab}" data-q="${tab}" placeholder="Suchen" value="${esc(f.q || "")}" aria-label="Name oder Artikelnummer suchen"></span>`;
     if (tab === "fund" && toks.length && !extra.noSave) toks.push(["__save", "", ""]);
-    return `<div class="fbw"><div class="fbar">${search}${defs.filter((d) => d.base).map(btn).join("")}${moreB}${sortB}${viewB}</div>${popH}</div>${toks.length ? `<div class="toks">${toks.map(([k, v, l]) => (k === "__save" ? "" : `<button data-untok="${k}" data-v="${esc(v)}" title="entfernen">${esc(l)} <span aria-hidden="true">×</span></button>`)).join("")}<button class="lnk" data-clear>alle entfernen</button>${toks.some((t) => t[0] === "__save") ? `<button class="lnk" data-savesearch>als Suche merken</button>` : ""}</div>` : ""}`;
+    return `<div class="fbw"><div class="fbar">${search}${sortB}${viewB}</div>${popH}</div>${innerWidth < 1000 ? chipFilters(tab, f) : ""}${toks.length ? `<div class="toks">${toks.map(([k, v, l]) => (k === "__save" ? "" : `<button data-untok="${k}" data-v="${esc(v)}" title="entfernen">${esc(l)} <span aria-hidden="true">×</span></button>`)).join("")}<button class="lnk" data-clear>alle entfernen</button>${toks.some((t) => t[0] === "__save") ? `<button class="lnk" data-savesearch>als Suche merken</button>` : ""}</div>` : ""}`;
   }
 
   /* ================= Diagramme ================= */
