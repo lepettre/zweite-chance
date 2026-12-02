@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.36";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.37";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -609,10 +609,14 @@
   }
   // Land: gleicher Aufbau wie die Gruppenseiten
   function pageLand(cc) {
+    if (!S.view.land) S.view.land = "liste";   // Standard hier: kompakte Liste
     const I = S.intl, c = I?.countries.find((x) => x.cc === cc);
     if (!c) return `<button class="back" data-back>← zurück</button><div class="empty">Für dieses Land gibt es noch keine Daten.</div>`;
-    const col = I.p[cc] || [], both = [], only = [];
-    I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) { const e = toEur(c, v); if (e != null && a.price) both.push({ a, v, e, r: e / a.price }); } else if (!S.gapIds?.has(id)) only.push([id, v]); });
+    const col = I.p[cc] || [], both = [], only = onlyRows(cc);
+    I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) { const e = toEur(c, v); if (e != null && a.price) both.push({ a, v, e, r: e / a.price }); } });
+    const nm = (r) => (r.a ? r.a.name : latin(r.o?.name)), sub = (r) => (r.a ? `${r.a.kind} · in Deutschland ausgelistet am ${fD(day(r.a.gone))}` : HFB_DE[r.o?.hfb] || ""), pic = (r) => (r.a ? r.a.thumb : r.o?.img ? `${r.o.img}?f=xs` : ""), href = (r) => r.o?.slug || "", pri = (r) => `${local(c, r.v)}${c.cur !== "EUR" && toEur(c, r.v) != null ? ` · ${eur(toEur(c, r.v))}` : ""}`;
+    const onlyLine = (r) => `<tr ${href(r) ? `data-href="${esc(href(r))}"` : ""}><td class="im">${img(pic(r))}</td><td><div class="nm">${esc(nm(r))}</div><div class="kd">${esc(sub(r))}</div></td><td class="r tn">${pri(r)}</td></tr>`;
+    const onlyTile = (r) => `<div ${href(r) ? `data-href="${esc(href(r))}"` : ""}>${img(pic(r))}<div class="n">${esc(nm(r))}</div><div class="k">${esc(sub(r))}</div><div class="p">${pri(r)}</div></div>`;
     const idx = qn(both.map((x) => x.r), 0.5), cheap = both.filter((x) => x.r < 0.95).sort((x, y) => x.r - y.r), dear = both.filter((x) => x.r > 1.05).sort((x, y) => y.r - x.r);
     const ex = (x) => `dort ${eur(x.e)} <span class="${x.r < 1 ? "dn" : "up"}">${x.r < 1 ? "−" : "+"}${Math.abs(Math.round((x.r - 1) * 100))} %</span>`;
     const lim = S.more["land-only"] ? only.length : 48, part = only.slice(0, lim);
@@ -622,9 +626,20 @@
       ${cheap.length ? band("Günstiger als in Deutschland", `${nf(cheap.length)} Artikel · größter Abstand zuerst`, cheap.map((x) => cellA(x.a, ex(x)))) : ""}
       ${dear.length ? band("Teurer als in Deutschland", `${nf(dear.length)} Artikel · größter Abstand zuerst`, dear.map((x) => cellA(x.a, ex(x)))) : ""}
       <section class="sec"><div class="h"><h2>Nur dort, nicht in Deutschland</h2><span class="kd">${nf(only.length)} Artikel</span>${vsw("land")}</div>
-        ${VK("land") ? `<div class="imgs">${part.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<div ${x[4] ? `data-href="${esc(x[4])}"` : ""}>${img(x[2] ? `${x[2]}?f=xs` : "")}<div class="n">${esc(x[0])}</div><div class="k">${esc(x[1])}</div><div class="p">${local(c, v)}${toEur(c, v) != null && c.cur !== "EUR" ? ` <span class="kd">${eur(toEur(c, v))}</span>` : ""}</div></div>`; }).join("")}</div>`
-          : `<div class="tw"><table><tbody>${part.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<tr ${x[4] ? `data-href="${esc(x[4])}"` : ""}><td class="im">${img(x[2] ? `${x[2]}?f=xs` : "")}</td><td><div class="nm">${esc(x[0])} <span style="font-weight:400">${esc(x[1])}</span></div><div class="kd">${esc((x[5] || "").split(" › ").slice(0, 2).join(" › "))}</div></td><td class="r tn">${local(c, v)}</td></tr>`; }).join("")}</tbody></table></div>`}
+        ${VK("land") ? `<div class="imgs">${part.map(onlyTile).join("")}</div>` : `<div class="tw lt"><table><tbody>${part.map(onlyLine).join("")}</tbody></table></div>`}
         ${only.length > 48 ? `<button class="lnk" data-more="land-only">${S.more["land-only"] ? "weniger" : `alle ${nf(only.length)} zeigen`}</button>` : ""}</section>`;
+  }
+  // Länderseite: Artikel, die es nur dort gibt, mit Angaben aus dem Land selbst; Beschriftung deutsch
+  const HFB_DE = { "Bedroom furniture": "Schlafzimmermöbel", "Kitchen & appliances": "Küche & Elektrogeräte", "Living room seating": "Wohnzimmer-Sitzmöbel", "Decoration": "Dekoration", "Living room storage": "Wohnzimmer-Aufbewahrung", "Children's IKEA": "Kinder-IKEA", "Home organisation": "Ordnung & Aufbewahrung", "Lighting & Home electronics": "Beleuchtung & Heimelektronik", "Eating": "Essen", "Cooking": "Kochen", "Workspaces": "Arbeitsplätze", "Outdoor": "Outdoor", "Bed and bath textiles": "Bett- und Badtextilien", "Dining": "Esszimmer", "Bathroom": "Bad", "Home textiles": "Heimtextilien", "Beds & Mattresses": "Betten & Matratzen", "Rugs": "Teppiche", "Consumer packaged food goods": "Lebensmittel", "Other business opportunities": "Sonstiges" };
+  const latin = (n) => (n || "").replace(/[^\u0000-\u024F\u1E00-\u1EFF]+/g, " ").replace(/\s{2,}/g, " ").trim();
+  async function loadCountry(cc) {
+    if (!cc || S.cty?.[cc]) return; S.cty = S.cty || {};
+    const d = await tryLoad(getK(`intl-${cc}.bin`)); S.cty[cc] = new Map(d ? unpackK(d).map((o) => [o.id, o]) : []);
+  }
+  function onlyRows(cc) {
+    const I = S.intl, col = I.p[cc] || [], C = S.cty?.[cc], out = [];
+    I.ids.forEach((id, i) => { const v = col[i]; if (v == null || S.gapIds?.has(id)) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) return; out.push({ id, v, a: a && a.gone ? a : null, o: C?.get(id) }); });
+    return out;
   }
   const moreBtn = (n) => (n > S.shown ? `<p><button class="btn" data-showmore>${nf(Math.min(150, n - S.shown))} weitere zeigen (${nf(n - S.shown)} übrig)</button></p>` : "");
 
@@ -907,14 +922,10 @@
         const rows = I.countries.map((c) => { const col = I.p[c.cc] || [], common = [], cheaper = []; let n = 0, only = 0;
           I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; n++; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) { if (!S.gapIds?.has(id)) only++; return; } const e = toEur(c, v); if (e != null && a.price) { common.push(e / a.price); if (e < a.price * 0.95) cheaper.push(1); } });
           return { c, land: CN(c.cc), n, only, common: common.length, idx: qn(common, 0.5), cheaper: common.length ? Math.round(cheaper.length / common.length * 100) : null, upd: c.updated }; });
-        const sel = S.intlCc && I.p[S.intlCc] ? S.intlCc : I.countries[0].cc, col = I.p[sel] || [], cSel = I.countries.find((c) => c.cc === sel);
-        const onlyThere = I.ids.map((id, i) => [id, col[i]]).filter(([id, v]) => v != null && !S.gapIds?.has(id) && !(S.kat.byId.get(id) && !S.kat.byId.get(id).stub && !S.kat.byId.get(id).gone)).slice(0, 200);
+        const sel = "";
         body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:72ch">Dieselben IKEA-Listen in anderen Ländern, je Land einmal pro Woche erfasst. Preise in Euro nach EZB-Kurs. Preisniveau: mittleres Verhältnis zum deutschen Preis bei Artikeln, die es in beiden Ländern gibt (100 % = gleich teuer).${learning ? " Artikel, die IKEA Deutschland führt, die hier aber noch nicht nachgeladen sind, zählen nicht als „nur dort“." : ""}</p>
-          ${stab("laender", [{ k: "land", l: "Land", fmt: (v, r) => `<b>${esc(v)}</b> <span class="kd">${esc(r.c.cur)}</span>` }, { k: "n", l: "Artikel", num: 1, fmt: nf }, { k: "common", l: "auch in DE", num: 1, fmt: nf, cls: "hide" }, { k: "only", l: "nur dort", num: 1, fmt: nf }, { k: "idx", l: "Preisniveau", num: 1, fmt: (v) => (v == null ? "–" : `<span class="${v < 1 ? "dn" : "up"}">${Math.round(v * 100)} %</span>`) }, { k: "cheaper", l: "günstiger als DE", num: 1, fmt: (v) => (v == null ? "–" : `${v} % der Artikel`) }, { k: "upd", l: "Stand", cls: "hide", fmt: (v) => fD(day(v)) }], rows, { def: "idx", ra: (r) => `data-intl="${esc(r.c.cc)}" style="cursor:pointer"`, hl: (r) => r.c.cc === sel })}
-          <p class="kd" style="margin-top:6px">Zeile antippen zeigt unten die Artikel, die es nur dort gibt.</p>
-          <div class="sec"><div class="h"><h2>Nur in ${esc(CN(sel))}, nicht in Deutschland</h2><button class="lnk" data-go="#/land?cc=${esc(sel)}">Seite ${esc(CN(sel))} öffnen</button><span class="kd">${nf(rows.find((r) => r.c.cc === sel)?.only || 0)} Artikel${onlyThere.length === 200 ? " · die ersten 200" : ""}</span>${vsw("ana")}</div>
-          ${VK("ana") ? `<div class="imgs">${onlyThere.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<div ${x[4] ? `data-href="${esc(x[4])}"` : ""}>${x[2] ? img(`${x[2]}?f=xs`) : "<span></span>"}<div class="n">${esc(x[0])}</div><div class="k">${esc(x[1])}</div><div class="p">${local(cSel, v)}${toEur(cSel, v) != null && cSel.cur !== "EUR" ? ` <span class="kd">${eur(toEur(cSel, v))}</span>` : ""}</div></div>`; }).join("")}</div>`
-            : `<div class="tw"><table><tbody>${onlyThere.map(([id, v]) => { const x = I.x[id] || ["", "", "", "", "", ""]; return `<tr><td class="im">${x[2] ? img(`${x[2]}?f=xs`) : ""}</td><td><div class="nm">${esc(x[0])} <span style="font-weight:400">${esc(x[1])}</span></div><div class="kd">${esc((x[5] || "").split(" › ").slice(0, 2).join(" › "))}</div></td><td class="r tn">${local(cSel, v)}${toEur(cSel, v) != null && cSel.cur !== "EUR" ? `<div class="kd">${eur(toEur(cSel, v))}</div>` : ""}</td><td>${x[4] ? `<a class="lnk" href="${esc(x[4])}" target="_blank" rel="noopener">bei IKEA</a>` : ""}</td></tr>`; }).join("")}</tbody></table></div>`}</div>`;
+          ${stab("laender", [{ k: "land", l: "Land", fmt: (v, r) => `<b>${esc(v)}</b> <span class="kd">${esc(r.c.cur)}</span>` }, { k: "n", l: "Artikel", num: 1, fmt: nf }, { k: "common", l: "auch in DE", num: 1, fmt: nf, cls: "hide" }, { k: "only", l: "nur dort", num: 1, fmt: nf }, { k: "idx", l: "Preisniveau", num: 1, fmt: (v) => (v == null ? "–" : `<span class="${v < 1 ? "dn" : "up"}">${Math.round(v * 100)} %</span>`) }, { k: "cheaper", l: "günstiger als DE", num: 1, fmt: (v) => (v == null ? "–" : `${v} % der Artikel`) }, { k: "upd", l: "Stand", cls: "hide", fmt: (v) => fD(day(v)) }], rows, { def: "idx", ra: (r) => `data-go="#/land?cc=${esc(r.c.cc)}" style="cursor:pointer"`, hl: (r) => r.c.cc === sel })}
+          <p class="kd" style="margin-top:6px">Zeile antippen öffnet die Seite des Landes mit allen Artikeln, die es nur dort gibt.</p>`;
       }
     } else if (b === "designer") {
       const F = S.facets;
@@ -1158,7 +1169,7 @@
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start"].includes(name) || (name === "analyse" && p.get("b") === "laender");
-      await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl() : null]);
+      await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
       let page;
