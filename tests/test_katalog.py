@@ -376,3 +376,30 @@ class TestKurse(unittest.TestCase):
         answers["kurs.resenje.org"] = b'{"exchange_middle":1.17}'      # unplausibel -> verworfen
         with mock.patch.object(laender.api, "get", side_effect=fake):
             self.assertNotIn("RSD", laender.extra_rates({"USD": 1.1}))
+
+
+class TestKollektionen(unittest.TestCase):
+    """Kollektionen aus IKEAs Übersicht: Artikel je Kollektion, nichts wird gelöscht."""
+    def setUp(self):
+        self.tmp = tempfile.mkdtemp(); os.environ["KATALOG_DATA"] = self.tmp; os.environ.setdefault("ZC_PASSWORD", "test")
+        import importlib, katalog.store, katalog.koll, katalog.api
+        importlib.reload(katalog.store); importlib.reload(katalog.koll)
+        self.koll, self.store, self.api = katalog.koll, katalog.store, katalog.api
+        self.api.pause = lambda: None
+
+    def tearDown(self):
+        shutil.rmtree(self.tmp); os.environ.pop("KATALOG_DATA", None)
+
+    def test_run(self):
+        from unittest import mock
+        self.koll.collection_pages = lambda: [("700810", "https://www.ikea.com/de/de/cat/alptall-kollektion-700810/"), ("collections", "x")]
+        item = {"id": "50600660", "itemNo": "50600660", "itemType": "ART", "name": "ALPTALL", "typeName": "Malpapier", "salesPrice": {"numeral": 3}}
+        with mock.patch.object(self.api, "fetch_category", return_value={"category": {"name": "ALPTALL Kollektion"}, "productWindow": [item]}), \
+             mock.patch.object(self.koll.model, "parse_item", side_effect=lambda i: {"id": i["id"]}):
+            self.assertEqual(self.koll.run("2026-12-10"), 1)
+        with mock.patch.object(self.api, "fetch_category", return_value={"category": {"name": "ALPTALL Kollektion"}, "productWindow": []}):
+            self.koll.run("2026-12-11")
+        c = self.store.read_bin("coll.bin")["colls"]["700810"]
+        self.assertEqual(c["name"], "ALPTALL Kollektion")
+        self.assertEqual(c["items"]["50600660"], ["2026-12-10", "2026-12-10"], "Artikel bleibt mit letztem Datum erhalten")
+        self.assertEqual(c["n"], {"2026-12-10": 1, "2026-12-11": 0})

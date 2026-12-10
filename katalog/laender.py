@@ -168,17 +168,23 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             if o["status"] == "active" and i in pos:
                 col[pos[i]] = o["price"]
         prices[c] = col
-    foreign = {}
+    foreign, nw = {}, {}
     for i in ids:
         if i in de_db and de_db[i].get("status") != "stub":
             continue
         for c in countries:
             o = dbs[c].get(i)
             if o and o["status"] == "active":
-                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", "")]
+                # [Name, Art, Bild, Land, Link, Kategorie im Land, IKEA-Oberkategorie (weltweit), IKEA-Produktbereich (weltweit)]
+                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", "")]
                 break
+        if not (i in de_db and de_db[i].get("status") == "active"):
+            # neu angekündigt: in anderen Ländern von IKEA als neu markiert, in Deutschland (noch) nicht im Sortiment
+            new_in = {c: dbs[c][i].get("first_seen", "") for c in countries if dbs[c].get(i, {}).get("status") == "active" and dbs[c][i].get("tag") == "NEW_PRODUCT"}
+            if new_in:
+                nw[i] = new_in
     return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign}
+            "ids": ids, "p": prices, "x": foreign, "nw": nw}
 
 
 def main(argv=None) -> int:

@@ -207,6 +207,11 @@ def main(argv=None) -> int:
         except Exception as ex:
             print(f"[katalog] Prüfung fehlgeschlagen: {ex}")
         try:
+            from . import koll
+            koll.run(day)
+        except Exception as ex:
+            print(f"[katalog] Kollektionen fehlgeschlagen: {ex}")
+        try:
             fotos.run(db, day)
         except Exception as ex:
             print(f"[katalog] Fotos sichern fehlgeschlagen: {ex}")
