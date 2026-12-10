@@ -354,3 +354,25 @@ class TestNurGelisteteAuslisten(unittest.TestCase):
             model.merge(db, [], d, True, only_listed=True, hold={"1"})
         self.assertEqual(db["1"]["status"], "active")
         self.assertEqual(db["1"]["missing"], 0)
+
+
+class TestKurse(unittest.TestCase):
+    """Kurse ohne EZB: feste Dollar-Bindung, Zentralbank-Daten, Plausibilitaet."""
+    def test_extra_rates(self):
+        from unittest import mock
+        from katalog import laender
+        answers = {"datos.gov.co": b'[{"valor":"3900.5","vigenciadesde":"2026-12-10T00:00:00.000"}]',
+                   "mindicador.cl": b'{"serie":[{"fecha":"2026-12-10","valor":940.1}]}',
+                   "kurs.resenje.org": b'{"exchange_middle":117.2}'}
+        def fake(url, **kw):
+            for k, v in answers.items():
+                if k in url:
+                    return v
+            raise Exception("unbekannt")
+        with mock.patch.object(laender.api, "get", side_effect=fake):
+            r = laender.extra_rates({"USD": 1.1})
+        self.assertAlmostEqual(r["SAR"], 4.125); self.assertAlmostEqual(r["AED"], 4.0398, places=3)
+        self.assertAlmostEqual(r["COP"], 4290.55, places=1); self.assertAlmostEqual(r["CLP"], 1034.11, places=1); self.assertEqual(r["RSD"], 117.2)
+        answers["kurs.resenje.org"] = b'{"exchange_middle":1.17}'      # unplausibel -> verworfen
+        with mock.patch.object(laender.api, "get", side_effect=fake):
+            self.assertNotIn("RSD", laender.extra_rates({"USD": 1.1}))

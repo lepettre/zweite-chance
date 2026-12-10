@@ -10,6 +10,7 @@ klein genug fuer die Web-App.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 import sys
 import threading
@@ -113,7 +114,45 @@ def measure_country(cc: str, lang: str, workers: int = 3, budget_s: float = 1e9)
 def ecb_rates() -> dict[str, float]:
     """Euro-Referenzkurse der EZB: 1 EUR = x Waehrung."""
     xml = api.get(ECB, retries=2).decode("utf-8", "replace")
-    return {c: float(r) for c, r in re.findall(r"currency='([A-Z]{3})' rate='([0-9.]+)'", xml)}
+    rates = {c: float(r) for c, r in re.findall(r"currency='([A-Z]{3})' rate='([0-9.]+)'", xml)}
+    rates.update(extra_rates(rates))
+    return rates
+
+
+# Waehrungen ohne EZB-Referenzkurs: 1 EUR = x Waehrung. Jeder Kurs wird auf Plausibilitaet geprueft und mit Quelle vermerkt.
+PLAUS = {"SAR": (3.0, 6.0), "AED": (3.0, 6.0), "RSD": (90, 150), "CLP": (700, 1500), "COP": (3000, 7000)}
+
+
+def extra_rates(ecb: dict) -> dict:
+    out, src = {}, {}
+    usd = ecb.get("USD")
+    if usd:                                          # amtliche feste Bindung an den US-Dollar
+        out["SAR"], src["SAR"] = round(usd * 3.75, 4), "feste Bindung 3,75 SAR je USD, EZB-Kurs EUR/USD"
+        out["AED"], src["AED"] = round(usd * 3.6725, 4), "feste Bindung 3,6725 AED je USD, EZB-Kurs EUR/USD"
+    def j(url):
+        return json.loads(api.get(url, retries=1).decode("utf-8", "replace"))
+    try:                                             # Kolumbien: amtlicher Tageskurs TRM (COP je USD), Superintendencia Financiera, datos.gov.co
+        trm = float(j("https://www.datos.gov.co/resource/32sa-8pi3.json?$limit=1&$order=vigenciadesde%20DESC")[0]["valor"])
+        if usd:
+            out["COP"], src["COP"] = round(trm * usd, 2), "TRM (datos.gov.co) × EZB-Kurs EUR/USD"
+    except Exception as ex:
+        print(f"[laender] Kurs COP nicht abrufbar: {ex}")
+    try:                                             # Chile: Dólar observado der Banco Central de Chile (über mindicador.cl)
+        clp = float(j("https://mindicador.cl/api/dolar")["serie"][0]["valor"])
+        if usd:
+            out["CLP"], src["CLP"] = round(clp * usd, 2), "Dólar observado Banco Central de Chile (mindicador.cl) × EZB-Kurs EUR/USD"
+    except Exception as ex:
+        print(f"[laender] Kurs CLP nicht abrufbar: {ex}")
+    try:                                             # Serbien: Mittelkurs EUR der Narodna banka Srbije (über kurs.resenje.org)
+        out["RSD"], src["RSD"] = float(j("https://kurs.resenje.org/api/v1/currencies/eur/rates/today")["exchange_middle"]), "Mittelkurs Narodna banka Srbije (kurs.resenje.org)"
+    except Exception as ex:
+        print(f"[laender] Kurs RSD nicht abrufbar: {ex}")
+    for c in list(out):
+        lo, hi = PLAUS[c]
+        if not lo <= out[c] <= hi:
+            print(f"[laender] Kurs {c} = {out[c]} unplausibel, verworfen"); out.pop(c); src.pop(c, None)
+    print(f"[laender] zusätzliche Kurse: {out}")
+    return {**out, "_src": src} if out else {}
 
 
 def build_matrix(index: dict, de_db: dict) -> dict:
