@@ -495,3 +495,5 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .lay2 .side{display:block;font-size:12.5px}.lay2 .side .fg{padding:6px 0 4px}.lay2 .side .opt{padding:1px 0;gap:7px}.lay2 .side .opt small{font-size:11px}.lay2 .side h4{font-size:10px;margin-bottom:3px}.lay2 .side .grp{margin:10px 0 0;font-size:10px}
 .lay2 .side .range input{height:28px;font-size:12.5px}
 .bar2 .sidetg{font-size:13.5px;font-weight:600}
+.bst td{padding:5px 10px}.bst td:first-child{white-space:nowrap}.bst tr.grp td{padding-top:14px}
+.bell{background:none;border:0;color:var(--blue);cursor:pointer;vertical-align:middle;padding:2px;margin-left:4px}.bell.on{color:var(--blue)}

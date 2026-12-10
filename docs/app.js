@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.38";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.39";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -74,7 +74,7 @@
     o._a = 1;
     return o;
   }
-  const linkOffer = (o) => { o.art = S.kat?.byNo.get(o.no) || null; o.top = o.art?.top || "Artikel noch nicht erfasst"; o.thumb = o.image ? `${o.image}?f=xs` : o.art ? o.art.thumb : ""; return o; };
+  const linkOffer = (o) => { o.art = S.kat?.byNo.get(o.no) || null; o.top = o.art?.top || "nicht im Sortiment erfasst"; o.thumb = o.image ? `${o.image}?f=xs` : o.art ? o.art.thumb : ""; return o; };
   async function loadRepo() {
     const meta = await soft(getBin("meta.bin"));
     if (!meta) { S.repo.meta = null; return; }
@@ -145,6 +145,10 @@
     }
     S.kat = { meta, items, first, byId: new Map(items.map((o) => [o.id, o])), byNo: new Map(items.filter((o) => !o.stub).map((o) => [o.no, o])) };
     groupProducts(items);
+    // Artikel ohne Kategorie (nur über die Sitemap nachgeladen): Bereich über IKEAs weltweite Kategorie ableiten
+    const hb = new Map(); for (const a of items) if (a.cat && a.hfb) { const m = hb.get(a.hfb) || new Map(); m.set(a.top, (m.get(a.top) || 0) + 1); hb.set(a.hfb, m); }
+    const top1 = new Map([...hb].map(([h, m]) => [h, [...m].sort((x, y) => y[1] - x[1])[0][0]]));
+    for (const a of items) if (!a.cat) a.top = top1.get(a.hfb) || "ohne Kategorie";
     S.t0 = [first, day(S.baseTs)].filter((x) => x && x !== "9999").sort()[0] || dIso(180);
     for (const o of FALL()) linkOffer(o);
     return S.kat;
@@ -216,6 +220,7 @@
       return r.json();
     },
   };
+  const workerErrText = (m) => (/401/.test(m) ? "Merkliste und gespeicherte Suchen sind gerade nicht erreichbar: Der Hilfsdienst lehnt das Passwort ab (Fehler 401). Lösung: im Cloudflare-Worker das Secret ACCESS_PASSWORD auf das App-Passwort setzen. Telegram meldet das Problem einmal am Tag." : `Merkliste und gespeicherte Suchen sind gerade nicht erreichbar: Der Hilfsdienst antwortet nicht (${esc(m)}).`);
   const hashStr = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); };
   const withId = (r) => (r.id ? r : { ...r, id: "r" + hashStr(ZC.ruleKey(r)) });
   const newId = () => "r" + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
@@ -231,7 +236,7 @@
         S.rules = ZC.dedupeRules([...base, ...old]).map(withId); S.repo.watch = [];
         if ((old.length || seed) && (await persistRules()) && old.length) lsSet(LS.rules, []);
         return;
-      } catch (e) { console.warn("Merkliste vom Server nicht lesbar", e); }
+      } catch (e) { console.warn("Merkliste vom Server nicht lesbar", e); S.server.err = String(e.message || e); }
     }
     const saved = await soft(getBin("watchlist.bin"));
     S.repo.watch = ZC.dedupeRules((saved?.rules || []).map((r, i) => ({ ...r, name: r.name || `Suche ${i + 1}`, _repo: true }))).map(withId);
@@ -266,9 +271,19 @@
       if (!confirmTwice(`„${label}“ nicht mehr merken?`)) return;
       S.rules = S.rules.filter((r) => !mine.includes(r)); await persistRules(true); toast("Entfernt. Früherer Stand unter Einstellungen wiederherstellbar.");
     } else {
-      S.rules.push({ id: newId(), name: `${label} ${fNo(key)}`, enabled: true, notify: true, article_numbers: [fNo(key)] });
-      await persistRules(); toast(`„${esc(label)}“ gemerkt. Du bekommst eine Nachricht, sobald er in einer Fundgrube auftaucht.`);
+      S.rules.push({ id: newId(), name: `${label} ${fNo(key)}`, enabled: true, notify: false, article_numbers: [fNo(key)] });
+      await persistRules(); toast(`„${esc(label)}“ gemerkt. Mit der Glocke auf der Artikelseite bekommst du zusätzlich eine Nachricht, sobald er in einer Fundgrube auftaucht.`);
     }
+    memo.clear(); render();
+  }
+  const ruleFields = (f0) => { const f = JSON.parse(JSON.stringify(f0)); return { name: sentence("fund", f).replace(/^Zeige aktuelle /, "").slice(0, 120), ui: f, keywords: f.q ? [f.q] : [], stores: f.markt || [], conditions: f.zust || [], min_price: f.preis?.min ? +f.preis.min : null, max_price: f.preis?.max ? +f.preis.max : null, min_discount_pct: f.rabatt ? +f.rabatt : null }; };
+  // Glocke: Nachricht per Telegram, sobald der Artikel in einer Fundgrube auftaucht (Herz = nur merken)
+  const BELLON = (no) => favRules().some((r) => ZC.normArticle(r.article_numbers[0]) === ZC.normArticle(no) && r.notify !== false && r.enabled !== false);
+  const bellBtn = (no, label) => `<button class="bell ${BELLON(no) ? "on" : ""}" data-bell="${esc(no)}" data-label="${esc(label)}" aria-pressed="${BELLON(no)}" title="${BELLON(no) ? "Benachrichtigung an" : "benachrichtigen, wenn in der Fundgrube"}" aria-label="Benachrichtigung"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 6.5a3.6 3.6 0 0 0-3.6 3.6v2.6L7.2 15h9.6l-1.2-2.3v-2.6A3.6 3.6 0 0 0 12 6.5zM10.6 16.3a1.4 1.4 0 0 0 2.8 0" fill="${BELLON(no) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>`;
+  async function toggleBell(no, label) {
+    const key = ZC.normArticle(no), mine = S.rules.filter((r) => isFavRule(r) && ZC.normArticle(r.article_numbers[0]) === key);
+    if (!mine.length) { S.rules.push({ id: newId(), name: `${label} ${fNo(key)}`, enabled: true, notify: true, article_numbers: [fNo(key)] }); await persistRules(); toast(`Gemerkt mit Benachrichtigung: Telegram meldet, sobald „${esc(label)}“ in einer Fundgrube auftaucht.`); }
+    else { const on1 = mine.some((r) => r.notify !== false && r.enabled !== false); for (const r of mine) { r.notify = !on1; r.enabled = true; } await persistRules(); toast(on1 ? "Benachrichtigung aus. Der Artikel bleibt gemerkt." : "Benachrichtigung an."); }
     memo.clear(); render();
   }
   function ruleMatcher(r) {
@@ -441,7 +456,7 @@
     return `<svg viewBox="0 0 ${W} ${H}" width="100%" role="img" aria-label="Preis und Fundgrube über die Zeit">${axisMonths(x, H)}${line}
       <text x="${pl - 8}" y="${fy + 14}" text-anchor="end">Fund-</text><text x="${pl - 8}" y="${fy + 27}" text-anchor="end">grube</text><line x1="${pl}" x2="${W - pr_}" y1="${fy + h2}" y2="${fy + h2}" stroke="var(--rule)"/>
       ${offs.map((o) => { const x1 = x(o.base ? S.t0 : o.start), x2 = x(o.end || TODAY), yy = fy + 6 + ((o.disc ?? 0) / 75) * (h2 - 12); return `<line x1="${x1}" x2="${Math.max(x2, x1 + 3)}" y1="${yy}" y2="${yy}" stroke="${isMine(o.mid) ? "var(--blue)" : "var(--blue2)"}" stroke-width="${isMine(o.mid) ? 5 : 3}" stroke-linecap="round"><title>${esc(o.market)}: ${eur(o.price)} (−${o.disc ?? "?"} %), ${o.base ? "seit Beginn" : fD(o.start)}${o.end ? " bis " + fD(o.end) : " bis heute"}</title></line>`; }).join("")}
-    </svg><div class="legend"><span><i style="background:var(--ink)"></i>regulärer Preis</span><span><i style="background:var(--blue)"></i>Fundgrube in meinen Märkten</span><span><i style="background:var(--blue2)"></i>Fundgrube anderswo</span><span>je höher im Band, desto mehr Rabatt</span></div>`;
+    </svg><div class="legend"><span><i style="background:var(--ink)"></i>regulärer Preis</span><span><i style="background:var(--blue)"></i>Fundgrube in meinen Märkten</span><span><i style="background:var(--blue2)"></i>Fundgrube anderswo</span><span>Fundgrube-Striche: je höher, desto größer der Rabatt</span></div>`;
   }
   function lanes(list, cur, label) {      // HTML statt SVG: am Handy Name über der Bahn, immer lesbar
     const pc = (d) => ((Math.min(Math.max(ms(d), X0()), X1()) - X0()) / Math.max(1, X1() - X0()) * 100).toFixed(2);
@@ -524,7 +539,11 @@
     const gk = (a) => (grp === "koll" ? a.coll : seriesOf(a)), g = new Map(); for (const a of list) g.set(gk(a), [...(g.get(gk(a)) || []), a]);
     return `<div class="tw"><table>${head}<tbody>${[...g.values()].map((l) => { const ps = l.map((a) => a.price), prods = byProd(l); return `<tr class="grp"><td colspan="${cols}">${esc(grp === "koll" ? `Kollektion ${l[0].coll}` : `Serie ${seriesOf(l[0])}`)} · ${prods.length} ${prods.length === 1 ? "Produkt" : "Produkte"}, ${l.length} Artikel · ${Math.min(...ps) === Math.max(...ps) ? eur(ps[0]) : `${eur(Math.min(...ps))} bis ${eur(Math.max(...ps))}`}</td></tr>${prods.map(prodRow).join("")}`; }).join("")}</tbody></table></div>`;
   }
-  const mini = (list) => `<div class="tw"><table><tbody>${list.map((a) => `<tr data-go="#/artikel?id=${encodeURIComponent(a.id)}"><td class="im">${img(a.thumb)}</td><td><div class="nm">${esc(a.name)} <span style="font-weight:400">${esc(a.kind)}</span></div><div class="kd">${esc(colOf(a))}${a.nMk != null ? `${a.col ? " · " : ""}in ${a.nMk} Märkten` : ""}</div></td><td class="r">${pr(a.price)}</td></tr>`).join("")}</tbody></table></div>`;
+  const mini = (list) => `<div class="tw"><table><tbody>${list.map((a) => `<tr data-go="#/artikel?id=${encodeURIComponent(a.id)}"><td class="im">${img(a.thumb)}</td><td><div class="nm">${esc(a.name)} <span style="font-weight:400">${esc(a.kind)}</span></div><div class="kd">${esc(colOf(a))}${mkTxt(a) ? `${a.col ? " · " : ""}${mkTxt(a)}` : ""}</div></td><td class="r">${pr(a.price)}</td></tr>`).join("")}</tbody></table></div>`;
+  // Verfügbarkeit als Satz; ohne Messung nichts
+  const mkTxt = (a) => { if (a.nMk == null || !a.nKn) return ""; const mine = MINE().map((m) => carries(a, m)).filter((x) => x !== null);
+    if (mine.length) return mine.some(Boolean) ? "in deinen Märkten erhältlich" : "in deinen Märkten nicht erhältlich";
+    return a.nMk ? `in ${a.nMk} von ${a.nKn} Märkten erhältlich` : "in keinem Markt erhältlich"; };
   const bigT = (src) => (src || "").replace("?f=xs", "?f=s");
   function tiles(list, fund, bund = false) {
     const sumT = (l) => { const o = l[0], a = o.art, ps = l.map((x) => x.price), ds = l.map((x) => x.disc).filter((x) => x != null); return `<div data-go="${new Set(l.map((x) => x.no)).size > 1 && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${encodeURIComponent(o.no)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(bigT(o.thumb))}<div class="n">${nv(o)}${esc(a ? a.name : o.title)}</div><div class="k">${esc(shortKind(o))}</div>
@@ -532,7 +551,7 @@
     if (fund && bund) return `<div class="imgs">${groupsOf(list).map((l) => (l.length > 1 ? sumT(l) : tiles([l[0]], true).slice(18, -6))).join("")}</div>`;
     return `<div class="imgs">${list.map((o) => { const a = fund ? o.art : o, c = a ? lastChg(a) : null; return `<div data-go="${fund ? `#/angebot?id=${encodeURIComponent(o.id)}` : `#/artikel?id=${encodeURIComponent(o.id)}`}">${favBtn(o.no, a ? a.name : o.title)}${img(bigT(o.thumb))}<div class="n">${fund ? nv(o) : ""}${esc(a ? a.name : o.title)}</div><div class="k">${esc(fund ? shortKind(o) : a.kind)}</div>
       <div class="p">${pr(o.price)}${fund ? `<s class="kd">${eur(o.orig)}</s>${o.disc != null ? `<span class="dn tn">−${o.disc} %</span>` : ""}` : a.prev ? `<s class="kd">${eur(a.prev)}</s>` : c && c.d >= dIso(30) ? `<span class="tn ${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span>` : ""}</div>
-      ${!fund && ikTags(a).length ? `<div class="ikt">${ikTags(a).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}<div class="f">${fund ? `<span class="loc">${mineB(o)}</span>` : fundNow().has(o.no) ? `<b>${fundNow().get(o.no).length} in der Fundgrube</b>` : o.nMk != null ? `in ${o.nMk} Märkten` : ""}</div></div>`; }).join("")}</div>`;
+      ${!fund && ikTags(a).length ? `<div class="ikt">${ikTags(a).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}<div class="f">${fund ? `<span class="loc">${mineB(o)}</span>` : fundNow().has(o.no) ? `<b>${fundNow().get(o.no).length} in der Fundgrube</b>` : mkTxt(o)}</div></div>`; }).join("")}</div>`;
   }
   // Kacheln mit Gruppierung: eine Kachel je Produkt (alle Farben und Größen zusammen), bei Serie/Kollektion mit Zwischenüberschrift
   function tilesGrouped(list, grp) {
@@ -649,7 +668,7 @@
   /* ================= Seiten ================= */
   function pageStart() {
     const fa = FA(), searches = searchRules(), favNos = [...FAVS()], mine = MINE(), learning = !S.kat.meta?.baseline_until;
-    const items = S.kat.items.filter((a) => !a.stub), act = items.filter((a) => !a.gone);
+    const items = S.kat.items.filter((a) => !a.stub && a.type !== "SPR"), act = items.filter((a) => !a.gone);
     const onePer = (l) => { const m = new Map(); for (const x of l) if (!m.has(x.pk)) m.set(x.pk, x); return [...m.values()]; };
     const chgTxt = (x) => { const c = lastChg(x); return `<span class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "−" : "+"}${Math.abs(Math.round((c.to / c.from - 1) * 100))} %</span> am ${fS(c.d)}`; };
     // 1) Merkliste: Angebote zu gemerkten Artikeln und gemerkten Suchen, gleiche Artikel gebündelt
@@ -681,6 +700,7 @@
     ].filter(Boolean);
     return `<div class="start2">${merk}${bNewF}
       ${chgL.length ? band("Preisänderungen", `letzte 30 Tage · gemerkte zuerst · ${nf(chgL.length)} Produkte`, chgL.map((x) => cellA(x, chgTxt(x))), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "any" }))}"`) : ""}
+      ${(() => { const lc = onePer(act.filter((a) => a.last && a.type !== "SPR").sort((x, y) => (FAVS().has(y.no) - FAVS().has(x.no)) || x.price - y.price)); return lc.length ? band("Letzte Chance", `${nf(lc.length)} Produkte laufen aus · gemerkte zuerst`, lc.map((x) => cellA(x)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "letzte" }))}"`) : ""; })()}
       ${newS.length ? band("Neu im Sortiment", `letzte 30 Tage · ${nf(newS.length)} Produkte`, newS.map((x) => cellA(x, `neu am ${fS(day(x.first))}`)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "neu" }))}"`) : learning ? `<p class="kd" style="margin-top:18px">Neu im Sortiment: erscheint nach der Anlernphase.</p>` : ""}
       ${rows.length ? `<section class="sec"><div class="sh"><h2>Kurz aus der Analyse</h2><button class="lnk alle" data-go="#/analyse">alle →</button></div><div style="max-width:820px">${rows.join("")}</div></section>` : ""}</div>`;
   }
@@ -711,6 +731,7 @@
     return `<p class="ctx"><span><b>Deutschland</b> · ${esc(where)}</span></p>
       <div class="bar2">${qBox("fund", ff)}${mine.length ? segB("data-mkt", mineOn ? "mine" : on(ff.markt) ? "" : "all", [["mine", "Meine Märkte"], ["all", "Alle Märkte"]]) : `<button class="lnk" data-go="#/einstellungen">Meine Märkte festlegen</button>`}${segB("data-srtpick", S.sort.fund, [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["neu", "Neueste"]])}</div>
       ${extraToks("fund", ff, ["q", "markt"])}
+      ${S.editRule ? `<div class="hint">Gespeicherte Suche wird bearbeitet: Suchwort, Märkte und Angaben oben ändern. <button class="btn pri" data-saveedit>Änderungen speichern</button> <button class="lnk" data-canceledit>abbrechen</button></div>` : on(ff.q) || Object.keys(ff).some((k) => !["q", "markt", "zeit"].includes(k) && on(ff[k])) ? `<p style="margin:4px 0"><button class="lnk" data-savesearch>als Suche merken</button> <span class="kd">Telegram meldet neue Treffer</span></p>` : ""}
       <p class="cnt c2"><span>${nf(list.length)} Angebote · ${nf(gs.length)} Artikel</span>${vsw("fund")}</p>
       <div class="mainlist">${list.length ? (VK("fund") ? tiles(part, true, true) : rowsFund(part, false, true)) : `<div class="empty">Gerade kein Angebot.</div>`}</div>${moreBtn(gs.length)}`;
   }
@@ -769,7 +790,7 @@
     const missMine = S.rng ? MINE().filter((m) => carries(a, m) === false) : [];
     const gallery = [...new Set([a.img, a.ctx, ...((D?.imgs || "").split("|"))].filter(Boolean))].slice(0, 8);
     const yes = S.rng ? S.rng.st.filter((s) => carries(a, s.id)) : [], no = S.rng ? S.rng.st.filter((s) => carries(a, s.id) === false) : [];
-    const show = yes.length <= no.length ? ["nur in", yes] : ["fehlt in", no];
+    const show = !no.length ? ["", []] : yes.length <= no.length ? ["nur erhältlich in", yes] : ["nicht erhältlich in", no];
     const onePer = (l) => { const m = new Map(); for (const x of l) if (!m.has(x.pk) || (m.get(x.pk).gone && !x.gone)) m.set(x.pk, x); return [...m.values()]; };
     const serOther = onePer(S.kat.items.filter((x) => !x.stub && !x.gone && x.sers.includes(seriesOf(a)) && x.pk !== a.pk)).sort((x, y) => x.price - y.price);
     const bandSer = serOther.length ? band(`Serie ${esc(seriesOf(a))}`, `${nf(serOther.length)} weitere Produkte`, serOther.map((x) => cellA(x)), `data-go="#/gruppe?t=serie&n=${encodeURIComponent(seriesOf(a))}"`) : "";
@@ -777,16 +798,16 @@
     const bandDes = desOther.length ? band(`Mehr von ${esc(dn)}`, `${nf(desOther.length)} Produkte aus anderen Serien · meist bewertet zuerst`, desOther.map((x) => cellA(x)), `data-go="#/gruppe?t=des&n=${encodeURIComponent(dn)}"`) : "";
     return `<button class="back" data-back>← zurück</button>
       <div class="art3 v2"><div class="a1"><div class="big" id="bigimg">${img(a.img ? `${K_IMG}${a.img}?f=s` : "")}</div>${gallery.length > 1 ? `<div class="alts" role="group" aria-label="Fotos">${gallery.map((g2, i) => `<button data-gal="${esc(`${K_IMG}${g2}?f=s`)}" aria-pressed="${i === 0}" aria-label="Foto ${i + 1}">${img(`${K_IMG}${g2}?f=xxs`)}</button>`).join("")}</div>` : ""}</div><div class="a2">
-        <div class="crumb"><button class="lnk" data-crumb="">Sortiment</button> › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top] }))}">${esc(a.top)}</button>${a.sub ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub] }))}">${esc(a.sub)}</button>` : ""}${a.sub2 ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub], sub2: [a.sub2] }))}">${esc(a.sub2)}</button>` : ""} · Art. ${fNo(a.no)}${a.coll ? ` · <button class="lnk" data-crumb="${esc(JSON.stringify({ coll: [a.coll], stand: "auch" }))}">Kollektion ${esc(a.coll)}</button>` : ""}</div><h1>${esc(a.name)} ${favBtn(a.no, a.name)}</h1><div class="kd2">${esc(a.kind)}${a.measure ? `, ${esc(a.measure)}` : ""}</div>
+        <div class="crumb"><button class="lnk" data-crumb="">Sortiment</button> › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top] }))}">${esc(a.top)}</button>${a.sub ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub] }))}">${esc(a.sub)}</button>` : ""}${a.sub2 ? ` › <button class="lnk" data-crumb="${esc(JSON.stringify({ bereich: [a.top], sub: [a.sub], sub2: [a.sub2] }))}">${esc(a.sub2)}</button>` : ""} · Art. ${fNo(a.no)}${a.coll ? ` · <button class="lnk" data-crumb="${esc(JSON.stringify({ coll: [a.coll], stand: "auch" }))}">Kollektion ${esc(a.coll)}</button>` : ""}</div><h1>${esc(a.name)} ${favBtn(a.no, a.name)}${bellBtn(a.no, a.name)}</h1><div class="kd2">${esc(a.kind)}${a.measure ? `, ${esc(a.measure)}` : ""}</div>
         <div class="bigpr">${pr(a.price)}</div>${ikTags(a).length ? `<div class="ikt">${ikTags(a).map((t) => `<span>${esc(t)}</span>`).join("")}</div>` : ""}${a.prev ? `<div class="dn">reduziert, vorher ${eur(a.prev)}${a.vto ? ` · gilt bis ${fD(a.vto)}` : ""}</div>` : c ? `<div class="${c.to < c.from ? "dn" : "up"}">${c.to < c.from ? "gesenkt" : "erhöht"} am ${fD(c.d)} von ${eur(c.from)}</div>` : `<div class="kd">Preis seit Beginn der Erfassung unverändert</div>`}
         ${prods.length > 1 ? `<div class="alts" role="group" aria-label="Farben und Größen">${prods.map((x) => `<button data-go="#/artikel?id=${encodeURIComponent(x.id)}" aria-pressed="${x.id === a.id}" title="${esc(ausOf(x))}">${img(x.thumb, ausOf(x))}</button>`).join("")}</div><div class="kd">${esc(ausOf(a))} · ${prods.length} von ${Math.max(prods.length, a.nvar || 0)} Farben/Größen erfasst</div>` : ""}
-        ${now.length ? `<div class="hint"><b>Gerade ${now.length} ${now.length === 1 ? "Angebot" : "Angebote"} in der Fundgrube</b> ab ${eur(Math.min(...now.map((o) => o.price)))}${now.some((o) => isMine(o.mid)) ? `, davon ${now.filter((o) => isMine(o.mid)).length} in deinen Märkten` : ""}. <button data-scroll="fg">ansehen</button></div>` : all.length ? `<div class="hint" style="border-color:var(--rule)">Zuletzt in der Fundgrube am ${fD(all.filter((o) => o.end).sort((x, y) => y.end.localeCompare(x.end))[0]?.end)} · insgesamt ${all.length} Angebote</div>` : ""}
+        ${now.length ? `<div class="hint"><b>Gerade ${now.length} ${now.length === 1 ? "Angebot" : "Angebote"} in der Fundgrube</b> ab ${eur(Math.min(...now.map((o) => o.price)))}${now.some((o) => isMine(o.mid)) ? `, davon ${now.filter((o) => isMine(o.mid)).length} in deinen Märkten` : ""}. <button data-scroll="fg">ansehen</button></div>` : all.length ? `<div class="hint" style="border-color:var(--rule)">Zuletzt in der Fundgrube am ${fD(all.filter((o) => o.end).sort((x, y) => y.end.localeCompare(x.end))[0]?.end)} · insgesamt ${all.length} ${all.length === 1 ? "Angebot" : "Angebote"}</div>` : ""}
         ${intlHint(a)}
-        <div class="btns"><a class="btn" href="${K_P}${esc(a.slug)}/" target="_blank" rel="noopener">Bei IKEA ansehen ↗</a></div></div><div class="a3"><div class="h"><h2>Preis und Fundgrube</h2><span class="kd">${a.ph.length - 1} Preisänderung${a.ph.length === 2 ? "" : "en"} · ${all.length} Fundgrube-Angebote${S.repo.archive ? "" : " (Archiv lädt)"}</span></div>${timeline(a, all)}</div></div>
+        <div class="btns"><a class="btn" href="${K_P}${esc(a.slug)}/" target="_blank" rel="noopener">Bei IKEA ansehen ↗</a></div></div><div class="a3"><div class="h"><h2>Preis und Fundgrube</h2><span class="kd">${a.ph.length - 1} Preisänderung${a.ph.length === 2 ? "" : "en"} · ${all.length} ${all.length === 1 ? "Fundgrube-Angebot" : "Fundgrube-Angebote"}${S.repo.archive ? "" : " (Archiv lädt)"}</span></div>${timeline(a, all)}</div></div>
       ${bandSer}${bandDes}
       <div class="artlo"><div class="sec"><div class="h"><h2>Details</h2></div>${coreFacts(a)}</div>
-      <div class="sec"><div class="two"><div><div class="h2"><h2>Wo es den Artikel gibt</h2><span class="kd">${S.rng && a.nMk != null ? `${a.nMk} von ${a.nKn} Märkten` : "noch nicht gemessen"}</span></div>${S.rng && a.nMk != null ? `<p style="margin:6px 0 0;line-height:1.7"><span class="kd">${show[0]}:</span> ${show[1].map((s) => `<button class="${isMine(s.id) ? "lnk" : ""}" data-go="#/markt?id=${encodeURIComponent(s.id)}" style="${isMine(s.id) ? "" : "color:var(--ink2)"}">${isMine(s.id) ? "<b>" + esc(s.name) + "</b>" : esc(s.name)}</button>`).join(", ") || "keinem Markt"}</p>` : ""}</div>
-        <div id="fg"><div class="h2"><h2>In der Fundgrube</h2></div><p class="sub">${now.length ? "aktuell, deine Märkte und günstigste zuerst" : "gerade kein Angebot"}</p>${now.length ? `${sortCtl("art-now", "fund", "markt")}${rowsFund(ssort(now, "art-now", "fund", "markt"), false)}` : ""}${all.length > now.length ? `<p class="kd" style="margin-top:8px">Früher: ${all.length - now.length} Angebote, ${eur(Math.min(...all.map((o) => o.price)))} bis ${eur(Math.max(...all.map((o) => o.price)))}, meist in ${[...all.reduce((m, o) => m.set(o.market, (m.get(o.market) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]).slice(0, 2).map((x) => esc(x[0])).join(" und ")}. <button class="lnk" data-go="#/produkt?art=${a.no}">alle ansehen</button></p>` : ""}</div></div></div></div>`;
+      <div class="sec"><div class="two"><div><div class="h2"><h2>Wo es den Artikel gibt</h2><span class="kd">${S.rng && a.nMk != null ? `in ${a.nMk} von ${a.nKn} Märkten erhältlich` : "noch nicht gemessen"}</span></div>${S.rng && a.nMk != null ? `${show[0] ? `<p style="margin:6px 0 0;line-height:1.7"><span class="kd">${show[0]}:</span> ${show[1].map((s) => `<button class="${isMine(s.id) ? "lnk" : ""}" data-go="#/markt?id=${encodeURIComponent(s.id)}" style="${isMine(s.id) ? "" : "color:var(--ink2)"}">${isMine(s.id) ? "<b>" + esc(s.name) + "</b>" : esc(s.name)}</button>`).join(", ")}</p>` : `<p class="kd" style="margin:6px 0 0">in allen gemessenen Märkten erhältlich</p>`}` : ""}</div>
+        <div id="fg"><div class="h2"><h2>In der Fundgrube</h2></div><p class="sub">${now.length ? "aktuell, deine Märkte und günstigste zuerst" : "gerade kein Angebot"}</p>${now.length ? `${sortCtl("art-now", "fund", "markt")}${rowsFund(ssort(now, "art-now", "fund", "markt"), false)}` : ""}${all.length > now.length ? `<p class="kd" style="margin-top:8px">Früher: ${all.length - now.length} ${all.length - now.length === 1 ? "Angebot" : "Angebote"}, ${eur(Math.min(...all.map((o) => o.price)))} bis ${eur(Math.max(...all.map((o) => o.price)))}, meist in ${[...all.reduce((m, o) => m.set(o.market, (m.get(o.market) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]).slice(0, 2).map((x) => esc(x[0])).join(" und ")}. <button class="lnk" data-go="#/produkt?art=${a.no}">alle ansehen</button></p>` : ""}</div></div></div></div>`;
   }
   function pageProduct(no) {   // Artikelnummer aus der Fundgrube, auch ohne Eintrag im Sortiment
     const a = S.kat.byNo.get(no), all = (fundAll().get(no) || []).slice().sort((x, y) => (x.active === y.active ? (y.first_seen || "").localeCompare(x.first_seen || "") : y.active - x.active)), ref = all[0];
@@ -1002,9 +1023,9 @@
       body = `${S.repo.archive ? "" : `<p class="wait">Archiv lädt …</p>`}<div class="nums"><div><b class="tn">${nf(FA().length)}</b><span>Angebote gerade in allen Märkten</span></div><div><b class="tn">${nf(all.filter((o) => o.age < 7).length)}</b><span>neu eingestellt in 7 Tagen</span></div><div><b class="tn">${dw.length ? Math.round(qn(dw, 0.5)) + " Tage" : "–"}</b><span>bis ein Angebot weg ist (Median)</span></div><div><b class="tn">${Math.round(qn(every.map((o) => o.disc), 0.5) || 0)} %</b><span>Rabatt im Median</span></div></div>
         <div class="cols2"><div class="sec"><h2>Angebote in der Fundgrube, Tag für Tag</h2><p class="sub">alle Märkte · letzte 60 Tage · Zahl der Angebote</p>${areaDays(live, days.map(fS))}</div>
         <div class="sec"><h2>Neu eingestellt und weg, je Tag</h2><p class="sub">oben neu, unten verschwunden · ohne Startbestand</p>${weekBars(newD, goneD, days.map(fS), { a: "neu", b: "weg" })}</div></div>
-        <div class="cols3"><div class="sec"><div class="h"><h2>Nach Zustand</h2></div>${stab("fz", cols("Zustand"), by((o) => o.condition || "ohne Angabe"), { def: "n" })}</div>
-        <div class="sec"><div class="h"><h2>Nach Grund</h2><span class="kd">wie IKEA den Rabatt begründet</span></div>${stab("fg", cols("Grund"), by((o) => o.reason_discount || "ohne Angabe"), { def: "n", lim: 10 })}</div>
-        <div class="sec"><div class="h"><h2>Nach Bereich</h2></div>${stab("fb", cols("Bereich"), by((o) => o.top || "–"), { def: "n", lim: 12 })}</div></div>
+        <div class="cols3"><div class="sec"><div class="h"><h2>Nach Zustand</h2></div>${stab("fz", cols("Zustand"), by((o) => o.condition || "ohne Angabe"), { def: "n", go: () => "#/fundgrube", ra: (r) => `data-pre="f:${esc(JSON.stringify({ zust: [r.k] }))}" style="cursor:pointer"` })}</div>
+        <div class="sec"><div class="h"><h2>Nach Grund</h2><span class="kd">wie IKEA den Rabatt begründet</span></div>${stab("fg", cols("Grund"), by((o) => o.reason_discount || "ohne Angabe"), { def: "n", lim: 10, go: () => "#/fundgrube", ra: (r) => `data-pre="f:${esc(JSON.stringify({ grund: [r.k] }))}" style="cursor:pointer"` })}</div>
+        <div class="sec"><div class="h"><h2>Nach Bereich</h2></div>${stab("fb", cols("Bereich"), by((o) => o.top || "ohne Kategorie"), { def: "n", lim: 12, go: () => "#/fundgrube", ra: (r) => `data-pre="f:${esc(JSON.stringify({ bereich: [r.k] }))}" style="cursor:pointer"` })}</div></div>
         <div class="sec"><div class="h"><h2>Am häufigsten in der Fundgrube</h2><span class="kd">Angebote je Artikel seit Beginn</span>${vsw("ana")}</div>${(() => { const rs = most.map(([no, l]) => { const a = S.kat.byNo.get(no); return { go: a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${no}`, img: l[0].thumb, l: a ? `${a.name} ${a.kind}` : l[0].title, s: a ? colOf(a) : l[0].product_description, v: l.length }; }); return VK("ana") ? gTiles(rs.map((r) => ({ ...r, s: `${r.v} Angebote${r.s ? " · " + r.s : ""}` }))) : thumbs(rs); })()}</div>`;
     }
     return `<div class="anav" role="group" aria-label="Bereich">${nav.map(([k, l]) => `<button data-go="#/analyse?b=${k}" aria-pressed="${b === k}">${l}</button>`).join("")}</div>${body}`;
@@ -1060,6 +1081,31 @@
     return `<div class="sec"><div class="h"><h2>Designer-Angaben mit einzelnen Vornamen</h2><span class="kd">${rows.length} Angaben · noch nicht geändert</span></div>
       <div class="tw"><table><thead><tr><th>Angabe bei IKEA</th><th class="r">Artikel</th><th>bisher</th><th>Vorschlag</th></tr></thead><tbody>${rows.map((r) => `<tr><td>${esc(r.raw)}</td><td class="r tn">${nf(r.n)}</td><td>${r.x.parts.map(esc).join(" · ")}</td><td>${r.x.proposal.map(esc).join(" · ")}</td></tr>`).join("")}</tbody></table></div></div>`;
   }
+  const einstTabs = (cur) => `<div class="bar2" style="margin-top:14px">${segB("data-go", cur, [["#/einstellungen", "Einstellungen"], ["#/daten", "Stand der Daten"]])}</div>`;
+  // Bestand: was genau erfasst ist, sauber getrennt
+  function bestand(meta, km) {
+    const it = S.kat.items, act = it.filter((a) => a.status === "active"), art = act.filter((a) => a.type !== "SPR"), sets = act.length - art.length;
+    const gone = it.filter((a) => a.gone), stub = it.filter((a) => a.stub), cats = (l, n) => new Set(l.filter((a) => a.cat).map((a) => a.cat.split(" › ").slice(0, n).join(" › "))).size;
+    const fa = FA(), I = S.intl;
+    const row = (l, v, kd = "") => `<tr><td>${l}</td><td class="r tn"><b>${v}</b></td><td class="kd">${kd}</td></tr>`;
+    return `<div class="sec"><div class="h"><h2>Bestand</h2></div><div class="tw"><table class="bst"><tbody>
+      <tr class="grp"><td colspan="3">Sortiment Deutschland</td></tr>
+      ${row("Einzelartikel im Sortiment", nf(art.length), "das, was im Sortiment als „Artikel“ zählt")}
+      ${row("Sets im Sortiment", nf(sets), "von IKEA zusammengestellte Kombinationen aus Einzelartikeln")}
+      ${row("ausgelistet seit Beginn", nf(gone.length), `${nf(gone.filter((a) => a.type !== "SPR").length)} Einzelartikel, ${nf(gone.filter((a) => a.type === "SPR").length)} Sets`)}
+      ${row("Artikelnummern ohne Daten bei IKEA", nf(stub.length), "z. B. aus Fundgrube-Angeboten; zählen nirgends mit")}
+      ${row("Bereiche · Unterkategorien · alle Kategorie-Ebenen", `${nf(cats(art, 1))} · ${nf(cats(art, 2))} · ${nf(cats(art, 9))}`, "mit mindestens einem Einzelartikel")}
+      ${km ? row("Kategorieseiten, die der tägliche Lauf abfragt", nf(km.last_run?.categories), "Seiten bei IKEA, viele überschneiden sich") : ""}
+      ${km?.gaps ? row("Artikel nur in IKEAs Sitemap, noch nicht erfasst", nf(km.gaps.only_sitemap), km.gaps.sitemap < 10000 ? `<span class="up">Sitemap zuletzt unvollständig gelesen (${nf(km.gaps.sitemap)} Einträge)</span>` : `Sitemap mit ${nf(km.gaps.sitemap)} Einträgen`) : ""}
+      ${row("Anlernphase", km?.baseline_until ? `beendet am ${fD(km.baseline_until)}` : "läuft", km?.baseline_until ? "danach erfasste Artikel gelten als neu" : "solange gilt nichts als neu")}
+      <tr class="grp"><td colspan="3">Fundgrube</td></tr>
+      ${row("Angebote aktuell", nf(fa.length), `in ${nf(new Set(fa.map((o) => o.mid)).size)} Märkten`)}
+      ${row("Angebote seit Beginn erfasst", meta ? nf(meta.total_offers) : "–", "aktuelle und vergangene")}
+      <tr class="grp"><td colspan="3">Andere Länder</td></tr>
+      ${row("Länder", I ? nf(I.countries.length) : "–", I ? `zuletzt erfasst am ${fD(day(I.updated))}` : "")}
+      ${row("Artikel in anderen Ländern", I ? nf(I.ids.length) : "–", "alle Länder zusammen, jede Artikelnummer einmal")}
+    </tbody></table></div></div>`;
+  }
   async function pageDaten() {
     const meta = S.repo.meta, km = S.kat.meta;
     if (meta && !S.repo.runs) S.repo.runs = (await soft(getBin("runs.bin", meta.updated))) || [];
@@ -1069,11 +1115,11 @@
     if (S.hb === undefined) S.hb = await soft(getBin("handbuch.bin"));
     const docs = S.hb?.docs || {}, names = Object.keys(docs), cur = names.includes(S.hbDoc) ? S.hbDoc : names[0];
     const hbHtml = `<div class="sec"><div class="h"><h2>Handbuch</h2><span class="kd">App-Version ${APP_VERSION}</span></div>${names.length ? `<div class="seg" style="margin:0 0 10px -12px">${names.map((n) => `<button data-hbdoc="${esc(n)}" aria-pressed="${n === cur}">${esc(n)}</button>`).join("")}</div><div class="md">${md(docs[cur])}</div>` : `<p class="kd">Noch nicht veröffentlicht.</p>`}</div>`;
-    return `<button class="back" data-go="#/einstellungen">← Einstellungen</button><h2 style="margin:6px 0 14px;font-size:22px">Aktueller Stand der Daten</h2>
-      <div class="nums"><div><b class="tn">${meta ? fDT(meta.updated) : "–"}</b><span>letzter Fundgrube-Abruf${meta ? `, ${meta.last_run.stores_ok} von ${meta.last_run.stores_total} Märkten` : ""}</span></div><div><b class="tn">${km ? fDT(km.updated) : "–"}</b><span>Sortiment zuletzt aktualisiert</span></div><div><b class="tn">${S.rng ? fDT(S.rng.updated) : "–"}</b><span>Verfügbarkeit je Markt gemessen</span></div><div><b class="tn">${S.facets ? nf(S.facets.n) : "–"}</b><span>Artikel mit Details (Designer, Text, Bilder)</span></div></div>
+    return `${einstTabs("#/daten")}
+      <div class="nums"><div><b class="tn">${meta ? fDT(meta.updated) : "–"}</b><span>letzter Fundgrube-Abruf${meta ? `, ${meta.last_run.stores_ok} von ${meta.last_run.stores_total} Märkten` : ""}</span></div><div><b class="tn">${km ? fDT(km.updated) : "–"}</b><span>Sortiment zuletzt aktualisiert</span></div><div><b class="tn">${S.rng ? fDT(S.rng.updated) : "–"}</b><span>Verfügbarkeit je Markt gemessen</span></div><div><b class="tn">${S.facets ? nf(S.facets.n) : "–"}</b><span>Einzelartikel und Sets mit Details (Designer, Text, Bilder)</span></div></div>
+      ${bestand(meta, km)}
       <div class="daten cols"><div class="two"><div><h2>Abruf-Takt</h2><p class="sub">Abstände der letzten Fundgrube-Abrufe in Minuten · rot: über 90</p><div class="runs">${gaps.map((v) => `<i class="${v > 90 ? "late" : ""}" style="height:${Math.min(34, Math.max(3, v / 4))}px" title="${v} Min."></i>`).join("")}</div>
-        <dl class="dl2"><dt>Fundgrube</dt><dd>alle 15 Min. versucht, mind. 50 Min. Abstand${gaps.length ? ` · zuletzt im Median ${Math.round(qn(gaps, 0.5))} Min.` : ""}</dd><dt>Letzter Lauf</dt><dd>${meta ? `${nf(meta.last_run.new || 0)} neu · ${nf(meta.last_run.gone || 0)} weg · ${nf(meta.last_run.price_change || 0)} Preisänderungen` : "–"}</dd><dt>Erfasst insgesamt</dt><dd>${meta ? `${nf(meta.total_offers)} Fundgrube-Angebote` : "–"}</dd>
-        ${km ? `<dt>Sortiment</dt><dd>${nf(km.last_run?.active)} Artikel · ${nf(km.last_run?.categories)} Kategorien${km.last_run?.failed ? ` · <span class="up">${km.last_run.failed} fehlgeschlagen</span>` : ""}</dd>${km.gaps ? `<dt>Lücken</dt><dd>${nf(km.gaps.only_sitemap)} Artikel nur in der Sitemap${km.gaps.filled != null ? ` · zuletzt ${nf(km.gaps.filled)} nachgeholt` : ""}</dd>` : ""}` : ""}
+        <dl class="dl2"><dt>Fundgrube</dt><dd>alle 15 Min. versucht, mind. 50 Min. Abstand${gaps.length ? ` · zuletzt im Median ${Math.round(qn(gaps, 0.5))} Min.` : ""}</dd><dt>Letzter Lauf</dt><dd>${meta ? `${nf(meta.last_run.new || 0)} neu · ${nf(meta.last_run.gone || 0)} weg · ${nf(meta.last_run.price_change || 0)} Preisänderungen` : "–"}</dd>${km?.last_run?.failed ? `<dt>Sortiment</dt><dd><span class="up">${km.last_run.failed} Kategorieseiten nicht abrufbar</span></dd>` : ""}
         ${meta?.last_run?.errors ? `<dt>Hinweise</dt><dd class="kd">${esc(meta.last_run.errors)}</dd>` : ""}</dl></div>
         <div><h2>Zuletzt per Telegram gemeldet</h2><p class="sub">Einstellungen im Reiter Einstellungen</p><div class="feed">${sent.map((m) => `<div style="grid-template-columns:96px minmax(0,1fr);cursor:default"><span class="kd tn">${fDT(m.ts)}</span><span style="font-size:13px">${esc(String(m.text || "").replace(/<[^>]+>/g, "")).replace(/\n/g, "<br>")}</span></div>`).join("") || "<p class='kd'>Noch nichts gemeldet.</p>"}</div>${S.state?.outbox?.length ? `<p class="kd">${S.state.outbox.length} Nachrichten warten auf den Versand.</p>` : ""}</div></div>
       <div class="sec"><div class="h"><h2>Märkte</h2><span class="kd">${storeList().length}</span></div><div class="tw"><table><thead><tr><th>Markt</th><th class="r">aktiv</th><th>zuletzt ok</th><th class="hide">Fehler</th></tr></thead><tbody>${storeList().map((s) => `<tr data-go="#/markt?id=${encodeURIComponent(s.id)}"><td>${isMine(s.id) ? `<b>${esc(s.name)}</b>` : esc(s.name)}</td><td class="r tn">${nf(s.active)}</td><td class="tn">${rel(s.last_ok)}</td><td class="hide kd">${esc(s.error || s.last_error || "")}</td></tr>`).join("")}</tbody></table></div></div></div>
@@ -1085,14 +1131,14 @@
   }
   async function pageEinst() {
     let status = "";
-    if (worker.url && AUTH.pw) { try { const st = await worker.call("GET", null, { path: "/api/status" }); const miss = Object.entries(st.config || {}).filter(([, v]) => !v).map(([k]) => k); status = miss.length ? `<span class="up">Im Hilfsdienst fehlen: ${esc(miss.join(", "))}</span>` : `<span class="ok">Hilfsdienst verbunden</span>${st.telegram?.ts ? ` · Telegram zuletzt ${rel(st.telegram.ts)}` : ""}`; } catch (e) { status = `<span class="up">Hilfsdienst nicht erreichbar (${esc(e.message)})</span>`; } }
+    if (worker.url && AUTH.pw) { try { const st = await worker.call("GET", null, { path: "/api/status" }); const miss = Object.entries(st.config || {}).filter(([, v]) => !v).map(([k]) => k); status = miss.length ? `<span class="up">Im Hilfsdienst fehlen: ${esc(miss.join(", "))}</span>` : `<span class="ok">Hilfsdienst verbunden</span>${st.telegram?.ts ? ` · Telegram zuletzt ${rel(st.telegram.ts)}` : ""}`; } catch (e) { status = `<span class="up">${workerErrText(e.message)}</span>`; } }
     else status = `<span class="up">Kein Hilfsdienst eingetragen</span>`;
     if (S.server.ok && !S.hist) S.hist = await worker.call("GET", null, { path: "/api/history" }).catch(() => []);
     const rs = allRules(), sq = S.sq.mk || "";
-    return `<p style="margin:14px 0 0"><button class="btn" data-go="#/daten">Aktueller Stand der Daten</button></p><div class="einst cols"><div class="two"><div><h2>Meine Märkte</h2><p class="sub">bestimmen Start, den Filter „meine Märkte“ und die Hervorhebungen</p><input class="inp" type="search" id="sq-einst-mk" data-sq="mk" placeholder="Markt suchen" value="${esc(sq)}" aria-label="Markt suchen" style="margin-bottom:8px">
+    return `${einstTabs("#/einstellungen")}<div class="einst cols"><div class="two"><div><h2>Meine Märkte</h2><p class="sub">bestimmen Start, den Filter „meine Märkte“ und die Hervorhebungen</p><input class="inp" type="search" id="sq-einst-mk" data-sq="mk" placeholder="Markt suchen" value="${esc(sq)}" aria-label="Markt suchen" style="margin-bottom:8px">
         <div style="columns:2 170px;column-gap:20px">${storeList().filter((s) => !sq || fold(s.name).includes(fold(sq))).map((s) => `<label class="opt" style="break-inside:avoid"><input type="checkbox" data-minepick="${esc(s.id)}" ${isMine(s.id) ? "checked" : ""}><span>${isMine(s.id) ? `<b>${esc(s.name)}</b>` : esc(s.name)}</span></label>`).join("")}</div></div>
         <div><h2>Benachrichtigungen per Telegram</h2><p class="sub">${status}</p><p class="kd" style="margin:0 0 8px">Gemeldet wird, wenn ein Angebot zu einem Eintrag neu erscheint, wieder auftaucht oder billiger wird.</p>
-          ${rs.map((r) => `<div class="rulebox"><div class="s" style="font-size:14px">${isFavRule(r) ? `Gemerkt: <b>${esc(S.kat.byNo.get(ZC.normArticle(r.article_numbers[0]))?.name || r.name)}</b> <span class="kd">${fNo(r.article_numbers[0])}</span>` : esc(ruleText(r))}</div><span style="display:flex;gap:10px;align-items:center"><button class="sw" role="switch" aria-checked="${r.notify !== false && r.enabled !== false}" data-notify="${esc(r.id)}" aria-label="Benachrichtigung"></button>${S.rules.some((x) => x.id === r.id) ? `<button class="lnk" style="font-size:12.5px;color:var(--red)" data-delrule="${esc(r.id)}">entfernen</button>` : ""}</span></div>`).join("") || "<p class='kd'>Noch keine Einträge.</p>"}
+          ${rs.map((r) => `<div class="rulebox"><div class="s" style="font-size:14px">${isFavRule(r) ? `Gemerkt: <b>${esc(S.kat.byNo.get(ZC.normArticle(r.article_numbers[0]))?.name || r.name)}</b> <span class="kd">${fNo(r.article_numbers[0])}</span>` : esc(ruleText(r))}</div><span style="display:flex;gap:10px;align-items:center"><button class="sw" role="switch" aria-checked="${r.notify !== false && r.enabled !== false}" data-notify="${esc(r.id)}" aria-label="Benachrichtigung"></button>${r.ui && S.rules.some((x) => x.id === r.id) ? `<button class="lnk" style="font-size:12.5px" data-editrule="${esc(r.id)}">bearbeiten</button>` : ""}${S.rules.some((x) => x.id === r.id) ? `<button class="lnk" style="font-size:12.5px;color:var(--red)" data-delrule="${esc(r.id)}">entfernen</button>` : ""}</span></div>`).join("") || "<p class='kd'>Noch keine Einträge.</p>"}
           <form id="wurl" style="margin-top:16px"><label class="kd" for="wurl-i">Adresse des Hilfsdienstes (nur nötig, wenn sie nicht automatisch ankommt)</label><input class="inp" id="wurl-i" name="u" placeholder="https://…workers.dev" value="${esc(lsGet(LS.workerUrl, "") || "")}"></form></div></div>
       <div class="sec two"><div><h2>Merkliste: frühere Stände</h2><p class="sub">jede Änderung bleibt erhalten · Wiederherstellen fragt zweimal nach</p>${S.server.ok ? `<div class="feed">${(S.hist || []).slice(0, 12).map((h) => `<div style="grid-template-columns:120px minmax(0,1fr) auto;cursor:default"><span class="tn">${fDT(h.ts)}</span><span class="kd">${h.count ?? "?"} Einträge</span><button class="lnk" style="font-size:13px" data-restore="${esc(h.id)}">wiederherstellen</button></div>`).join("") || "<p class='kd'>Noch keine früheren Stände.</p>"}</div>` : `<p class="kd">Erst verfügbar, wenn der Hilfsdienst verbunden ist.</p>`}</div>
         <div>${S.intl ? `<h2>Länder im Preisvergleich</h2><p class="sub">welche Länder Artikelseiten und der Filter „Andere Länder“ zeigen · die Auswertung zeigt immer alle</p><div style="columns:3 110px;column-gap:16px;margin-bottom:22px">${S.intl.countries.slice().sort((x, y) => CN(x.cc).localeCompare(CN(y.cc), "de")).map((c) => `<label class="opt" style="break-inside:avoid"><input type="checkbox" data-intloff="${esc(c.cc)}" ${lsGet(LS.intlOff, []).includes(c.cc) ? "" : "checked"}><span>${esc(CN(c.cc))}</span></label>`).join("")}</div>` : ""}<h2>Backup und Export</h2><p class="sub">alle Rohdaten entschlüsselt als JSON, dazu Fundgrube, Sortiment und Preisverläufe als CSV und das Handbuch – eine ZIP-Datei</p><div class="btns" style="margin-top:0"><button class="btn pri" data-backup>Komplett-Backup herunterladen</button></div><p class="kd" id="bk" style="margin-top:8px"></p>
@@ -1203,7 +1249,7 @@
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
-      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start"].includes(name) || (name === "analyse" && p.get("b") === "laender");
+      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten"].includes(name) || (name === "analyse" && p.get("b") === "laender");
       await Promise.all([needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1222,6 +1268,7 @@
       else if (tab === "analyse") page = pageAna(p.get("b") === "uebersicht" || !p.get("b") ? "sortiment" : p.get("b"));
       else if (tab === "daten") page = await pageDaten();
       else page = await pageEinst();
+      if (S.server?.err && worker.url) page = `<div class="err">${workerErrText(S.server.err)} <button class="lnk" data-go="#/einstellungen">Einstellungen</button></div>` + page;
       if (S.kat?.failed) page = `<div class="err">Die Sortimentsdaten konnten nicht geladen werden (Verbindung?). Ohne sie fehlen Sortiment, Artikeldetails und die Zuordnung der Fundgrube-Angebote. <button class="lnk" data-retry>Erneut versuchen</button></div>` + page;
       const keep = [".pop", ".side", ".fbar"].map((q) => { const el = $(q); return el ? [q, el.scrollTop, el.scrollLeft] : null; }).filter(Boolean);
       app.innerHTML = frame(tab === "daten" ? "einstellungen" : tab, page);
@@ -1263,6 +1310,7 @@
       if (d.pre?.startsWith("markt:")) S.f.fund = { markt: [d.pre.slice(6)] };
       if (d.pre?.startsWith("des:")) S.f.fund = { des: [d.pre.slice(4)] };
       if (d.pre?.startsWith("q:")) S.f.fund = { q: d.pre.slice(2) };
+      if (d.pre?.startsWith("f:")) { S.f.fund = { ...JSON.parse(d.pre.slice(2)), ...(S.f.fund.markt ? { markt: S.f.fund.markt } : {}) }; S.fmInit = true; }
       if (d.pre?.startsWith("{")) { S.f.sort = JSON.parse(d.pre); if (S.f.sort.coll) S.grp = "prod"; }
       scrollMem.set(location.hash, scrollY);
       if (location.hash === d.go) return render();
@@ -1317,10 +1365,13 @@
     if (d.zt !== undefined) { setF(tab, "zeit", d.zt); return rerender(); }
     if (d.desfilter) { location.hash = `#/gruppe?t=des&n=${encodeURIComponent(d.desfilter)}`; return; }
     if (d.savesearch !== undefined) {
-      const f = JSON.parse(JSON.stringify(S.f.fund)), name = sentence("fund", f).replace(/^Zeige aktuelle /, "");
-      S.rules.push({ id: newId(), name: name.slice(0, 120), enabled: true, notify: true, ui: f, keywords: f.q ? [f.q] : [], stores: f.markt || [], conditions: f.zust || [], min_price: f.preis?.min ? +f.preis.min : null, max_price: f.preis?.max ? +f.preis.max : null, min_discount_pct: f.rabatt ? +f.rabatt : null });
+      S.rules.push({ id: newId(), enabled: true, notify: true, ...ruleFields(S.f.fund) });
       if (await persistRules()) toast("Suche gemerkt. Telegram meldet neue Treffer."); memo.clear(); return rerender();
     }
+    if (d.editrule) { const r = S.rules.find((x) => x.id === d.editrule); if (!r?.ui) return; S.f.fund = JSON.parse(JSON.stringify(r.ui)); S.fmInit = true; S.editRule = r.id; location.hash = "#/fundgrube"; return; }
+    if (d.saveedit !== undefined) { const r = S.rules.find((x) => x.id === S.editRule); if (r) { Object.assign(r, ruleFields(S.f.fund)); if (await persistRules()) toast("Suche geändert."); } S.editRule = null; memo.clear(); location.hash = "#/einstellungen"; return; }
+    if (d.canceledit !== undefined) { S.editRule = null; location.hash = "#/einstellungen"; return; }
+    if (d.bell) { e.stopPropagation(); e.preventDefault(); return toggleBell(d.bell, d.label || d.bell); }
     if (d.notify) { const r = S.rules.find((x) => x.id === d.notify); if (!r) { toast("Dieser Eintrag stammt aus der Sicherung und ist erst mit verbundenem Hilfsdienst änderbar."); return; } const onNow = r.notify !== false && r.enabled !== false; r.notify = !onNow; r.enabled = true; await persistRules(); memo.clear(); return rerender(); }
     if (d.delrule) { const r = S.rules.find((x) => x.id === d.delrule); if (!r || !confirmTwice(`„${isFavRule(r) ? r.name : ruleText(r)}“ entfernen?`)) return; S.rules = S.rules.filter((x) => x.id !== r.id); await persistRules(true); memo.clear(); toast("Entfernt. Früherer Stand bleibt wiederherstellbar."); return rerender(); }
     if (d.restore) { if (!confirmTwice("Diesen früheren Stand der Merkliste wiederherstellen?")) return; try { const snap = await worker.call("GET", null, { path: `/api/history?id=${encodeURIComponent(d.restore)}` }); S.rules = ZC.dedupeRules(snap.rules || []).map(withId); S.hist = null; await persistRules(true); memo.clear(); toast("Früherer Stand wiederhergestellt."); rerender(); } catch (err) { toast(`Nicht möglich: ${esc(err.message)}`); } return; }

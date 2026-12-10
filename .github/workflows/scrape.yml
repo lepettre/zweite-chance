@@ -98,3 +98,16 @@ jobs:
         run: |
           echo "::error::Kein Markt erreichbar (gesperrt oder Schnittstelle geändert) - siehe Log."
           exit 1
+
+      - name: Problem melden
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m tracker.problem "Fundgrube-Abruf fehlgeschlagen: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"
+
+      - name: Hilfsdienst prüfen (einmal am Tag)
+        if: always()
+        run: |
+          if [ "$(date -u +%H)" = "07" ]; then python -m tracker.problem --worker; fi

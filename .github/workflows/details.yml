@@ -51,3 +51,11 @@ jobs:
         run: |
           echo "::error::IKEA hat den Abruf gesperrt (HTTP 403/429)."
           exit 1
+
+      - name: Problem melden
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m tracker.problem "Details-Lauf fehlgeschlagen: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

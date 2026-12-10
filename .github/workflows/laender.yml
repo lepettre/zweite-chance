@@ -41,3 +41,11 @@ jobs:
         run: python -m katalog.laender --only "${ONLY:-}" --budget-min 110
       - name: Veröffentlichen
         run: bash scripts/publish.sh k intl.bin intl-index.bin $(cd site/k && ls intl-??.bin 2>/dev/null)
+
+      - name: Problem melden
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m tracker.problem "Länder-Lauf fehlgeschlagen: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}"

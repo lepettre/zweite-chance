@@ -17,8 +17,8 @@ class TestPruefFotos(unittest.TestCase):
         self.store, self.pruef, self.fotos = katalog.store, katalog.pruef, katalog.fotos
         katalog.api.pause = lambda: None
         self.db = {
-            "1": {"id": "1", "no": "1", "status": "active", "missing": 2, "price": 10.0, "img": "a.jpg", "last": 0},
-            "2": {"id": "2", "no": "2", "status": "active", "missing": 2, "price": 20.0, "img": "b.jpg", "last": 1},
+            "1": {"id": "1", "no": "1", "status": "active", "missing": 2, "price": 10.0, "img": "a.jpg", "last": 0, "cat": "A"},
+            "2": {"id": "2", "no": "2", "status": "active", "missing": 2, "price": 20.0, "img": "b.jpg", "last": 1, "cat": "A"},
             "3": {"id": "3", "no": "3", "status": "active", "missing": 0, "price": 30.0, "img": "c.jpg", "last": 0},
             "4": {"id": "4", "no": "4", "status": "gone", "missing": 3, "price": 5.0, "img": "d.jpg", "last": 0},
         }

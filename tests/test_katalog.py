@@ -140,6 +140,7 @@ class TestRun(unittest.TestCase):
         self.assertEqual(self.run.fill(db, g["only_sitemap_ids"], in_map, "2026-11-03", 5), 0)
 
     def test_daily_fill_uses_saved_gaps(self):
+        self.run.SITEMAP_MIN = 0                           # Testdaten: winzige Sitemap
         self.run.main([])
         in_map = {"70600664": "a-70600664", "s11112222": "b-s11112222"}
         self.run.sitemap_ids = lambda: in_map
@@ -327,3 +328,29 @@ class TestLaenderNummern(unittest.TestCase):
         self.assertEqual(db["20522046"]["ph"], [["2026-11-25", 3399.0]], "Preisverlauf uebernommen")
         self.assertEqual(db["00522047"]["status"], "moved", "alter Eintrag bleibt erhalten")
         self.assertEqual(laender.migrate_ids(db, [r], "2026-11-30"), 0, "nur einmal")
+
+
+class TestNurGelisteteAuslisten(unittest.TestCase):
+    """Nachgeladene Artikel ohne Kategorie (v. a. Sets) duerfen nie als ausgelistet gelten; ungepruefte werden gehalten."""
+    def _item(self, i, cat):
+        return {"id": i, "no": i, "type": "ART", "name": "X", "kind": "Y", "measure": "", "slug": "", "img": "", "cat": cat,
+                "vfrom": "", "vto": "", "tag": "", "price": 10.0, "prev": None, "last": 0, "online": 0, "col": "", "ctx": "",
+                "rating": 0, "rcount": 0}
+
+    def test_ohne_kategorie_bleibt_aktiv(self):
+        from katalog import model
+        db = {}
+        model.merge(db, [self._item("1", "A › B"), self._item("2", "")], "2026-12-01", True, only_listed=True)
+        for d in ("2026-12-02", "2026-12-03", "2026-12-04"):
+            model.merge(db, [], d, True, only_listed=True)
+        self.assertEqual(db["1"]["status"], "gone")
+        self.assertEqual(db["2"]["status"], "active")
+
+    def test_hold_zaehlt_nicht_weiter(self):
+        from katalog import model
+        db = {}
+        model.merge(db, [self._item("1", "A")], "2026-12-01", True, only_listed=True)
+        for d in ("2026-12-02", "2026-12-03", "2026-12-04"):
+            model.merge(db, [], d, True, only_listed=True, hold={"1"})
+        self.assertEqual(db["1"]["status"], "active")
+        self.assertEqual(db["1"]["missing"], 0)

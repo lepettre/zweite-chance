@@ -15,6 +15,7 @@ from datetime import datetime, timezone
 
 from . import api, fotos, model, pruef, store
 
+SITEMAP_MIN = 10000    # weniger Eintraege in den Produkt-Sitemaps -> Lesefehler, Sitemap nicht verwenden
 MIN_SHARE = 0.7        # weniger als 70 % des bekannten aktiven Bestands gesehen -> Lauf zaehlt als unvollstaendig
 
 
@@ -69,6 +70,28 @@ def gaps(db: dict, in_map: dict[str, str]) -> dict:
     only_list = sorted(active - set(in_map))
     return {"sitemap": len(in_map), "only_sitemap": len(only_map), "only_list": len(only_list),
             "only_sitemap_ids": only_map[:300], "only_list_ids": only_list[:300]}
+
+
+def revive_from_sitemap(db: dict, in_map: dict[str, str], day: str, limit: int = 300) -> int:
+    """Ausgelistete Artikel, die noch in der Sitemap stehen: Produktseite fragen; mit Preis wieder aktiv (mit Vermerk)."""
+    n = 0
+    for i in [i for i, o in db.items() if o["status"] == "gone" and i in in_map][:limit]:
+        try:
+            price = pruef.json_price(i)
+        except api.Blocked:
+            break
+        except Exception:
+            continue
+        if price is not None:
+            o = db[i]
+            o["status"], o["missing"], o["last_seen"] = "active", 0, day
+            o["log"].append([day, "back"])
+            if o["price"] != float(price):
+                o["ph"].append([day, float(price)])
+                o["price"] = float(price)
+            n += 1
+        api.pause()
+    return n
 
 
 def fill(db: dict, ids: list[str], in_map: dict[str, str], day: str, limit: int, workers: int = 3) -> int:
@@ -131,24 +154,35 @@ def main(argv=None) -> int:
         keys = keys[: a.limit]
     print(f"[katalog] {len(keys)} Kategorien, bisher {before} Artikel")
     items, failed, blocked = collect(keys, a.workers)
-    active_before = sum(1 for o in db.values() if o["status"] == "active")
+    # nur Artikel zaehlen, die je in den Kategorielisten standen; nachgeladene Sets/Einzelartikel ohne Kategorie nicht
+    active_before = sum(1 for o in db.values() if o["status"] == "active" and o.get("cat"))
     uniq = {i["id"] for i in items}
     complete = (not failed and not a.limit and not blocked and (active_before == 0 or len(uniq) >= MIN_SHARE * active_before))
-    kept = []
+    kept, hold = [], set()
     if complete:                                    # Gegenprobe: vor dem Auslisten die eigene Produktseite fragen
+        risk, checked = pruef.at_risk(db, uniq), []
         try:
-            kept = pruef.verify_before_gone(db, items, uniq)
+            kept = pruef.verify_before_gone(db, items, uniq, checked=checked)
             if kept:
                 print(f"[katalog] {len(kept)} Artikel fehlten in den Listen, gibt es laut Produktseite aber noch")
         except Exception as ex:
             print(f"[katalog] Gegenprobe fehlgeschlagen: {ex}")
-    stats = model.merge(db, items, day, complete)
+        hold = set(risk) - set(checked)             # ohne Gegenprobe in diesem Lauf: nicht auslisten
+    stats = model.merge(db, items, day, complete, only_listed=True, hold=hold)
     if len(db) < before:
         raise SystemExit(f"Abbruch: Bestand waere von {before} auf {len(db)} geschrumpft.")
     gap = meta.get("gaps")
     in_map = None
     if a.sitemap and not blocked:
         in_map = sitemap_ids()
+        if len(in_map) < SITEMAP_MIN:               # Sitemap unvollstaendig gelesen: nicht fuer Luecken und Anlernphase verwenden
+            print(f"[katalog] Sitemap nur {len(in_map)} Eintraege gelesen – wird nicht verwendet")
+            in_map = None
+        else:
+            back = revive_from_sitemap(db, in_map, day)
+            if back:
+                print(f"[katalog] {back} ausgelistete Artikel stehen in der Sitemap und haben laut Produktseite einen Preis: wieder aktiv")
+    if a.sitemap and in_map is not None:
         store.write_bin("gaps.bin", {"day": day, "map": {i: u for i, u in in_map.items() if i not in db}})   # alle Luecken, fuer die taeglichen Nachlade-Laeufe
     elif a.fill and not blocked:
         saved = store.read_bin("gaps.bin", {}) or {}

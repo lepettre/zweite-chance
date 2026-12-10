@@ -57,8 +57,12 @@ def parse_item(it: dict) -> dict | None:
     }
 
 
-def merge(db: dict, items: list[dict], day: str, complete: bool) -> dict:
-    """items = parse_item-Ergebnisse dieses Laufs. Rueckgabe: Zaehler. db wird veraendert, nie verkleinert."""
+def merge(db: dict, items: list[dict], day: str, complete: bool, only_listed: bool = False, hold: set | None = None) -> dict:
+    """items = parse_item-Ergebnisse dieses Laufs. Rueckgabe: Zaehler. db wird veraendert, nie verkleinert.
+    only_listed: Fehlen nur bei Artikeln zaehlen, die schon einmal in IKEAs Kategorielisten standen (Feld cat gesetzt).
+    Artikel, die nur ueber die Sitemap nachgeladen wurden (v. a. Sets), stehen nie in den Listen und duerfen
+    deshalb nicht als ausgelistet gelten. hold: Artikel, deren Gegenprobe in diesem Lauf nicht mehr geschafft
+    wurde; sie werden nicht weitergezaehlt (nichts wird ohne Pruefung ausgelistet)."""
     seen, stats = set(), {"new": 0, "price_change": 0, "gone": 0, "back": 0, "last_chance": 0}
     for r in items:
         if r["id"] in seen:
@@ -84,7 +88,7 @@ def merge(db: dict, items: list[dict], day: str, complete: bool) -> dict:
         o["last_seen"], o["missing"] = day, 0
     if complete:
         for o in db.values():
-            if o["status"] != "active" or o["id"] in seen:
+            if o["status"] != "active" or o["id"] in seen or (only_listed and not o.get("cat")) or (hold and o["id"] in hold):
                 continue
             o["missing"] += 1
             if o["missing"] >= GONE_AFTER:

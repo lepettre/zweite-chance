@@ -26,10 +26,10 @@ def json_price(art: str):
 
 def at_risk(db: dict, seen: set[str]) -> list[str]:
     """Aktive Artikel, die in diesem (vollständigen) Lauf fehlen und dadurch ausgelistet würden."""
-    return [i for i, o in db.items() if o["status"] == "active" and i not in seen and o.get("missing", 0) + 1 >= model.GONE_AFTER]
+    return [i for i, o in db.items() if o["status"] == "active" and i not in seen and o.get("cat") and o.get("missing", 0) + 1 >= model.GONE_AFTER]
 
 
-def verify_before_gone(db: dict, items: list[dict], seen: set[str], fetch=json_price) -> list[str]:
+def verify_before_gone(db: dict, items: list[dict], seen: set[str], fetch=json_price, checked: list | None = None) -> list[str]:
     """Gegenprobe: gibt es den Artikel laut eigener Produktseite noch, zählt er als gesehen (nicht ausgelistet).
     Ergänzt items um diese Artikel und gibt ihre IDs zurück."""
     keys = list(items[0].keys()) if items else []
@@ -41,6 +41,8 @@ def verify_before_gone(db: dict, items: list[dict], seen: set[str], fetch=json_p
             break
         except Exception:
             continue
+        if checked is not None:
+            checked.append(i)
         if price is not None and keys:
             o = db[i]
             items.append({**{k: o.get(k) for k in keys}, "id": i, "price": float(price)})
