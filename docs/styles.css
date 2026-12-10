@@ -497,3 +497,8 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .bar2 .sidetg{font-size:13.5px;font-weight:600}
 .bst td{padding:5px 10px}.bst td:first-child{white-space:nowrap}.bst tr.grp td{padding-top:14px}
 .bell{background:none;border:0;color:var(--blue);cursor:pointer;vertical-align:middle;padding:2px;margin-left:4px}.bell.on{color:var(--blue)}
+.avp{margin:8px 0 4px;max-width:420px}.avp select{font:inherit;font-size:14px;height:34px;width:100%;border:1px solid var(--rule);background:none;color:inherit;margin-bottom:4px;padding:0 6px}
+.avl{display:flex;justify-content:space-between;gap:10px;padding:4px 0;border-bottom:1px solid var(--rule);font-size:13.5px}
+.hsr{background:none;border:0;color:var(--ink);cursor:pointer;padding:4px;margin-right:10px;vertical-align:middle;display:inline-flex}
+.bar2 .q2.big{width:100%;max-width:640px;height:44px;font-size:16px}
+.mine{display:flex;align-items:center}
