@@ -502,3 +502,8 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .hsr{background:none;border:0;color:var(--ink);cursor:pointer;padding:4px;margin-right:10px;vertical-align:middle;display:inline-flex}
 .bar2 .q2.big{width:100%;max-width:640px;height:44px;font-size:16px}
 .mine{display:flex;align-items:center}
+.mkc{display:flex;flex-wrap:wrap;gap:6px}.tokb{border:1px solid var(--ink);background:var(--ink);color:var(--bg,#fff);font:inherit;font-size:13px;padding:3px 9px;cursor:pointer}
+.mkr{display:flex;flex-direction:column;align-items:flex-start;gap:2px;margin-bottom:6px}
+.h3{font-size:15px;margin:18px 0 6px}.h3 .kd{font-weight:400;font-size:12px;margin-left:6px}
+.prio{display:inline-flex;gap:0;margin-top:4px;border:1px solid var(--rule)}.prio button{border:0;border-left:1px solid var(--rule);background:none;font:inherit;font-size:12px;padding:2px 8px;cursor:pointer;color:var(--ink2)}.prio button:first-child{border-left:0}.prio button[aria-pressed=true]{background:var(--ink);color:var(--bg,#fff)}
+.small-band .band{grid-auto-columns:120px}.small-band .t .n{font-size:12.5px}.small-band .sh h2{font-size:17px}@media(min-width:900px){.small-band .band{grid-auto-columns:140px}}
