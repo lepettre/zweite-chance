@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.48";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.49";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -154,9 +154,13 @@
     const items = unpackK(raw);
     const first = items.reduce((m, o) => (o.first_seen && o.first_seen < m ? o.first_seen : m), "9999");
     const firstN = items.filter((o) => o.first_seen === first).length;
+    // Startbestand: alles bis zum letzten Tag, an dem massenhaft nachgeholt wurde (≥ 500 Artikel an einem Tag) – danach erstmals
+    // erfasste Artikel sind echte Neuheiten (vorher: großer Nachhol-Lauf bis 01.12.2026).
+    { const byDay = new Map(); for (const o of items) byDay.set(o.first_seen, (byDay.get(o.first_seen) || 0) + 1);
+      S.stableDay = [...byDay].filter(([, n]) => n >= 500).map(([d2]) => d2).sort().pop() || first; }
     for (const o of items) {
       // Anlernphase: alles, was bis zum Schließen der Sitemap-Lücken erfasst wurde, ist Startbestand (nie "neu")
-      o.base = (firstN >= 1000 && o.first_seen === first) || !meta?.baseline_until || o.first_seen <= meta.baseline_until;
+      o.base = !meta?.baseline_until || o.first_seen <= S.stableDay;
       o.first = o.base ? null : o.first_seen;
       o.gone = o.status === "gone" ? o.last_seen : null;
       o.stub = o.status === "stub";
@@ -226,10 +230,13 @@
   const CN = (() => { try { const dn = new Intl.DisplayNames(["de"], { type: "region" }); return (cc) => dn.of(cc.toUpperCase()); } catch { return (cc) => cc.toUpperCase(); } })();
   const toEur = (c, v) => { if (v == null) return null; if (c.cur === "EUR") return v; const r = S.intl?.rates?.[c.cur]; return r ? v / r : null; };
   const local = (c, v) => { try { return new Intl.NumberFormat("de-DE", { style: "currency", currency: c.cur || "EUR", maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v); } catch { return `${nf(v)} ${c.cur}`; } };
-  function abroad(a) {      // [{c, v, eur}] je Land, in dem es den Artikel gibt
+  // Preisvergleich nur, wenn plausibel: unter 0,05 € (Platzhalter) oder mehr als doppelt bzw. weniger als halb so teuer wie in Deutschland
+  // sind fast immer Fehler der Quelle (Stück- statt Packungspreis, Teilpreis) und werden nicht verglichen
+  const cmpOk = (e, p) => e != null && e >= 0.05 && p > 0 && e / p >= 0.5 && e / p <= 2;
+  function abroad(a) {      // [{c, v, eur}] je Land, in dem es den Artikel gibt; eur = null, wenn der Vergleich unplausibel ist (odd)
     const I = S.intl, i = I?.pos.get(a.id); if (i == null) return [];
     const off = new Set(lsGet(LS.intlOff, []));
-    return I.countries.filter((c) => !off.has(c.cc)).map((c) => ({ c, v: I.p[c.cc]?.[i] })).filter((x) => x.v != null).map((x) => ({ ...x, eur: toEur(x.c, x.v) }));
+    return I.countries.filter((c) => !off.has(c.cc)).map((c) => ({ c, v: I.p[c.cc]?.[i] })).filter((x) => x.v != null).map((x) => { const e = toEur(x.c, x.v); return cmpOk(e, a.price) ? { ...x, eur: e } : { ...x, eur: null, odd: e != null }; });
   }
   /* ================= Schlichte Weltkarte: ein Punkt je Land, keine Landkarte ================= */
   const GEO = { de: [51, 10], dk: [56, 10], pl: [52, 19], se: [62, 15], fi: [64, 26], nl: [52.3, 5.3], at: [47.5, 14.5], be: [50.6, 4.6], fr: [46.5, 2.5], ch: [46.8, 8.2], it: [42.8, 12.5], es: [40, -3.7], no: [61, 9], pt: [39.5, -8], cz: [49.8, 15.5], sk: [48.7, 19.7], hu: [47.2, 19.5], ro: [45.9, 25], hr: [45.1, 15.6], si: [46.1, 14.8], rs: [44, 20.9], ee: [58.6, 25], lv: [56.9, 24.6], lt: [55.2, 23.9], ie: [53.4, -8], gb: [54, -2.5],
@@ -248,8 +255,8 @@
   function worldMap(a) {
     if (!S.intl) return "";
     const ab = abroad(a), have = new Set(ab.map((x) => x.c.cc));
-    const pts = [{ cc: "de", cls: a.gone ? "m-off" : "m-de", title: `Deutschland: ${eur(a.price)}` }, ...S.intl.countries.map((c) => { const x = ab.find((y) => y.c.cc === c.cc); if (!x) return { cc: c.cc, cls: "m-off", title: `${CN(c.cc)}: nicht gelistet` }; const d = x.eur != null && a.price ? Math.round((x.eur / a.price - 1) * 100) : null; return { cc: c.cc, cls: d == null ? "m-on" : d <= -5 ? "m-dn" : d >= 5 ? "m-up" : "m-on", title: `${CN(c.cc)}: ${local(c, x.v)}${x.eur != null && c.cur !== "EUR" ? ` (${eur(x.eur)})` : ""}${d != null ? ` · ${d > 0 ? "+" : ""}${d} %` : ""}` }; })];
-    return `<div class="sec"><div class="h"><h2>Wo es diesen Artikel gibt</h2><span class="kd">gleiche Artikelnummer in ${have.size + (a.gone ? 0 : 1)} von ${S.intl.countries.length + 1} Ländern</span></div>${mapSvg(pts, { note: `<span class="lg m-de">●</span> Deutschland · <span class="lg m-dn">●</span> mind. 5 % günstiger · <span class="lg m-on">●</span> etwa gleich · <span class="lg m-up">●</span> mind. 5 % teurer · <span class="lg m-off">○</span> nicht gelistet · Punkt antippen oder darauf zeigen für den Preis` })}</div>`;
+    const pts = [{ cc: "de", cls: a.gone ? "m-off" : "m-de", title: `Deutschland: ${eur(a.price)}` }, ...S.intl.countries.map((c) => { const x = ab.find((y) => y.c.cc === c.cc); if (!x) return { cc: c.cc, cls: "m-off", title: `${CN(c.cc)}: nicht gelistet` }; if (x.odd) return { cc: c.cc, cls: "m-odd", title: `${CN(c.cc)}: ${local(c, x.v)} – Preis nicht vergleichbar (vermutlich Stück-/Packungspreis oder Platzhalter)` }; const d = x.eur != null && a.price ? Math.round((x.eur / a.price - 1) * 100) : null; return { cc: c.cc, cls: d == null ? "m-on" : d <= -5 ? "m-dn" : d >= 5 ? "m-up" : "m-on", title: `${CN(c.cc)}: ${local(c, x.v)}${x.eur != null && c.cur !== "EUR" ? ` (${eur(x.eur)})` : ""}${d != null ? ` · ${d > 0 ? "+" : ""}${d} %` : ""}` }; })];
+    return `<div class="sec"><div class="h"><h2>Wo es diesen Artikel gibt</h2><span class="kd">gleiche Artikelnummer in ${have.size + (a.gone ? 0 : 1)} von ${S.intl.countries.length + 1} Ländern</span></div>${mapSvg(pts, { note: `<span class="lg m-de">●</span> Deutschland · <span class="lg m-dn">●</span> mind. 5 % günstiger · <span class="lg m-on">●</span> etwa gleich · <span class="lg m-up">●</span> mind. 5 % teurer · <span class="lg m-odd">●</span> Preis nicht vergleichbar · <span class="lg m-off">○</span> nicht gelistet · Punkt antippen oder darauf zeigen für den Preis` })}</div>`;
   }
   async function loadDetails() {
     if (S.details !== undefined) return S.details;
@@ -690,7 +697,7 @@
     const I = S.intl, c = I?.countries.find((x) => x.cc === cc);
     if (!c) return `<button class="back" data-back>← zurück</button><div class="empty">Für dieses Land gibt es noch keine Daten.</div>`;
     const col = I.p[cc] || [], both = [], only = onlyRows(cc);
-    I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) { const e = toEur(c, v); if (e != null && a.price) both.push({ a, v, e, r: e / a.price }); } });
+    I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) { const e = toEur(c, v); if (cmpOk(e, a.price)) both.push({ a, v, e, r: e / a.price }); } });
     const nm = (r) => (r.a ? r.a.name : latin(r.o?.name)), sub = (r) => (r.a ? `${r.a.kind} · in Deutschland ausgelistet am ${fD(day(r.a.gone))}` : HFB_DE[r.o?.hfb] || ""), pic = (r) => (r.a ? r.a.thumb : r.o?.img ? `${r.o.img}?f=xs` : ""), href = (r) => r.o?.slug || "", pri = (r) => `${local(c, r.v)}${c.cur !== "EUR" && toEur(c, r.v) != null ? ` · ${eur(toEur(c, r.v))}` : ""}`;
     const onlyLine = (r) => `<tr ${href(r) ? `data-href="${esc(href(r))}"` : ""}><td class="im">${img(pic(r))}</td><td><div class="nm">${esc(nm(r))}</div><div class="kd">${esc(sub(r))}</div></td><td class="r tn">${pri(r)}</td></tr>`;
     const onlyTile = (r) => `<div ${href(r) ? `data-href="${esc(href(r))}"` : ""}>${img(pic(r))}<div class="n">${esc(nm(r))}</div><div class="k">${esc(sub(r))}</div><div class="p">${pri(r)}</div></div>`;
@@ -731,7 +738,7 @@
       const x = I.x[id] || [], name = a && !a.stub ? `${a.name} ${a.kind}` : latin(x[0]) || id;
       return { id, a, name, hfb: x[6] || a?.hfb || "", ent, first: ent[0], deDay, inDe: !!(a && !a.stub && !a.gone), pre: (I.pre?.[id] || []), img: a?.thumb || (x[2] ? `${x[2]}?f=xs` : ""), href: x[4] || "" };
     });
-    const minE = (r) => { const i = I.pos.get(r.id); const e = I.countries.map((c) => toEur(c, (I.p[c.cc] || [])[i])).filter((x) => x != null); return r.a && !r.a.stub ? r.a.price : e.length ? Math.min(...e) : null; };
+    const minE = (r) => { const i = I.pos.get(r.id); const e = I.countries.map((c) => toEur(c, (I.p[c.cc] || [])[i])).filter((x) => x != null && x >= 0.05); return r.a && !r.a.stub ? r.a.price : e.length ? Math.min(...e) : null; };
     const so = S.nwSo || "neu", v = S.nwV || "alle", l0 = rows.filter((r) => (v === "mehr" ? r.ent.length > 1 : v === "nichtde" ? !r.inDe : v === "pre" ? r.pre.length : true));
     const l = so === "neu" ? l0.sort((x, y) => y.first[1].localeCompare(x.first[1]) || y.ent.length - x.ent.length) : so === "laender" ? l0.sort((x, y) => y.ent.length - x.ent.length) : sortBy(l0, so, minE, (r) => r.name);
     const multi = rows.filter((r) => r.ent.length > 1), firstCnt = new Map(), lags = [];
@@ -779,7 +786,7 @@
       const inDe = hasPa ? (x[7] ? dePK.has(nk + "|" + x[7]) : deNames.has(nk)) : deNames.has(nk);
       if (inDe) return;                                     // gibt es in Deutschland als Produkt (andere Farbe, Größe oder Ausführung)
       const k = nk + "|" + (x[7] || x[1] || ""), w = where(i), pr = prods.get(k) || { k, ids: [], w: new Set(), x, eur: [] };
-      pr.ids.push(id); w.forEach((cc) => pr.w.add(cc)); for (const cc of w) { const e = toEur(cs.find((c) => c.cc === cc), I.p[cc][i]); if (e != null) pr.eur.push(e); }
+      pr.ids.push(id); w.forEach((cc) => pr.w.add(cc)); for (const cc of w) { const e = toEur(cs.find((c) => c.cc === cc), I.p[cc][i]); if (e != null && e >= 0.05) pr.eur.push(e); }
       prods.set(k, pr);
     });
     for (const [id, m] of Object.entries(I.nw || {})) { const i = I.pos.get(id); if (i == null || (de(id) && !de(id).gone)) continue; nw.push({ id, i, w: Object.keys(m), first: Object.values(m).sort()[0], firstCc: Object.entries(m).sort((x, y) => x[1].localeCompare(y[1]))[0][0] }); }
@@ -1189,7 +1196,7 @@
       if (!I) body = `<p class="kd">Noch keine Länderdaten. Die Messung läuft wöchentlich je Land.</p>`;
       else {
         const rows = I.countries.map((c) => { const col = I.p[c.cc] || [], common = [], cheaper = []; let n = 0, only = 0;
-          I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; n++; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) { if (!S.gapIds?.has(id)) only++; return; } const e = toEur(c, v); if (e != null && a.price) { common.push(e / a.price); if (e < a.price * 0.95) cheaper.push(1); } });
+          I.ids.forEach((id, i) => { const v = col[i]; if (v == null) return; n++; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) { if (!S.gapIds?.has(id)) only++; return; } const e = toEur(c, v); if (cmpOk(e, a.price)) { common.push(e / a.price); if (e < a.price * 0.95) cheaper.push(1); } });
           return { c, land: CN(c.cc), n, only, common: common.length, idx: qn(common, 0.5), cheaper: common.length ? Math.round(cheaper.length / common.length * 100) : null, upd: c.updated }; });
         const sel = "";
         body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:72ch">Dieselben IKEA-Listen in anderen Ländern, je Land einmal pro Woche erfasst. Preise in Euro nach EZB-Kurs. Preisniveau: mittleres Verhältnis zum deutschen Preis bei Artikeln, die es in beiden Ländern gibt (100 % = gleich teuer).${learning ? " Artikel, die IKEA Deutschland führt, die hier aber noch nicht nachgeladen sind, zählen nicht als „nur dort“." : ""}</p>
