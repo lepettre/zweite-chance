@@ -2,7 +2,8 @@ name: Länder
 
 on:
   schedule:
-    - cron: "20 6 * * *"        # täglich; misst nur Länder, deren letzte Messung älter als 6 Tage ist (also je Land wöchentlich)
+    - cron: "20 6 * * *"        # zweimal täglich; misst die Länder, deren letzte Messung am längsten zurückliegt (je Land etwa täglich)
+    - cron: "20 18 * * *"
   workflow_dispatch:
     inputs:
       only:

@@ -31,7 +31,7 @@ COUNTRIES = [
     ("nz", "en"), ("cl", "es"), ("co", "es"),
 ]
 ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
-DUE_DAYS = 6
+DUE_DAYS = 0.8        # ein Land ist fällig, wenn seine letzte Messung älter als ~19 Stunden ist (zwei Läufe am Tag -> je Land täglich)
 
 
 def now() -> str:
@@ -183,8 +183,32 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             new_in = {c: dbs[c][i].get("first_seen", "") for c in countries if dbs[c].get(i, {}).get("status") == "active" and dbs[c][i].get("tag") == "NEW_PRODUCT"}
             if new_in:
                 nw[i] = new_in
+    # Erstes Erscheinen je Land: nur Artikel, die NACH der ersten Messung des Landes auftauchten (der Startbestand zählt nicht)
+    fs, pre = {}, {}
+    for c, db in dbs.items():
+        # Startbestand je Land: erste Messung und – falls später – der Tag der Umstellung auf weltweite Artikelnummern
+        first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
+        moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
+        first_day = max([first_day] + moved)
+        for i, o in db.items():
+            if o["status"] != "active":
+                continue
+            if (o.get("first_seen") or "") > first_day:
+                fs.setdefault(i, {})[c] = o["first_seen"]
+            if not o.get("online"):
+                pre.setdefault(i, []).append(c)              # gelistet, aber online (noch) nicht bestellbar
+    # Weltweit neu nur, was vorher nirgends bekannt war: nicht im Startbestand irgendeines Landes und nicht schon vorher in Deutschland
+    old = set()
+    for c, db in dbs.items():
+        first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
+        moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
+        first_day = max([first_day] + moved)
+        old.update(i for i, o in db.items() if (o.get("first_seen") or "") <= first_day)
+    de_base = (store.read_bin("meta.bin", {}) or {}).get("baseline_until") or "9999"
+    old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
+    fs = {i: m for i, m in fs.items() if i not in old}
     return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "nw": nw}
+            "ids": ids, "p": prices, "x": foreign, "nw": nw, "fs": fs, "pre": pre}
 
 
 def main(argv=None) -> int:
@@ -205,6 +229,7 @@ def main(argv=None) -> int:
     want = [x.strip() for x in a.only.split(",") if x.strip()]
     cutoff = (datetime.now(timezone.utc) - timedelta(days=DUE_DAYS)).isoformat()
     todo = [(c, l) for c, l in COUNTRIES if (c in want if want else (index["countries"].get(c, {}).get("updated", "") < cutoff))]
+    todo.sort(key=lambda x: index["countries"].get(x[0], {}).get("updated", ""))   # am längsten nicht gemessene zuerst
     done = []
     for cc, lang in todo:
         left = a.budget_min * 60 - (time.time() - t0)

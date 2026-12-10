@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.45";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.46";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -695,6 +695,33 @@
     I.ids.forEach((id, i) => { const v = col[i]; if (v == null || S.gapIds?.has(id)) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) return; out.push({ id, v, a: a && a.gone ? a : null, o: C?.get(id) }); });
     return out;
   }
+  // Analyse „Neu weltweit“: wann und wo Artikel zuerst erscheinen, Abstand zwischen Ländern, Jahreszeiten
+  function neuWelt() {
+    const I = S.intl; if (!I) return `<p class="kd">Noch keine Länderdaten.</p>`;
+    if (!I.fs) return `<div class="exk"><p class="kd">Erscheint nach dem nächsten Länder-Lauf. Ab dann wird jedes Land etwa täglich gemessen; als neu zählt ein Artikel, der nach dem Startbestand des Landes zum ersten Mal auftaucht.</p></div>`;
+    const daysB = (a, b) => Math.round((new Date(b) - new Date(a)) / 864e5);
+    const base = S.kat.meta?.baseline_until;
+    const rows = Object.entries(I.fs).map(([id, m]) => {
+      const a = S.kat.byId.get(id), deDay = a && !a.stub && a.first && base && day(a.first) > base ? day(a.first) : null;
+      const all = { ...m, ...(deDay ? { de: deDay } : {}) }, ent = Object.entries(all).sort((x, y) => x[1].localeCompare(y[1]));
+      const x = I.x[id] || [], name = a && !a.stub ? `${a.name} ${a.kind}` : latin(x[0]) || id;
+      return { id, a, name, hfb: x[6] || a?.hfb || "", ent, first: ent[0], deDay, inDe: !!(a && !a.stub && !a.gone), pre: (I.pre?.[id] || []), img: a?.thumb || (x[2] ? `${x[2]}?f=xs` : ""), href: x[4] || "" };
+    });
+    const v = S.nwV || "alle", l = rows.filter((r) => (v === "mehr" ? r.ent.length > 1 : v === "nichtde" ? !r.inDe : v === "pre" ? r.pre.length : true)).sort((x, y) => y.first[1].localeCompare(x.first[1]) || y.ent.length - x.ent.length);
+    const multi = rows.filter((r) => r.ent.length > 1), firstCnt = new Map(), lags = [];
+    for (const r of multi) { const d0 = r.first[1]; for (const [cc, d] of r.ent) { if (d === d0) firstCnt.set(cc, (firstCnt.get(cc) || 0) + 1); else lags.push(daysB(d0, d)); } }
+    const cn = (cc) => (cc === "de" ? "Deutschland" : CN(cc));
+    const line = (r) => `<tr ${r.inDe ? `data-go="#/artikel?id=${encodeURIComponent(r.a.id)}"` : r.href ? `data-href="${esc(r.href)}"` : ""}><td class="im">${img(r.img)}</td><td><div class="nm">${esc(r.name)}</div><div class="kd">${esc([HFB_DE[r.hfb] || "", `zuerst ${fD(r.first[1])} in ${cn(r.first[0])}`, r.ent.length > 1 ? `danach ${r.ent.slice(1).map(([cc, d]) => `${cc.toUpperCase()} +${daysB(r.first[1], d)} T.`).join(", ")}` : "", r.inDe ? (r.deDay ? "" : "in Deutschland schon vorher") : "noch nicht in Deutschland", r.pre.length ? `online noch nicht bestellbar in ${r.pre.map((c) => c.toUpperCase()).join(" ")}` : ""].filter(Boolean).join(" · "))}</div></td></tr>`;
+    const months = [...new Set(rows.map((r) => r.first[1].slice(0, 7)))].sort(), hfbs = [...rows.reduce((m, r) => m.set(r.hfb, (m.get(r.hfb) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]).slice(0, 8).map((x) => x[0]);
+    const season = months.map((mo) => { const rr = rows.filter((r) => r.first[1].startsWith(mo)); return { mo, n: rr.length, ...Object.fromEntries(hfbs.map((h) => [h, rr.filter((r) => r.hfb === h).length])) }; });
+    const lim = S.more.nw ? 400 : 50;
+    return `<div class="exk"><p class="sub" style="font-size:14px;color:var(--ink2);max-width:78ch">Als neu zählt eine Artikelnummer, die in einem Land nach dessen Startbestand zum ersten Mal in IKEAs Listen auftaucht – auch wenn sie dort noch nicht bestellbar ist. Jedes Land wird etwa täglich gemessen; das Datum ist der Tag der Messung, nicht IKEAs Verkaufsstart. Muster über Länder und Jahreszeiten werden erst nach Monaten sichtbar.</p>
+      <div class="nums"><div><b class="tn">${nf(rows.length)}</b><span>neu erschienene Artikelnummern</span></div><div><b class="tn">${nf(multi.length)}</b><span>davon in mehreren Ländern</span></div><div><b class="tn">${nf(rows.filter((r) => !r.inDe).length)}</b><span>noch nicht in Deutschland</span></div><div><b class="tn">${lags.length ? (Math.round(qn(lags, 0.5)) === 1 ? "1 Tag" : `${Math.round(qn(lags, 0.5))} Tage`) : "–"}</b><span>typischer Abstand bis zum nächsten Land</span></div></div>
+      <div class="cols2"><div class="sec"><div class="h"><h2>Zuerst erschienen in</h2><span class="kd">Artikel, die in mehreren Ländern neu sind</span></div>${multi.length ? stab("nwfirst", [{ k: "l", l: "Land" }, { k: "n", l: "zuerst", num: 1, bar: 1, fmt: nf }], [...firstCnt].map(([cc, n]) => ({ l: cn(cc), n })), { def: "n" }) : `<p class="kd">Noch kein Artikel ist in mehreren Ländern neu erschienen.</p>`}</div>
+      <div class="sec"><div class="h"><h2>Nach Monat und Kategorie</h2><span class="kd">neu erschienene Artikelnummern</span></div>${stab("nwmon", [{ k: "mo", l: "Monat" }, { k: "n", l: "gesamt", num: 1, bar: 1, fmt: nf }, ...hfbs.map((h) => ({ k: h, l: HFB_DE[h] || h || "ohne", num: 1, fmt: nf, cls: "hide" }))], season, { def: "mo" })}</div></div>
+      <div class="bar2">${segB("data-nwv", v, [["alle", "alle"], ["mehr", "in mehreren Ländern"], ["nichtde", "noch nicht in Deutschland"], ["pre", "online noch nicht bestellbar"]])}</div>
+      <p class="cnt">${nf(l.length)} Artikelnummern · neueste zuerst</p><div class="tw ltab"><table><tbody>${l.slice(0, lim).map(line).join("")}</tbody></table></div>${l.length > 50 ? `<button class="lnk" data-more="nw">${S.more.nw ? "weniger" : `mehr zeigen (${nf(l.length)} insgesamt)`}</button>` : ""}</div>`;
+  }
   // Analyse „Farben“: Anteile im Sortiment, bei neuen und bei ausgelisteten Artikeln; je Bereich wählbar
   function farben(items, learning) {
     const bt = S.faB || "", base = items.filter((a) => a.type !== "SPR" && (!bt || a.top === bt));
@@ -1049,7 +1076,7 @@
   const card = (title, kd, rows, more) => (!rows.length ? "" : `<div class="card"><div class="ch"><b>${title}</b><span class="kd">${kd}</span></div>${rows.length ? rows.map((r) => `<div class="cr" data-go="${esc(r.go)}">${r.img ? img(r.img) : "<span></span>"}<span class="cn">${r.l}</span><span class="cv tn">${r.v}</span></div>`).join("") : `<p class="kd">Keine.</p>`}${more ? `<button class="lnk" ${more}>alle zeigen</button>` : ""}</div>`);
   function pageAna(b) {
     const items = S.kat.items.filter((a) => !a.stub), act = items.filter((a) => !a.gone), tops = [...new Set(items.map((a) => a.top))];
-    const nav = [["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"], ["exklusiv", "Nur dort, nur hier"], ["farben", "Farben"]];
+    const nav = [["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"], ["exklusiv", "Nur dort, nur hier"], ["neuwelt", "Neu weltweit"], ["farben", "Farben"]];
     const weeks = Array.from({ length: 26 }, (_, i) => dIso((25 - i) * 7)), wl = weeks.map(fS), inWeek = (d, i) => d && day(d) > (i ? weeks[i - 1] : dIso(26 * 7)) && day(d) <= weeks[i];
     const learning = !S.kat.meta?.baseline_until, aGo = (a) => `#/artikel?id=${encodeURIComponent(a.id)}`, nm = (a) => `<b>${esc(a.name)}</b> ${esc(a.kind)}`;
     const chg30 = (dir) => items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30) && (dir < 0 ? c.to < c.from : c.to > c.from); }).sort((x, y) => dir * (chgPct(y) - chgPct(x)));
@@ -1141,6 +1168,7 @@
       body = `<div class="cols2"><div class="sec"><div class="h"><h2>Märkte</h2><span class="kd">Fundgrube aktuell · Sortimentsanteil laut letzter Messung · deine Märkte fett</span></div>${stab("mk", [{ k: "m", l: "Markt", fmt: (v, r) => (isMine(r.id) ? `<b>${esc(v)}</b>` : esc(v)) }, { k: "n", l: "Angebote", num: 1, bar: 1, fmt: nf }, { k: "neu", l: "neu (7 T.)", num: 1, fmt: nf }, { k: "disc", l: "Rabatt Median", num: 1, fmt: (v) => (v == null ? "–" : `${Math.round(v)} %`), cls: "hide" }, { k: "dw", l: "Tage bis weg", num: 1, fmt: (v) => (v == null ? "–" : Math.round(v)), cls: "hide" }, { k: "share", l: "Sortiment", num: 1, fmt: (v) => (v == null ? "–" : `${Math.round(v * 100)} %`) }], mrows, { def: "n", go: (r) => `#/markt?id=${encodeURIComponent(r.id)}`, hl: (r) => isMine(r.id) })}</div>${heat}</div>`;
     } else if (b === "exklusiv") { body = exklusiv();
     } else if (b === "farben") { body = farben(items, learning);
+    } else if (b === "neuwelt") { body = neuWelt();
     } else {
       const all = FALL().filter((o) => !o.base), past = all.filter((o) => !o.active), dw = past.map((o) => daysBetween(o.start, o.end)), every = FALL();
       const days = Array.from({ length: 60 }, (_, i) => dIso(59 - i));
@@ -1389,7 +1417,7 @@
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
-      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten"].includes(name) || (name === "analyse" && ["laender", "exklusiv"].includes(p.get("b")));
+      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1508,6 +1536,7 @@
     if (d.prio) { const [id, v] = d.prio.split("|"), r = S.rules.find((x) => x.id === id); if (r) { r.prio = +v; await persistRules(); memo.clear(); } return rerender(); }
     if (d.sidetg !== undefined) { S.view.sideSort = S.view.sideSort === "an" ? "" : "an"; lsSet(LS.view, S.view); return rerender(); }
     if (d.exv) { S.exV = d.exv; S.more.exk = false; return rerender(); }
+    if (d.nwv) { S.nwV = d.nwv; return rerender(); }
     if (d.exs) { S.exS = d.exs; return rerender(); }
     if (d.exn) { S.exN = d.exn; return rerender(); }
     if (d.mkt) { setF("fund", "markt", d.mkt === "mine" ? [...MINE()] : []); return rerender(); }

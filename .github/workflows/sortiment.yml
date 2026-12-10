@@ -2,7 +2,7 @@ name: Sortiment
 
 on:
   schedule:
-    - cron: "30 0 * * 6"        # wöchentlich (Samstag nachts): Sortiment aller 55 Märkte neu messen
+    - cron: "30 0 */2 * *"      # alle 2 Tage nachts: Sortiment und Vorrat aller 55 Märkte neu messen
   workflow_dispatch:
     inputs:
       stores:
