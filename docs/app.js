@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.49";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.50";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -242,21 +242,25 @@
   const GEO = { de: [51, 10], dk: [56, 10], pl: [52, 19], se: [62, 15], fi: [64, 26], nl: [52.3, 5.3], at: [47.5, 14.5], be: [50.6, 4.6], fr: [46.5, 2.5], ch: [46.8, 8.2], it: [42.8, 12.5], es: [40, -3.7], no: [61, 9], pt: [39.5, -8], cz: [49.8, 15.5], sk: [48.7, 19.7], hu: [47.2, 19.5], ro: [45.9, 25], hr: [45.1, 15.6], si: [46.1, 14.8], rs: [44, 20.9], ee: [58.6, 25], lv: [56.9, 24.6], lt: [55.2, 23.9], ie: [53.4, -8], gb: [54, -2.5],
     us: [39, -98], jp: [36.2, 138], kr: [36.5, 127.8], au: [-25, 134], ca: [56, -106], in: [21, 79], mx: [23.6, -102], sa: [24, 45], ae: [24, 54], il: [31.5, 34.8], th: [15.8, 101], sg: [1.35, 103.8], my: [4.2, 102], ph: [12.9, 121.8], nz: [-41, 174], cl: [-35.7, -71.5], co: [4.6, -74] };
   const EU = (cc) => { const g = GEO[cc]; return g && g[1] > -12 && g[1] < 33 && g[0] > 35; };
-  // pts: [{cc, cls, r, title, attr}] – Welt links, Europa vergrößert rechts
-  function mapSvg(pts, { note = "" } = {}) {
-    const W = 560, H = 250, E = 300;
-    const pw = ([la, lo]) => [((lo + 170) / 350) * W, ((72 - la) / 120) * H], pe = ([la, lo]) => [((lo + 12) / 45) * E, ((67 - la) / 32) * H];
-    const dot = (q, xy, lab) => { const [x, y] = xy, r = q.r || 6; return `<g class="mp ${q.cls || ""}" ${q.attr || ""}><title>${esc(q.title || CN(q.cc))}</title><circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}"/>${lab ? `<text x="${x.toFixed(1)}" y="${(y + r + 10).toFixed(1)}">${q.cc.toUpperCase()}</text>` : ""}</g>`; };
-    const world = pts.filter((q) => GEO[q.cc]).map((q) => dot({ ...q, r: EU(q.cc) ? 3 : q.r }, pw(GEO[q.cc]), !EU(q.cc))).join("");
-    const eu = pts.filter((q) => EU(q.cc)).map((q) => dot(q, pe(GEO[q.cc]), true)).join("");
-    return `<div class="wmap"><svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Welt">${world}<text class="cap" x="4" y="${H - 4}">Welt</text></svg><svg viewBox="0 0 ${E} ${H}" role="img" aria-label="Europa">${eu}<text class="cap" x="4" y="${H - 4}">Europa</text></svg></div>${note ? `<p class="kd" style="margin:4px 0 0">${note}</p>` : ""}`;
+  // Länderflächen (vereinfachte Grenzen, docs/map.json): Welt und Europa vergrößert; cs = {Land: {cls, title, attr}}
+  async function loadMap() { if (S.map !== undefined) return S.map; try { S.map = await (await fetch(`map.json?v=${APP_VERSION}`)).json(); } catch { S.map = null; } return S.map; }
+  function mapSvg(cs, { note = "" } = {}) {
+    const M = S.map; if (!M) return "";
+    const shape = (cc) => { const q = cs[cc] || {}, d = M.c[cc]; if (!d) return ""; const small = cc === "sg", g = GEO[cc];
+      return `<g class="ms ${q.cls || "m-none"}" ${q.attr || ""}><title>${esc(q.title || CN(cc))}</title><path d="${d}"/>${small && g ? `<circle cx="${((g[1] + 180) * 2).toFixed(1)}" cy="${((84 - g[0]) * 2).toFixed(1)}" r="2.2"/>` : ""}</g>`; };
+    const body = `<path class="mo" d="${M.o}"/>${Object.keys(M.c).map(shape).join("")}`;
+    return `<div class="wmap2"><svg viewBox="0 8 720 260" role="img" aria-label="Weltkarte">${body}</svg><svg viewBox="334 22 100 80" role="img" aria-label="Europa">${body}</svg></div>${note ? `<p class="kd mnote">${note}</p>` : ""}`;
   }
   // Artikelseite: wo es genau diese Artikelnummer gibt, mit Preisabstand zu Deutschland
   function worldMap(a) {
-    if (!S.intl) return "";
-    const ab = abroad(a), have = new Set(ab.map((x) => x.c.cc));
-    const pts = [{ cc: "de", cls: a.gone ? "m-off" : "m-de", title: `Deutschland: ${eur(a.price)}` }, ...S.intl.countries.map((c) => { const x = ab.find((y) => y.c.cc === c.cc); if (!x) return { cc: c.cc, cls: "m-off", title: `${CN(c.cc)}: nicht gelistet` }; if (x.odd) return { cc: c.cc, cls: "m-odd", title: `${CN(c.cc)}: ${local(c, x.v)} – Preis nicht vergleichbar (vermutlich Stück-/Packungspreis oder Platzhalter)` }; const d = x.eur != null && a.price ? Math.round((x.eur / a.price - 1) * 100) : null; return { cc: c.cc, cls: d == null ? "m-on" : d <= -5 ? "m-dn" : d >= 5 ? "m-up" : "m-on", title: `${CN(c.cc)}: ${local(c, x.v)}${x.eur != null && c.cur !== "EUR" ? ` (${eur(x.eur)})` : ""}${d != null ? ` · ${d > 0 ? "+" : ""}${d} %` : ""}` }; })];
-    return `<div class="sec"><div class="h"><h2>Wo es diesen Artikel gibt</h2><span class="kd">gleiche Artikelnummer in ${have.size + (a.gone ? 0 : 1)} von ${S.intl.countries.length + 1} Ländern</span></div>${mapSvg(pts, { note: `<span class="lg m-de">●</span> Deutschland · <span class="lg m-dn">●</span> mind. 5 % günstiger · <span class="lg m-on">●</span> etwa gleich · <span class="lg m-up">●</span> mind. 5 % teurer · <span class="lg m-odd">●</span> Preis nicht vergleichbar · <span class="lg m-off">○</span> nicht gelistet · Punkt antippen oder darauf zeigen für den Preis` })}</div>`;
+    if (!S.intl || !S.map) return "";
+    const ab = abroad(a), cs = { de: { cls: a.gone ? "m-none" : "m-de", title: `Deutschland: ${eur(a.price)}` } };
+    for (const c of S.intl.countries) { const x = ab.find((y) => y.c.cc === c.cc);
+      if (!x) cs[c.cc] = { cls: "m-off", title: `${CN(c.cc)}: nicht gelistet` };
+      else if (x.odd || x.eur == null) cs[c.cc] = { cls: "m-odd", title: `${CN(c.cc)}: ${local(c, x.v)} – Preis nicht vergleichbar` };
+      else { const d = Math.round((x.eur / a.price - 1) * 100); cs[c.cc] = { cls: d <= -5 ? "m-dn" : d >= 5 ? "m-up" : "m-eq", title: `${CN(c.cc)}: ${local(c, x.v)}${c.cur !== "EUR" ? ` (${eur(x.eur)})` : ""} · ${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)} %` }; } }
+    const n = ab.length + (a.gone ? 0 : 1);
+    return `<div class="sec"><div class="h"><h2>Wo es diesen Artikel gibt</h2><span class="kd">gleiche Artikelnummer in ${n} von ${S.intl.countries.length + 1} Ländern</span></div>${mapSvg(cs, { note: `<span><i class="msw m-dn"></i>mind. 5 % günstiger</span> <span><i class="msw m-eq"></i>etwa gleich</span> <span><i class="msw m-up"></i>mind. 5 % teurer</span> <span><i class="msw m-de"></i>Deutschland</span> <span><i class="msw m-odd"></i>Preis nicht vergleichbar</span> <span><i class="msw m-off"></i>nicht gelistet</span> · Land antippen zeigt den Preis` })}</div>`;
   }
   async function loadDetails() {
     if (S.details !== undefined) return S.details;
@@ -804,8 +808,9 @@
       const sc = S.exN || "alle", cc = S.exCc || "", so = S.exSo || "laender", l0 = dort.filter((r) => (sc === "eins" ? r.w.length === 1 : sc === "mehr" ? r.w.length > 1 : true) && (!cc || r.w.includes(cc)));
       const l = so === "laender" ? l0.sort((x, y) => y.w.length - x.w.length || nm(x).localeCompare(nm(y), "de")) : sortBy(l0, so, (r) => (r.eur.length ? Math.min(...r.eur) : null), nm);
       const per = new Map(); for (const r of dort) for (const c of r.w) per.set(c, (per.get(c) || 0) + 1);
-      const mx = Math.max(1, ...per.values()), pts = cs.map((c) => ({ cc: c.cc, cls: c.cc === cc ? "m-on m-sel" : "m-on", r: 3 + 9 * Math.sqrt((per.get(c.cc) || 0) / mx), title: `${CN(c.cc)}: ${nf(per.get(c.cc) || 0)} Produkte, die es in Deutschland nicht gibt`, attr: `data-excc="${c.cc === cc ? "" : c.cc}"` }));
-      body = `${mapSvg([{ cc: "de", cls: "m-de", r: 5, title: "Deutschland" }, ...pts], { note: `Punktgröße = Zahl der Produkte, die es nur dort und nicht in Deutschland gibt · Land antippen wählt es aus${cc ? ` · gewählt: <b>${esc(CN(cc))}</b> <button class="lnk" data-excc="">alle Länder</button>` : ""}` })}
+      const vals = [...per.values()].sort((x, y) => x - y), q = (n) => (n ? 1 + Math.min(4, Math.floor((vals.filter((x) => x <= n).length / vals.length) * 5)) : 0);
+      const csel = { de: { cls: "m-de", title: "Deutschland" } }; for (const c of cs) csel[c.cc] = { cls: `m-q${q(per.get(c.cc) || 0)}${c.cc === cc ? " m-sel" : ""}`, title: `${CN(c.cc)}: ${nf(per.get(c.cc) || 0)} Produkte, die es nicht in Deutschland gibt`, attr: `data-excc="${c.cc === cc ? "" : c.cc}"` };
+      body = `${mapSvg(csel, { note: `dunkler = mehr Produkte, die es nur dort gibt · Land antippen wählt es aus${cc ? ` · gewählt: <b>${esc(CN(cc))}</b> <button class="lnk" data-excc="">alle Länder</button>` : ""}` })}
         <div class="bar2">${segB("data-exn", sc, [["alle", "alle"], ["eins", "nur in einem Land"], ["mehr", "in mehreren Ländern"]])}${segB("data-exso", so, [["laender", "meiste Länder"], ...SORT3])}${vsw("exk")}</div>
         <p class="cnt">${nf(l.length)} Produkte${cc ? ` in ${esc(CN(cc))}` : ""} · Farben, Größen und Länder-Ausführungen zusammengefasst · Preis in Euro (EZB-Kurs)</p>${view(l.slice(0, lim))}${moreB(l.length)}`;
     } else if (v === "hier") {
@@ -819,7 +824,6 @@
         : `<p class="kd">Erscheint nach dem nächsten Länder-Lauf.</p>`;
     }
     return `<div class="exk"><div class="nums"><div><b class="tn">${nf(dort.length)}</b><span>Produkte nur in anderen Ländern, davon ${nf(dort.filter((r) => r.w.length === 1).length)} in nur einem Land</span></div><div><b class="tn">${nf(hier.length)}</b><span>Artikelnummern nur in Deutschland</span></div><div><b class="tn">${I.nw ? nf(nw.length) : "–"}</b><span>in anderen Ländern neu angekündigt</span></div></div>
-      ${hasPa ? "" : `<p class="kd">Hinweis: Produkte werden vorerst über den Namen verglichen; ab dem nächsten Länder-Lauf zusätzlich über IKEAs weltweiten Produktbereich (genauer).</p>`}
       <div class="bar2">${segB("data-exv", v, [["dort", "nur in anderen Ländern"], ["hier", "nur in Deutschland"], ["neu", "neu angekündigt"]])}</div>${body}</div>`;
   }
   const moreBtn = (n) => (n > S.shown ? `<p><button class="btn" data-showmore>${nf(Math.min(150, n - S.shown))} weitere zeigen (${nf(n - S.shown)} übrig)</button></p>` : "");
@@ -897,14 +901,6 @@
   const segB = (attr, cur, opts) => `<span class="seg2" role="group">${opts.map(([v, l]) => `<button ${attr}="${esc(v)}" aria-pressed="${cur === v}">${esc(l)}</button>`).join("")}</span>`;
   const SORT3 = [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"]];
   const sortBy = (l, k, price, name) => l.slice().sort(k === "preis" ? (x, y) => (price(x) ?? 1e9) - (price(y) ?? 1e9) : k === "teuer" ? (x, y) => (price(y) ?? -1) - (price(x) ?? -1) : k === "name" ? (x, y) => name(x).localeCompare(name(y), "de") : () => 0);
-  // Länderwahl als Karte: Punktgröße = Zahl der Einzelartikel im Land
-  function landMap(cur) {
-    const I = S.intl; if (!I) return "";
-    const n = new Map(I.countries.map((c) => [c.cc, (I.p[c.cc] || []).filter((v) => v != null).length])), mx = Math.max(1, ...n.values());
-    const pts = [{ cc: "de", cls: !cur ? "m-de m-sel" : "m-de", r: 7, title: `Deutschland: ${nf(S.kat.items.filter((a) => !a.stub && !a.gone && a.type !== "SPR").length)} Einzelartikel`, attr: `data-sortcc=""` },
-      ...I.countries.map((c) => ({ cc: c.cc, cls: c.cc === cur ? "m-on m-sel" : "m-on", r: 3 + 6 * Math.sqrt(n.get(c.cc) / mx), title: `${CN(c.cc)}: ${nf(n.get(c.cc))} Artikel`, attr: `data-sortcc="${c.cc}"` }))];
-    return S.view.landMap === "aus" ? `<button class="lnk" data-landmap>Karte zur Länderwahl zeigen</button>` : `${mapSvg(pts, { note: `Land antippen zeigt sein Sortiment · <button class="lnk" data-landmap>Karte ausblenden</button>` })}`;
-  }
   const qBox = (tab, f) => `<input class="q2" type="search" id="q-${tab}" data-q="${tab}" placeholder="Suchen: Name oder Artikelnummer" value="${esc(f.q || "")}" aria-label="Suchen">`;
   // Globale Suche: Treffer im Sortiment und in der Fundgrube getrennt
   function pageSearch() {
@@ -948,7 +944,6 @@
     const pri = (o) => `${local(c, o.price)}${c.cur !== "EUR" && toEur(c, o.price) != null ? ` · ${eur(toEur(c, o.price))}` : ""}`;
     const row = (o) => { const a = S.kat.byId.get(o.id), de = inDe(o); return `<tr ${de ? `data-go="#/artikel?id=${encodeURIComponent(a.id)}"` : o.slug ? `data-href="${esc(o.slug)}"` : ""}><td class="im">${img(o.img ? `${o.img}?f=xs` : "")}</td><td><div class="nm">${esc(de ? a.name : latin(o.name))}${de ? ` <span style="font-weight:400">${esc(a.kind)}</span>` : ""}</div><div class="kd">${esc([HFB_DE[o.hfb] || "", de ? `auch in Deutschland, dort ${eur(a.price)}` : "nicht in Deutschland"].filter(Boolean).join(" · "))}</div></td><td class="r tn">${pri(o)}</td></tr>`; };
     return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · ${nf(all.length)} Einzelartikel im Sortiment, davon ${nf(all.filter(inDe).length)} auch in Deutschland · erfasst am ${fD(day(c.updated))}</span>${landSel(cc)}</p>
-      ${landMap(cc)}
       <div class="bar2">${segB("data-srtpick", k, [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["chg", "Neueste"]])}</div>
       ${extraToks("sort", { q: f.q }, [])}<p class="cnt">${nf(list.length)} Artikel</p>
       <div class="tw ltab"><table><tbody>${list.slice(0, S.shown).map(row).join("")}</tbody></table></div>${moreBtn(list.length)}`;
@@ -959,7 +954,6 @@
     let list = apply("sort", f).sort(SORTS.sort[S.sort.sort] || SORTS.sort.neu); if (S.rev.sort) list.reverse();
     const part = list.slice(0, S.shown), cs = S.intl?.countries || [], side = innerWidth >= 1000 && S.view.sideSort === "an";
     return `${side ? `<div class="lay2">${sideFilters("sort", f)}<div style="min-width:0">` : innerWidth >= 1000 ? `<button class="sidetab" data-sidetg title="weitere Filter einblenden"><span>Filter ›</span></button>` : ""}<p class="ctx"><span><b>Deutschland</b> · ${nf(act.length)} Artikel im Sortiment</span>${landSel("")}</p>
-      ${landMap("")}
       <div class="bar2">${segB("data-st", f.stand || "", [["", "im Sortiment"], ["neu", "neu"], ["letzte", "letzte Chance"], ["weg", "ausgelistet"]])}${segB("data-srtpick", S.sort.sort, [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["chg", "Zuletzt geändert"]])}${innerWidth >= 1000 && !side ? `<button class="lnk sidetg" data-sidetg>weitere Filter</button>` : ""}</div>
       ${side ? "" : extraToks("sort", f, ["q", "stand"])}
       <p class="cnt c2"><span>${nf(list.length)} Artikel</span>${vsw("sort")}</p>
@@ -1484,7 +1478,7 @@
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt"].includes(p.get("b")));
-      await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
+      await Promise.all([detailPage || (name === "analyse" && p.get("b") === "exklusiv") ? loadMap() : null, loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
       let page;
@@ -1532,7 +1526,7 @@
     const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([text], { type: "text/csv;charset=utf-8" })); a.download = `zweite-chance_${tab === "fund" ? "fundgrube" : "sortiment"}_${TODAY}.csv`; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 500);
   }
   document.addEventListener("click", async (e) => {
-    const t = e.target.closest("button,[data-go],[data-runsearch],th[data-sortby],th[data-ts],label[data-addk],[data-intl],[data-bund],[data-href],[data-net],[data-edge],[data-netreset],g[data-excc],g[data-sortcc]");
+    const t = e.target.closest("button,[data-go],[data-runsearch],th[data-sortby],th[data-ts],label[data-addk],[data-intl],[data-bund],[data-href],[data-net],[data-edge],[data-netreset],g[data-excc]");
     if (S.open && !e.target.closest(".pop") && !(t && t.dataset.pop)) { S.open = null; S.sq = {}; if (!t) return rerender(); }
     if (!t || t.tagName === "A") return;
     const d = t.dataset, tab = tabKey();
@@ -1600,8 +1594,6 @@
     if (d.minedel) { lsSet(LS.mine, MINE().filter((x) => x !== d.minedel)); memo.clear(); return rerender(); }
     if (d.mineadd) { lsSet(LS.mine, [...new Set([...MINE(), d.mineadd])]); S.sq.mk = ""; memo.clear(); return rerender(); }
     if (d.prio) { const [id, v] = d.prio.split("|"), r = S.rules.find((x) => x.id === id); if (r) { r.prio = +v; await persistRules(); memo.clear(); } return rerender(); }
-    if (d.sortcc !== undefined) { S.sortCc = d.sortcc || null; S.shown = innerWidth < 700 ? 40 : 150; if (parseHash().name !== "sortiment") location.hash = "#/sortiment"; return rerender(); }
-    if (d.landmap !== undefined) { S.view.landMap = S.view.landMap === "aus" ? "" : "aus"; lsSet(LS.view, S.view); return rerender(); }
     if (d.msgs !== undefined) { S.msgOpen = !S.msgOpen; return rerender(); }
     if (d.sidetg !== undefined) { S.view.sideSort = S.view.sideSort === "an" ? "" : "an"; lsSet(LS.view, S.view); return rerender(); }
     if (d.exv) { S.exV = d.exv; S.more.exk = false; return rerender(); }

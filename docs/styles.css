@@ -527,3 +527,16 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .sideclose{display:block;font-size:12.5px;margin:0 0 8px}
 .side .opt{padding:1px 0}.side .fg{padding:5px 0 4px}
 .wmap .m-odd circle{fill:#d9d9d9}.lg.m-odd{color:#cfcfcf}
+/* Karte mit Länderflächen */
+.wmap2{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:10px;max-width:960px;margin-top:4px}
+.wmap2 svg{width:100%;height:auto;display:block;overflow:hidden}
+.wmap2 path,.wmap2 circle{stroke:var(--bg,#fff);stroke-width:.5;vector-effect:non-scaling-stroke;stroke-linejoin:round}
+.wmap2 .mo{fill:#ececec}
+.wmap2 .ms{fill:#ececec}.wmap2 .m-off{fill:#e2e2e2}.wmap2 .m-none{fill:#ececec}.wmap2 .m-eq{fill:#a9adb3}.wmap2 .m-dn{fill:#2f8a4e}.wmap2 .m-up{fill:#c8323c}.wmap2 .m-de{fill:#0058a3}.wmap2 .m-odd{fill:#e6d8b8}
+.wmap2 .m-q0{fill:#e2e2e2}.wmap2 .m-q1{fill:#c9d8ea}.wmap2 .m-q2{fill:#9ab9db}.wmap2 .m-q3{fill:#6a98c8}.wmap2 .m-q4{fill:#3d77b3}.wmap2 .m-q5{fill:#1c568f}
+.wmap2 .m-sel path,.wmap2 .m-sel circle{stroke:var(--ink);stroke-width:2}
+.wmap2 g[data-excc]{cursor:pointer}
+.mnote{margin:6px 0 0;display:flex;flex-wrap:wrap;gap:4px 12px;align-items:center}.mnote .msw{display:inline-block;width:11px;height:11px;margin-right:4px;vertical-align:-1px}
+.msw.m-dn{background:#2f8a4e}.msw.m-up{background:#c8323c}.msw.m-eq{background:#a9adb3}.msw.m-de{background:#0058a3}.msw.m-odd{background:#e6d8b8}.msw.m-off{background:#e2e2e2}
+@media(max-width:700px){.wmap2{grid-template-columns:1fr}}
+@media(max-width:700px){.seg2{flex-wrap:wrap;height:auto;overflow:visible}.seg2 button{min-height:34px;flex:1 1 auto;border-top:1px solid var(--rule);margin-top:-1px}}
