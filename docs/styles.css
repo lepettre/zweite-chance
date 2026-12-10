@@ -507,3 +507,22 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .h3{font-size:15px;margin:18px 0 6px}.h3 .kd{font-weight:400;font-size:12px;margin-left:6px}
 .prio{display:inline-flex;gap:0;margin-top:4px;border:1px solid var(--rule)}.prio button{border:0;border-left:1px solid var(--rule);background:none;font:inherit;font-size:12px;padding:2px 8px;cursor:pointer;color:var(--ink2)}.prio button:first-child{border-left:0}.prio button[aria-pressed=true]{background:var(--ink);color:var(--bg,#fff)}
 .small-band .band{grid-auto-columns:120px}.small-band .t .n{font-size:12.5px}.small-band .sh h2{font-size:17px}@media(min-width:900px){.small-band .band{grid-auto-columns:140px}}
+/* 2.47: Handy – Tabellen „Bestand“ und Hinweiszeilen gestapelt statt abgeschnitten */
+@media(max-width:700px){
+  .bst td:first-child{white-space:normal}.bst tr:not(.grp){display:grid;grid-template-columns:1fr auto;border-bottom:1px solid var(--rule)}.bst tr:not(.grp) td{border:0;padding:6px 4px 0}.bst tr:not(.grp) td.kd{grid-column:1/-1;padding:0 4px 6px;font-size:12px}
+  .hr{flex-wrap:wrap;gap:2px 10px}.hr .l{flex:0 0 100%;font-size:12px;min-width:0}.hr .v{flex:1}
+}
+@media(max-width:999px){.lay2{display:block}}
+/* Weltkarte: Punkte je Land */
+.wmap{display:grid;grid-template-columns:minmax(0,560fr) minmax(0,300fr);gap:12px;max-width:900px}.wmap svg{width:100%;height:auto;background:color-mix(in srgb,var(--rule) 25%,transparent)}
+.wmap .mp circle{fill:var(--ink);stroke:var(--bg,#fff);stroke-width:1}.wmap .mp text{font-size:9px;text-anchor:middle;fill:var(--mut);font-family:var(--f)}.wmap .cap{font-size:10px;fill:var(--mut)}
+.wmap .m-off circle{fill:none;stroke:var(--rule);stroke-width:1.4}.wmap .m-dn circle{fill:var(--green)}.wmap .m-up circle{fill:var(--red)}.wmap .m-on circle{fill:var(--mut)}.wmap .m-de circle{fill:var(--blue)}
+.wmap .m-sel circle{stroke:var(--ink);stroke-width:2.5}.wmap g[data-excc]{cursor:pointer}
+.lg{font-size:14px}.lg.m-de{color:var(--blue)}.lg.m-dn{color:var(--green)}.lg.m-on{color:var(--mut)}.lg.m-up{color:var(--red)}.lg.m-off{color:var(--rule)}
+@media(max-width:700px){.wmap{grid-template-columns:1fr}}
+.hmsg{position:relative;background:none;border:0;color:var(--mut);cursor:pointer;padding:4px;margin-right:4px;display:inline-flex}.hmsg.on{color:var(--red)}.hmsg i{position:absolute;top:-2px;right:-4px;background:var(--red);color:#fff;font:700 10px/15px var(--f);min-width:15px;height:15px;border-radius:8px;text-align:center;font-style:normal}
+.msgp{border-top:1px solid var(--rule);padding:8px 0;font-size:13.5px;max-width:900px}.msgp p{margin:4px 0}
+.mhint{margin:18px 0 6px;max-width:820px}.mhint h3{font-size:14px;margin:0 0 4px;color:var(--ink2)}
+.sidetab{position:fixed;left:0;top:45%;z-index:5;background:var(--ink);color:var(--bg,#fff);border:0;padding:10px 4px;cursor:pointer;writing-mode:vertical-rl;transform:rotate(180deg);font:600 12px var(--f);letter-spacing:.04em}
+.sideclose{display:block;font-size:12.5px;margin:0 0 8px}
+.side .opt{padding:1px 0}.side .fg{padding:5px 0 4px}
