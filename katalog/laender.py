@@ -198,10 +198,12 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             hl.append(v)
         h.append(hl.index(v))
     foreign, nw = {}, {}
+    # Angaben bevorzugt aus deutschsprachigen Laendern (Art des Artikels auf Deutsch), dann englischsprachigen
+    pref = [c for c in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg") if c in countries] + [c for c in countries if c not in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg")]
     for i in ids:
         if i in de_db and de_db[i].get("status") != "stub":
             continue
-        for c in countries:
+        for c in pref:
             o = dbs[c].get(i)
             if o and o["status"] == "active":
                 # [Name, Art, Bild, Land, Link, Kategorie im Land, IKEA-Oberkategorie (weltweit), IKEA-Produktbereich (weltweit)]

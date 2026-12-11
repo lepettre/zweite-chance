@@ -576,3 +576,5 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .art3 .adet{margin-bottom:14px}
 .st.rheat th{white-space:normal;font-size:12px;line-height:1.2;vertical-align:bottom;min-width:64px;max-width:96px}.st.rheat td,.st.rheat th:first-child{white-space:nowrap}.st.rheat tr.avg td{border-top:1px solid var(--rule)}
 .ltab td.nw,.st td.nw{white-space:nowrap}
+.ikt span.nd{color:var(--red)}
+.msw.m-q4{background:#3d77b3}
