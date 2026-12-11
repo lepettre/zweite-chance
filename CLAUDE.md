@@ -11,3 +11,4 @@
 - Vor jeder Änderung erst fragen, möglichst als anklickbare Auswahl (Multiple Choice); erst nach Antwort ändern.
 - Jede Änderung: Versionsnummer (APP_VERSION in docs/app.js) erhöhen, Changelog und bei neuen Daten den Datenstandard im verschlüsselten Handbuch ergänzen (python -m tracker.docsec seal; Ergänzungen ohne Passwort als handbuch/Changelog+<Version>.md, neueste stehen oben).
 - Für alle Auswertungen: erst erfassen und prüfen, dann auswerten. Gleiche Produkte nie doppelt zählen und nur Gleiches mit Gleichem vergleichen; nichts erfinden, jede Zahl vorher prüfen.
+- Begriffe einheitlich: Artikelnummer = eine Nummer bei IKEA (jede Farbe/Größe, jedes Set eigene); Produkt = alle Farben/Größen derselben Sache zusammen; Produktseite = IKEA-Seite je Artikelnummer, Quelle der Details. Abgerufene Details immer als „Produktseiten“ zählen, nie als Produkte.
