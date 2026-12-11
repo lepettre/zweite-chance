@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.52";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.53";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1116,17 +1116,27 @@
   const landSel = (cur) => { const cs = S.intl?.countries || []; return cs.length ? `<select class="lsel" data-landsel aria-label="Land"><option value="">Deutschland</option>${cs.slice().sort((x, y) => CN(x.cc).localeCompare(CN(y.cc), "de")).map((c) => `<option value="${c.cc}" ${c.cc === cur ? "selected" : ""}>${esc(CN(c.cc))}</option>`).join("")}</select>` : ""; };
   // Sortiment eines anderen Landes: Angaben aus dem Land selbst, Beschriftung deutsch
   function pageSortLand(cc) {
-    const c = S.intl?.countries.find((x) => x.cc === cc), C = S.cty?.[cc];
+    const I = S.intl, c = I?.countries.find((x) => x.cc === cc), C = S.cty?.[cc];
     if (!c || !C) return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · lädt …</span>${landSel(cc)}</p>`;
-    const f = S.f.sort, all = [...C.values()].filter((o) => o.status === "active" && o.type !== "SPR"), inDe = (o) => { const a = S.kat.byId.get(o.id); return a && !a.stub && !a.gone; };
-    let list = all.filter((o) => qok(o, f.q || "")); const k = S.sort.sort;
-    list.sort(k === "teuer" ? (x, y) => y.price - x.price : k === "preis" ? (x, y) => x.price - y.price : (x, y) => (y.first_seen || "").localeCompare(x.first_seen || ""));
-    const pri = (o) => `${local(c, o.price)}${c.cur !== "EUR" && toEur(c, o.price) != null ? ` · ${eur(toEur(c, o.price))}` : ""}`;
-    const row = (o) => { const a = S.kat.byId.get(o.id), de = inDe(o); return `<tr ${de ? `data-go="#/artikel?id=${encodeURIComponent(a.id)}"` : o.slug ? `data-href="${esc(o.slug)}"` : ""}><td class="im">${img(o.img ? `${o.img}?f=xs` : "")}</td><td><div class="nm">${esc(de ? a.name : latin(o.name))}${de ? ` <span style="font-weight:400">${esc(a.kind)}</span>` : ""}</div><div class="kd">${esc([HFB_DE[o.hfb] || "", de ? `auch in Deutschland, dort ${eur(a.price)}` : "nicht in Deutschland"].filter(Boolean).join(" · "))}</div></td><td class="r tn">${pri(o)}</td></tr>`; };
-    return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · ${nf(all.length)} Einzelartikel im Sortiment, davon ${nf(all.filter(inDe).length)} auch in Deutschland · erfasst am ${fD(day(c.updated))}</span>${landSel(cc)}</p>
-      <div class="bar2">${segB("data-srtpick", k, [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["chg", "Neueste"]])}</div>
-      ${extraToks("sort", { q: f.q }, [])}<p class="cnt">${nf(list.length)} Artikel</p>
-      <div class="tw ltab"><table><tbody>${list.slice(0, S.shown).map(row).join("")}</tbody></table></div>${moreBtn(list.length)}`;
+    const f = S.f.sort, deA = (o) => { const a = S.kat.byId.get(o.id); return a && !a.stub && !a.gone ? a : null; };
+    const all = [...C.values()].filter((o) => o.status === "active" && o.type !== "SPR"), hOf = (o) => { const i = I.pos.get(o.id); return (i != null ? hfbAt(i) : "") || o.hfb || ""; };
+    const isNew = (o) => !!I.fs?.[o.id]?.[cc], cmp = (o) => { const a = deA(o), e = toEur(c, o.price); return a && cmpOk(e, a.price) ? e / a.price : null; };
+    const st = S.slSt || "", H = S.slH || "", k = S.slSo || "preis";
+    const l1 = all.filter((o) => qok(o, f.q || "") && (st === "neu" ? isNew(o) : st === "nurdort" ? !deA(o) : st === "auchde" ? !!deA(o) : true)), list0 = H ? l1.filter((o) => hOf(o) === H) : l1;
+    const nm = (o) => (deA(o) ? deA(o).name : latin(o.name)), pe = (o) => toEur(c, o.price);
+    const list = k === "neu" ? list0.slice().sort((x, y) => (y.first_seen || "").localeCompare(x.first_seen || "")) : k === "billiger" ? list0.filter((o) => cmp(o) != null).sort((x, y) => cmp(x) - cmp(y)) : k === "teurer" ? list0.filter((o) => cmp(o) != null).sort((x, y) => cmp(y) - cmp(x)) : sortBy(list0, k, pe, nm);
+    const pri = (o) => `${local(c, o.price)}${c.cur !== "EUR" && pe(o) != null ? ` · ${eur(pe(o))}` : ""}`;
+    const vsDe = (o) => { const a = deA(o), r = cmp(o); if (!a) return "nicht in Deutschland"; if (r == null) return `in Deutschland ${eur(a.price)}`; const d = Math.round((r - 1) * 100); return `in Deutschland ${eur(a.price)} · <span class="${d < 0 ? "dn" : d > 0 ? "up" : ""}">${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)} %</span>`; };
+    const kind = (o) => (deA(o) ? deA(o).kind : hfbLbl(hOf(o))), pic = (o) => (deA(o)?.thumb ? bigT(deA(o).thumb) : o.img ? `${o.img}?f=xs` : "");
+    const at = (o) => (deA(o) ? `data-go="#/artikel?id=${encodeURIComponent(o.id)}"` : o.slug ? `data-href="${esc(o.slug)}"` : "");
+    const part = list.slice(0, S.shown);
+    const view = VK("sortl") ? `<div class="imgs">${part.map((o) => `<div ${at(o)}>${img(pic(o))}<div class="n">${esc(nm(o))}</div><div class="k">${esc(kind(o))}</div><div class="p">${pri(o)}</div><div class="f">${vsDe(o)}${isNew(o) ? ` · neu am ${fD(I.fs[o.id][cc])}` : ""}</div></div>`).join("")}</div>`
+      : `<div class="tw ltab"><table><tbody>${part.map((o) => `<tr ${at(o)}><td class="im">${img(pic(o))}</td><td><div class="nm">${esc(nm(o))} <span style="font-weight:400">${esc(kind(o))}</span></div><div class="kd">${vsDe(o)}${isNew(o) ? ` · neu am ${fD(I.fs[o.id][cc])}` : ""}</div></td><td class="r tn">${pri(o)}</td></tr>`).join("")}</tbody></table></div>`;
+    return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · ${nf(all.length)} Einzelartikel im Sortiment, davon ${nf(all.filter(deA).length)} auch in Deutschland · erfasst am ${fD(day(c.updated))}</span>${landSel(cc)}</p>
+      <div class="bar2">${segB("data-set", "slSt|" + st, [["slSt|", "alle"], ["slSt|neu", "neu"], ["slSt|nurdort", "nicht in Deutschland"], ["slSt|auchde", "auch in Deutschland"]])}${segB("data-set", "slSo|" + k, [["slSo|preis", "Preis ↑"], ["slSo|teuer", "Preis ↓"], ["slSo|neu", "Neueste"], ["slSo|name", "Name"], ["slSo|billiger", "günstiger als DE"], ["slSo|teurer", "teurer als DE"]])}</div>
+      ${catChips("slH", H, countBy(l1, hOf))}${extraToks("sort", { q: f.q }, [])}
+      <p class="cnt c2"><span>${nf(list.length)} Artikel${k === "billiger" || k === "teurer" ? " mit vergleichbarem Preis in Deutschland" : ""}</span>${vsw("sortl")}</p>
+      <div class="mainlist">${list.length ? view : `<div class="empty">Kein Artikel passt.</div>`}</div>${moreBtn(list.length)}`;
   }
   function pageSort() {
     if (S.sortCc) return pageSortLand(S.sortCc);
