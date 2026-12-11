@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.54";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.55";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -891,7 +891,7 @@
     const ratio = new Map(), allR = [];
     for (const c of I.countries) { if (!lset.has(c.cc)) continue; const col = I.p[c.cc] || [];
       I.ids.forEach((id, i) => { if (col[i] == null || id[0] === "s") return; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) return; const e = toEur(c, col[i]); if (!cmpOk(e, a.price)) return; const h = hfbAt(i), r = e / a.price; allR.push(r); if (!ratio.has(h)) ratio.set(h, []); ratio.get(h).push(r); }); }
-    const rows = C.hs.map((h) => { const s = meanSh(list.filter((cc) => C.per[cc]), h); return { h, l: hfbLbl(h), s, avg: C.avg[h], d: s == null ? null : s - C.avg[h], p: qn(ratio.get(h) || [], 0.5), np: (ratio.get(h) || []).length }; }).filter((r) => r.s != null);
+    const rows = C.hs.map((h) => { const s = meanSh(list.filter((cc) => C.per[cc]), h); const de = C.sh("de", h); return { h, l: hfbLbl(h), s, avg: C.avg[h], d: s == null ? null : s - C.avg[h], de, dd: s == null || de == null || u === "c:de" ? null : s - de, p: qn(ratio.get(h) || [], 0.5), np: (ratio.get(h) || []).length }; }).filter((r) => r.s != null && (r.s >= 0.05 || (r.de ?? 0) >= 0.05));
     const only = fProds().filter((p) => p.w.length && p.w.every((cc) => lset.has(cc)));
     const onlyH = H ? only.filter((p) => p.hfb === H) : only, idx = qn(allR, 0.5);
     const f1 = (v) => (v == null ? "–" : `${v.toFixed(1).replace(".", ",")} %`), fp = (v, r) => (v == null || r.np < 20 ? "–" : `<span class="${v < 0.97 ? "dn" : v > 1.03 ? "up" : ""}">${Math.round(v * 100)}</span>`);
@@ -900,8 +900,8 @@
     return `<div class="exk">${intro}${chipsR}${chipsC}
       <h2 style="margin:14px 0 4px">${esc(unitName(u))}</h2><p class="kd" style="margin:0 0 10px">${list.map(cnD).join(", ")}</p>
       <div class="nums"><div><b class="tn">${nf(Math.round(qn(list.filter((cc) => C.per[cc]).map((cc) => C.per[cc].n), 0.5) || 0))}</b><span>Artikelnummern je Land (Mittel)</span></div><div><b class="tn">${nf(only.length)}</b><span>Produkte nur ${list.length > 1 ? "in dieser Region" : "dort"}, nicht in Deutschland</span></div><div><b class="tn ${idx != null && idx < 1 ? "dn" : "up"}">${idx == null || u === "c:de" ? "–" : `${Math.round(idx * 100)} %`}</b><span>Preisniveau (Deutschland = 100 %)</span></div></div>
-      <div class="sec"><div class="h"><h2>Kategorien</h2><span class="kd">Anteil dort und im Mittel aller Länder · Preise: Deutschland = 100, ab 20 Vergleichen · Zeile antippen zeigt die Produkte</span></div>
-      ${stab("rgcat", [{ k: "l", l: "Kategorie" }, { k: "s", l: "Anteil dort", num: 1, fmt: f1 }, { k: "avg", l: "im Mittel", num: 1, fmt: f1, cls: "hide" }, { k: "d", l: "Unterschied (Pkt.)", num: 1, fmt: pts }, { k: "p", l: "Preis (DE = 100)", num: 1, fmt: fp }], rows, { def: "d", lim: 25, ra: (r) => `data-set="rgH|${esc(r.h)}" style="cursor:pointer"`, hl: (r) => r.h === H })}</div>
+      <div class="sec"><div class="h"><h2>Kategorien</h2><span class="kd">Anteil dort, in Deutschland und im Mittel aller Länder, Unterschiede in Prozentpunkten · Preise: Deutschland = 100, ab 20 Vergleichen · Zeile antippen zeigt die Produkte</span></div>
+      ${stab("rgcat", [{ k: "l", l: "Kategorie" }, { k: "s", l: "Anteil dort", num: 1, fmt: f1 }, { k: "de", l: "in Deutschland", num: 1, fmt: f1, cls: "hide" }, { k: "dd", l: "zu Deutschland (Pkt.)", num: 1, fmt: pts }, { k: "avg", l: "im Mittel", num: 1, fmt: f1, cls: "hide" }, { k: "d", l: "zum Mittel (Pkt.)", num: 1, fmt: pts }, { k: "p", l: "Preis (DE = 100)", num: 1, fmt: fp }], rows, { def: "d", lim: 25, ra: (r) => `data-set="rgH|${esc(r.h)}" style="cursor:pointer"`, hl: (r) => r.h === H })}</div>
       <section class="sec"><div class="h"><h2>Gibt es nur ${list.length > 1 ? "in dieser Region" : "dort"}</h2><span class="kd">${nf(onlyH.length)} Produkte, nicht in Deutschland${list.length > 1 ? ", in keinem Land außerhalb der Region" : ", in keinem anderen erfassten Land"}</span></div>
         ${catChips("rgH", H, countBy(only, (p) => p.hfb))}
         ${H ? `<div class="bar2">${segB("data-set", "rgSo|" + so, [["rgSo|laender", "meiste Länder"], ...SORT3.map(([k, t]) => ["rgSo|" + k, t])])}${vsw("rg")}</div>${fpView(l.slice(0, lim), "rg")}${l.length > 60 ? `<button class="lnk" data-more="rg">${S.more.rg ? "weniger" : `alle ${nf(l.length)} zeigen`}</button>` : ""}` : fpBands(l, "rgH") || `<p class="kd">Keine.</p>`}</section></div>`;
