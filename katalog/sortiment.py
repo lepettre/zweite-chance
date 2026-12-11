@@ -63,18 +63,22 @@ def sweep_store(store_id: str, ids: list[str], chunk: int = api.AVAIL_MAX) -> tu
     return rng, stk, len(ids) - answered
 
 
-def update_ids(prev: list[str], db: dict) -> list[str]:
-    """Nur anhaengen, nie umsortieren oder entfernen (Bitfelder verweisen auf die Position)."""
+def update_ids(prev: list[str], db: dict, intl: dict | None = None) -> list[str]:
+    """Nur anhaengen, nie umsortieren oder entfernen (Bitfelder verweisen auf die Position).
+    Dazu Einzelartikel aus anderen Laendern, die der deutsche Online-Katalog nicht fuehrt: manche gibt es
+    trotzdem in deutschen Maerkten (nur im Markt erhaeltlich) - ohne diese Pruefung gelten sie faelschlich als "nur im Ausland"."""
     have = set(prev)
     new = sorted(i for i, o in db.items() if o["status"] == "active" and i not in have)
-    return prev + new
+    have.update(new)
+    foreign = sorted(i for i in (intl or {}).get("ids", []) if i[0] != "s" and i not in have and (i not in db or db[i]["status"] == "stub"))
+    return prev + new + foreign
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--stores", type=int, default=0, help="nur so viele Maerkte (aelteste Messung zuerst); 0 = alle")
     ap.add_argument("--workers", type=int, default=4)
-    ap.add_argument("--budget-min", type=int, default=130, help="danach keine neuen Maerkte mehr beginnen")
+    ap.add_argument("--budget-min", type=int, default=290, help="danach keine neuen Maerkte mehr beginnen")
     a = ap.parse_args(argv)
     t0, ts = time.time(), now()
     db = store.load_db()
@@ -82,7 +86,7 @@ def main(argv=None) -> int:
         print("[sortiment] Kein Katalog vorhanden - erst den Katalog-Lauf ausfuehren.")
         return 1
     cur = store.read_bin("range.bin", {}) or {}
-    ids = update_ids(cur.get("ids", []), db)
+    ids = update_ids(cur.get("ids", []), db, store.read_bin("intl.bin", {}) or {})
     stores = {s["id"]: s for s in cur.get("stores", [])}
     for s in api.stores():
         stores[s["id"]] = {**stores.get(s["id"], {}), **s}

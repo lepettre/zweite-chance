@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.53";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.54";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -191,6 +191,8 @@
     for (const o of S.kat?.items || []) { const i = S.rng.idx.get(o.id); o.ri = i; o.nMk = i != null && known[i] ? cnt[i] : null; o.nKn = i != null ? known[i] : 0; o.nSt = i != null && known[i] ? sc[i] : null; }
     return S.rng;
   }
+  // in wie vielen deutschen Märkten im Sortiment (auch Artikel, die IKEA online nicht führt); null = noch nicht gemessen
+  const deMk = (id) => { const R = S.rng, i = R?.idx.get(id); return i == null || !R.known[i] ? null : R.cnt[i]; };
   const inStock = (o, sid) => { const s = S.rng?.byId[sid]; if (!s || !s.k.length || o.ri == null || o.ri >= s.n) return null; return bitAt(s.k, o.ri) === 1; };
   // Stand je Markt: "vorrätig" | "nicht vorrätig" (im Sortiment, aber nicht auf Lager) | "nicht im Sortiment" | null (nicht gemessen)
   const mkState = (o, sid) => { const c = carries(o, sid); if (c === null) return null; if (!c) return "nicht im Sortiment"; const k = inStock(o, sid); return k === null ? "im Sortiment" : k ? "vorrätig" : "nicht vorrätig"; };
@@ -727,7 +729,7 @@
   }
   function onlyRows(cc) {
     const I = S.intl, col = I.p[cc] || [], C = S.cty?.[cc], out = [];
-    I.ids.forEach((id, i) => { const v = col[i]; if (v == null || id[0] === "s" || S.gapIds?.has(id)) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) return; out.push({ id, i, v, a: a && a.gone ? a : null, o: C?.get(id) }); });
+    I.ids.forEach((id, i) => { const v = col[i]; if (v == null || id[0] === "s" || S.gapIds?.has(id) || deMk(id)) return; const a = S.kat.byId.get(id); if (a && !a.stub && !a.gone) return; out.push({ id, i, v, a: a && a.gone ? a : null, o: C?.get(id) }); });
     return out;
   }
   // Analyse „Neu weltweit“: wann und wo Artikel zuerst erscheinen, Abstand zwischen Ländern, Jahreszeiten
@@ -792,6 +794,7 @@
         ${catChips("exH", H, countBy(l1, (r) => r.hfb))}${catNote()}
         <div class="bar2">${segB("data-exn", sc, [["alle", "alle"], ["eins", "nur in einem Land"], ["mehr", "in mehreren Ländern"]])}${segB("data-exso", so, [["laender", "meiste Länder"], ...SORT3])}${H ? vsw("exk") : ""}</div>
         <p class="cnt">${nf(l.length)} Produkte${cc ? ` in ${esc(CN(cc))}` : ""}${H ? ` · ${esc(hfbLbl(H))}` : ""} · Farben, Größen und Länder-Ausführungen zusammengefasst · Preis in Euro (EZB-Kurs)</p>
+        ${dort.some((r) => r.unk) ? `<p class="kd">Abgeglichen mit dem deutschen Online-Katalog und dem Sortiment der deutschen Märkte. ${nf(dort.filter((r) => r.unk).length)} Produkte sind in den Märkten noch nicht geprüft; das holt der nächste Sortiment-Lauf nach.</p>` : `<p class="kd">Abgeglichen mit dem deutschen Online-Katalog und dem Sortiment aller deutschen Märkte.</p>`}
         ${H ? `${fpView(l.slice(0, lim), "exk")}${moreB(l.length)}` : fpBands(l, "exH")}`;
     } else if (v === "hier") {
       const by = [...hier.reduce((m, a) => m.set(a.top, (m.get(a.top) || 0) + 1), new Map())].sort((x, y) => y[1] - x[1]);
@@ -823,7 +826,7 @@
   const eurAt = (c, i) => { const e = toEur(c, (S.intl.p[c.cc] || [])[i]); return e != null && e >= 0.05 ? e : null; };
   // Produkte, die es in Deutschland nicht gibt: gleicher Name + gleicher IKEA-Produktbereich = ein Produkt (Farben, Größen, Länder-Ausführungen zusammen)
   function fProds() {
-    const I = S.intl; if (S._fp?.u === I.updated && S._fp.n === S.kat.items.length) return S._fp.l;
+    const I = S.intl; if (S._fp?.u === I.updated && S._fp.n === S.kat.items.length && S._fp.r === S.rng?.updated) return S._fp.l;
     const cs = I.countries, nameKey = (n) => fold(latin(n || "").replace(/\s*\b(19|20)\d\d\b/, "").trim());
     const dePK = new Set(), deNames = new Set();
     for (const a of S.kat.items) { if (a.stub || a.gone) continue; for (const n of a.sers) { deNames.add(fold(n)); if (a.pa) dePK.add(fold(n) + "|" + a.pa); } }
@@ -833,13 +836,13 @@
       const x = I.x[id]; if (!x) return;
       const nk = nameKey(x[0]); if (!nk) return;
       if (hasPa ? (x[7] ? dePK.has(nk + "|" + x[7]) : deNames.has(nk)) : deNames.has(nk)) return;   // gibt es in Deutschland als Produkt
-      const k = nk + "|" + (x[7] || x[1] || ""), pr = prods.get(k) || { k, ids: [], w: new Set(), x, eur: [], per: {}, hfb: hfbAt(i), i0: i };
-      pr.ids.push(id);
+      const k = nk + "|" + (x[7] || x[1] || ""), pr = prods.get(k) || { k, ids: [], w: new Set(), x, eur: [], per: {}, hfb: hfbAt(i), i0: i, mk: 0, unk: 0 };
+      pr.ids.push(id); const m = deMk(id); if (m) pr.mk += m; else if (m == null) pr.unk++;
       for (const c of cs) { const v = (I.p[c.cc] || [])[i]; if (v == null) continue; pr.w.add(c.cc); const e = eurAt(c, i); if (e != null) { pr.eur.push(e); pr.per[c.cc] = Math.min(pr.per[c.cc] ?? Infinity, e); } }
       prods.set(k, pr);
     });
-    const l = [...prods.values()].map((p) => ({ ...p, w: [...p.w] }));
-    S._fp = { u: I.updated, n: S.kat.items.length, l }; return l;
+    const l = [...prods.values()].filter((p) => !p.mk).map((p) => ({ ...p, w: [...p.w] }));   // in deutschen Märkten erhältlich: kein „nur dort“
+    S._fp = { u: I.updated, n: S.kat.items.length, r: S.rng?.updated, l }; return l;
   }
   const ccs = (w) => (w.length > 6 ? `${w.slice(0, 6).map((c) => c.toUpperCase()).join(" ")} +${w.length - 6}` : w.map((c) => c.toUpperCase()).join(" "));
   const span = (e) => (!e.length ? "" : Math.min(...e) === Math.max(...e) ? eur(e[0]) : `${eur(Math.min(...e))} – ${eur(Math.max(...e))}`);
@@ -1122,11 +1125,11 @@
     const all = [...C.values()].filter((o) => o.status === "active" && o.type !== "SPR"), hOf = (o) => { const i = I.pos.get(o.id); return (i != null ? hfbAt(i) : "") || o.hfb || ""; };
     const isNew = (o) => !!I.fs?.[o.id]?.[cc], cmp = (o) => { const a = deA(o), e = toEur(c, o.price); return a && cmpOk(e, a.price) ? e / a.price : null; };
     const st = S.slSt || "", H = S.slH || "", k = S.slSo || "preis";
-    const l1 = all.filter((o) => qok(o, f.q || "") && (st === "neu" ? isNew(o) : st === "nurdort" ? !deA(o) : st === "auchde" ? !!deA(o) : true)), list0 = H ? l1.filter((o) => hOf(o) === H) : l1;
+    const l1 = all.filter((o) => qok(o, f.q || "") && (st === "neu" ? isNew(o) : st === "nurdort" ? !deA(o) && !deMk(o.id) : st === "auchde" ? !!deA(o) || !!deMk(o.id) : true)), list0 = H ? l1.filter((o) => hOf(o) === H) : l1;
     const nm = (o) => (deA(o) ? deA(o).name : latin(o.name)), pe = (o) => toEur(c, o.price);
     const list = k === "neu" ? list0.slice().sort((x, y) => (y.first_seen || "").localeCompare(x.first_seen || "")) : k === "billiger" ? list0.filter((o) => cmp(o) != null).sort((x, y) => cmp(x) - cmp(y)) : k === "teurer" ? list0.filter((o) => cmp(o) != null).sort((x, y) => cmp(y) - cmp(x)) : sortBy(list0, k, pe, nm);
     const pri = (o) => `${local(c, o.price)}${c.cur !== "EUR" && pe(o) != null ? ` · ${eur(pe(o))}` : ""}`;
-    const vsDe = (o) => { const a = deA(o), r = cmp(o); if (!a) return "nicht in Deutschland"; if (r == null) return `in Deutschland ${eur(a.price)}`; const d = Math.round((r - 1) * 100); return `in Deutschland ${eur(a.price)} · <span class="${d < 0 ? "dn" : d > 0 ? "up" : ""}">${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)} %</span>`; };
+    const vsDe = (o) => { const a = deA(o), r = cmp(o); if (!a) { const m = deMk(o.id); return m ? `in Deutschland nur im Markt (${m} ${m === 1 ? "Markt" : "Märkte"})` : m == null && S.rng ? "online nicht in Deutschland, Märkte noch nicht geprüft" : "nicht in Deutschland"; } if (r == null) return `in Deutschland ${eur(a.price)}`; const d = Math.round((r - 1) * 100); return `in Deutschland ${eur(a.price)} · <span class="${d < 0 ? "dn" : d > 0 ? "up" : ""}">${d > 0 ? "+" : d < 0 ? "−" : "±"}${Math.abs(d)} %</span>`; };
     const kind = (o) => (deA(o) ? deA(o).kind : hfbLbl(hOf(o))), pic = (o) => (deA(o)?.thumb ? bigT(deA(o).thumb) : o.img ? `${o.img}?f=xs` : "");
     const at = (o) => (deA(o) ? `data-go="#/artikel?id=${encodeURIComponent(o.id)}"` : o.slug ? `data-href="${esc(o.slug)}"` : "");
     const part = list.slice(0, S.shown);
@@ -1380,7 +1383,7 @@
       else {
         const LH = S.lnH || "", hOf = I.ids.map((id, i) => (id[0] === "s" ? null : hfbAt(i)));
         const rows = I.countries.map((c) => { const col = I.p[c.cc] || [], common = [], cheaper = []; let n = 0, only = 0;
-          I.ids.forEach((id, i) => { const v = col[i]; if (v == null || id[0] === "s" || (LH && hOf[i] !== LH)) return; n++; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) { if (!S.gapIds?.has(id)) only++; return; } const e = toEur(c, v); if (cmpOk(e, a.price)) { common.push(e / a.price); if (e < a.price * 0.95) cheaper.push(1); } });
+          I.ids.forEach((id, i) => { const v = col[i]; if (v == null || id[0] === "s" || (LH && hOf[i] !== LH)) return; n++; const a = S.kat.byId.get(id); if (!a || a.stub || a.gone) { if (!S.gapIds?.has(id) && !deMk(id)) only++; return; } const e = toEur(c, v); if (cmpOk(e, a.price)) { common.push(e / a.price); if (e < a.price * 0.95) cheaper.push(1); } });
           return { c, land: CN(c.cc), n, only, common: common.length, idx: qn(common, 0.5), cheaper: common.length ? Math.round(cheaper.length / common.length * 100) : null, upd: c.updated }; });
         const sel = "";
         body = `<p class="sub" style="font-size:14px;color:var(--ink2);max-width:72ch">Dieselben IKEA-Listen in anderen Ländern, je Land etwa täglich erfasst. Gezählt werden Einzelartikel (ohne Sets). Preise in Euro nach EZB-Kurs. Preisniveau: mittleres Verhältnis zum deutschen Preis bei Artikeln, die es in beiden Ländern gibt (100 % = gleich teuer).${learning ? " Artikel, die IKEA Deutschland führt, die hier aber noch nicht nachgeladen sind, zählen nicht als „nur dort“." : ""}</p>
@@ -1670,7 +1673,7 @@
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);

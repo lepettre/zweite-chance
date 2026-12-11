@@ -206,6 +206,13 @@ class TestSortiment(unittest.TestCase):
         d2 = self.store.read_bin("range.bin")
         self.assertTrue(d2["snapshots"]); self.assertIsNotNone(self.store.read_bin(f"range-{d2['snapshots'][-1]}.bin"))
 
+    def test_auslandsartikel_werden_mitgeprueft(self):
+        db = {"a": {"status": "active"}, "b": {"status": "gone"}, "c": {"status": "stub"}}
+        intl = {"ids": ["a", "c", "x1", "sX2", "b"]}
+        ids = self.s.update_ids(["b"], db, intl)
+        self.assertEqual(ids, ["b", "a", "c", "x1"], "nur anhaengen; Auslandsartikel ohne Sets, nichts doppelt")
+        self.assertEqual(self.s.update_ids(ids, db, intl), ids, "zweiter Lauf: unveraendert")
+
     def test_oldest_measurement_first(self):
         self.s.main(["--stores", "1"])
         d = self.store.read_bin("range.bin")

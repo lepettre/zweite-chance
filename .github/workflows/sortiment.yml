@@ -13,13 +13,13 @@ permissions:
   contents: write
 
 concurrency:
-  group: katalog
+  group: sortiment          # eigene Gruppe: läuft lange und schreibt nur range*.bin, darf Katalog/Länder nicht aufhalten
   cancel-in-progress: false
 
 jobs:
   sortiment:
     runs-on: ubuntu-latest
-    timeout-minutes: 170
+    timeout-minutes: 330
     env:
       ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
