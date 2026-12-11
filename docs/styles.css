@@ -542,3 +542,37 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 @media(max-width:700px){.seg2{flex-wrap:wrap;height:auto;overflow:visible}.seg2 button{min-height:34px;flex:1 1 auto;border-top:1px solid var(--rule);margin-top:-1px}}
 .nums.small b{font-size:clamp(20px,4.5vw,30px);line-height:1.15}
 @media(min-width:1000px){main.wx:has(.sidetab){padding-left:40px}}.sidetab{padding:12px 5px}
+/* Kategorie- und Regionsauswahl: alles direkt anklickbar, eine Zeile, seitlich wischbar */
+.chips1{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:8px 0 6px;padding-bottom:2px}.chips1::-webkit-scrollbar{display:none}
+.chips1 button{flex:none;height:30px;padding:0 10px;border:1px solid var(--rule);border-radius:15px;background:none;font:inherit;font-size:13px;color:var(--ink);cursor:pointer;white-space:nowrap}
+.chips1 button span{color:var(--ink2);font-size:12px;margin-left:2px}.chips1 button[aria-pressed=true]{background:var(--ink);border-color:var(--ink);color:var(--bg,#fff)}.chips1 button[aria-pressed=true] span{color:inherit;opacity:.75}
+.chips1.sm button{height:26px;font-size:12.5px;padding:0 8px}
+.rdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:5px;vertical-align:0}.rdot.ring{background:none;border:1.6px solid var(--ink)}
+/* schematische Karte */
+.tmap{max-width:420px;margin-top:6px}.tmap svg{width:100%;height:auto;display:block}
+.tmap rect{fill:#e6e6e6}.tmap text{font-size:7.5px;font-weight:600;text-anchor:middle;fill:#555;pointer-events:none}
+.tmap .m-off rect{fill:#f1f1f1}.tmap .m-off text{fill:#aaa}.tmap .m-eq rect{fill:#a9adb3}.tmap .m-dn rect{fill:#2f8a4e}.tmap .m-up rect{fill:#c8323c}.tmap .m-de rect{fill:#0058a3}.tmap .m-odd rect{fill:#e6d8b8}
+.tmap .m-q0 rect{fill:#ececec}.tmap .m-q1 rect{fill:#c9d8ea}.tmap .m-q2 rect{fill:#9ab9db}.tmap .m-q3 rect{fill:#6a98c8}.tmap .m-q4 rect{fill:#3d77b3}.tmap .m-q5 rect{fill:#1c568f}
+.tmap .m-dn text,.tmap .m-up text,.tmap .m-de text,.tmap .m-eq text,.tmap .m-q4 text,.tmap .m-q5 text,.tmap .m-q3 text{fill:#fff}
+.tmap .m-sel rect{stroke:var(--ink);stroke-width:1.6}.tmap g[data-excc],.tmap g[data-set]{cursor:pointer}
+.mpick{margin:6px 0 0;font-size:14px}
+/* Regionen */
+.bigd{margin:4px 0 0;padding-left:20px;line-height:1.6}.bigd li{cursor:pointer}
+.st.heat td,.st.heat th{white-space:nowrap}.st.heat tr.avg td{border-top:1px solid var(--rule)}
+/* Preisspannen */
+.ppw{overflow:auto;max-height:72vh;border:1px solid var(--rule);margin-top:6px;-webkit-overflow-scrolling:touch}.ppw svg{display:block;min-width:100%;height:auto}
+.ppw .ax line{stroke:var(--rule);stroke-width:.5}.ppw .ax text{font-size:7px;fill:var(--ink2);text-anchor:end}.ppw text.cc{font-size:6.5px;font-weight:600;text-anchor:middle}
+.ppw circle{stroke:var(--bg,#fff);stroke-width:.4;cursor:pointer}.ppw circle.off{opacity:.18}.ppw circle.on{stroke:var(--ink);stroke-width:1}.ppw circle.out{stroke:var(--ink);stroke-width:.9}
+.zm button{min-width:40px}.zm button:disabled{color:var(--ink2);cursor:default}
+.ppsel{margin-top:10px;display:grid;gap:10px;grid-template-columns:minmax(0,1fr)}@media(min-width:900px){.ppsel{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
+.pph{display:flex;gap:12px;align-items:flex-start}.pph img{width:72px;height:72px;object-fit:contain;flex:none}
+/* Kaufkraft: zwei Werte je Land auf einer Achse */
+.dbl{display:grid;gap:1px;max-width:760px}
+.dbr{display:grid;grid-template-columns:118px minmax(0,1fr) 92px;align-items:center;gap:8px;min-height:22px;font-size:13px;cursor:pointer}.dbr.de{cursor:default;font-weight:600}
+.dbr .dl{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.dbr .dv{text-align:right;color:var(--ink2)}
+.dt{position:relative;height:14px}.dt i{position:absolute;top:50%}.dt .d1{width:1px;height:14px;top:0;background:var(--ink2);opacity:.5}
+.dt .dln{height:2px;margin-top:-1px;background:#d6d6d6}.dt .dL,.dt .dA{width:9px;height:9px;margin:-4.5px 0 0 -4.5px;border-radius:50%}.dt .dL{background:#a9adb3}.dt .dA{background:#6b7079}.dt .dA.up{background:#c8323c}.dt .dA.dn{background:#2f8a4e}
+@media(max-width:600px){.dbr{grid-template-columns:86px minmax(0,1fr) 74px;font-size:12px}}
+.art3 .adet{margin-bottom:14px}
+.st.rheat th{white-space:normal;font-size:12px;line-height:1.2;vertical-align:bottom;min-width:64px;max-width:96px}.st.rheat td,.st.rheat th:first-child{white-space:nowrap}.st.rheat tr.avg td{border-top:1px solid var(--rule)}
+.ltab td.nw,.st td.nw{white-space:nowrap}

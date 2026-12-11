@@ -259,6 +259,15 @@ class TestDetails(unittest.TestCase):
         old = {k: {"day": "2026-01-01"} for k in db}
         self.assertEqual(len(self.d.pick(db, old, 2, 180, "2026-11-24")), 2, "danach veraltete")
 
+    def test_verpackung(self):
+        html = '"packaging":{"numberOfPackages":2,"packages":[{"measurementGroups":[{"measurements":[{"type":"weight","value":10.5}]}],"quantity":{"value":2}},{"measurementGroups":[{"measurements":[{"type":"width","value":3},{"type":"weight","value":4}]}],"quantity":{"value":1}}]}'
+        self.assertEqual(self.d.package(html), ("25", "3"))
+        self.assertEqual(self.d.package("<html></html>"), ("", "0"), "abgerufen, aber ohne Angabe")
+        db = self.store.load_db()
+        have = {k: {"day": "2026-11-20", "ok": "1", "dv": self.d.DV, "cat": "x"} for k in db}
+        have[list(db)[0]]["pk"] = "1"
+        self.assertEqual(set(self.d.pick(db, have, 10, 180, "2026-11-24")), set(db) - {list(db)[0]}, "Gewicht wird nachgeholt")
+
     def test_run_budget_and_missing_page(self):
         calls = []
 
@@ -296,6 +305,7 @@ class TestLaender(unittest.TestCase):
         self.l.category_ids = lambda cc, lang: ["c1"]
         self.l.fetch_category = lambda cc, lang, key: page
         self.l.ecb_rates = lambda: {"DKK": 7.46}
+        self.l.worldbank = lambda ccs, old: {"de": {"gdp": 70000.0, "ppp": 0.7}}
         self.l.api.pause = lambda: None
 
     def tearDown(self):
@@ -311,6 +321,8 @@ class TestLaender(unittest.TestCase):
         self.assertEqual([c["cc"] for c in m["countries"]], ["dk", "pl"], "Prioritaetsreihenfolge")
         self.assertEqual(len(m["ids"]), 4); self.assertEqual(len(m["p"]["dk"]), 4)
         self.assertEqual(len(m["x"]), 4, "ohne deutsches Sortiment gilt alles als nur im Ausland")
+        self.assertEqual(len(m["h"]), 4, "IKEA-Oberkategorie je Artikel"); self.assertEqual(m["hl"][0], "")
+        self.assertEqual(m["wb"]["de"]["gdp"], 70000.0)
         # zweiter Lauf: nichts faellig, Daten bleiben
         self.assertEqual(self.l.main([]), 0)
         self.assertEqual(len(self.store.read_bin("intl.bin")["ids"]), 4)
@@ -376,6 +388,22 @@ class TestKurse(unittest.TestCase):
         answers["kurs.resenje.org"] = b'{"exchange_middle":1.17}'      # unplausibel -> verworfen
         with mock.patch.object(laender.api, "get", side_effect=fake):
             self.assertNotIn("RSD", laender.extra_rates({"USD": 1.1}))
+
+
+class TestKaufkraft(unittest.TestCase):
+    """Weltbank: juengster Wert je Land; was nicht abrufbar ist, bleibt auf dem letzten Stand."""
+    def test_worldbank(self):
+        from unittest import mock
+        from katalog import laender
+        def fake(url, **kw):
+            if "NY.GDP" in url:
+                return b'[{"page":1},[{"country":{"id":"DE"},"date":"2025","value":72000.5},{"country":{"id":"US"},"date":"2025","value":null}]]'
+            raise Exception("weg")
+        with mock.patch.object(laender.api, "get", side_effect=fake):
+            r = laender.worldbank(["de", "us"], {"de": {"gdp": 1.0, "ppp": 0.75}, "us": {"gdp": 80000.0, "ppp": 1.0}})
+        self.assertEqual(r["de"]["gdp"], 72000.5); self.assertEqual(r["de"]["gdp_y"], "2025")
+        self.assertEqual(r["de"]["ppp"], 0.75, "Faktor nicht abrufbar -> alter Wert bleibt")
+        self.assertEqual(r["us"]["gdp"], 80000.0, "leerer Wert ueberschreibt nichts")
 
 
 class TestKollektionen(unittest.TestCase):

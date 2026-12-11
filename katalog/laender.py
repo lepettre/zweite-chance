@@ -155,6 +155,28 @@ def extra_rates(ecb: dict) -> dict:
     return {**out, "_src": src} if out else {}
 
 
+# Kaufkraft je Land (Weltbank): BIP je Einwohner in Kaufkraftparitaeten (internationale Dollar) und
+# KKP-Umrechnungsfaktor (Landeswaehrung je internationalem Dollar), jeweils das juengste verfuegbare Jahr.
+WB = "https://api.worldbank.org/v2/country/{cc}/indicator/{ind}?format=json&mrnev=1&per_page=200"
+WB_IND = {"gdp": "NY.GDP.PCAP.PP.CD", "ppp": "PA.NUS.PPP"}
+
+
+def worldbank(ccs: list[str], old: dict) -> dict:
+    """{land: {gdp, ppp, y}}; was nicht abrufbar ist, bleibt auf dem letzten bekannten Stand."""
+    out = {k: dict(v) for k, v in (old or {}).items()}
+    for key, ind in WB_IND.items():
+        try:
+            d = json.loads(api.get(WB.format(cc=";".join(ccs), ind=ind), retries=1).decode("utf-8", "replace"))
+            for r in d[1] or []:
+                cc, v = (r.get("country", {}).get("id") or "").lower(), r.get("value")
+                if cc in ccs and isinstance(v, (int, float)) and v > 0:
+                    out.setdefault(cc, {})[key] = round(float(v), 4)
+                    out[cc][key + "_y"] = str(r.get("date") or "")
+        except Exception as ex:
+            print(f"[laender] Weltbank {ind} nicht abrufbar ({ex}) - nutze die letzten bekannten Werte.")
+    return out
+
+
 def build_matrix(index: dict, de_db: dict) -> dict:
     """Preis je Land und Artikel (nur aktuelle Artikel) plus Angaben zu Artikeln, die es in Deutschland nicht gibt."""
     countries = [c for c, _ in COUNTRIES if c in index.get("countries", {})]
@@ -168,6 +190,13 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             if o["status"] == "active" and i in pos:
                 col[pos[i]] = o["price"]
         prices[c] = col
+    # IKEA-Oberkategorie (weltweit gleich) je Artikel: aus Deutschland, sonst aus dem ersten Land, das sie nennt
+    hl, h = [""], []
+    for i in ids:
+        v = (de_db.get(i) or {}).get("hfb") or next((dbs[c][i].get("hfb") for c in countries if dbs[c].get(i, {}).get("hfb")), "")
+        if v not in hl:
+            hl.append(v)
+        h.append(hl.index(v))
     foreign, nw = {}, {}
     for i in ids:
         if i in de_db and de_db[i].get("status") != "stub":
@@ -208,7 +237,7 @@ def build_matrix(index: dict, de_db: dict) -> dict:
     old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
     fs = {i: m for i, m in fs.items() if i not in old}
     return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "nw": nw, "fs": fs, "pre": pre}
+            "ids": ids, "p": prices, "x": foreign, "nw": nw, "fs": fs, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
 
 
 def main(argv=None) -> int:
@@ -226,6 +255,8 @@ def main(argv=None) -> int:
             index["rates"] = {**rates, "_day": now()[:10]}
     except Exception as ex:
         print(f"[laender] Wechselkurse nicht abrufbar ({ex}) - nutze die letzten bekannten.")
+    index["wb"] = worldbank(["de"] + [c for c, _ in COUNTRIES], index.get("wb", {}))
+    print(f"[laender] Kaufkraft (Weltbank): {len([c for c, v in index['wb'].items() if v.get('gdp') and v.get('ppp')])} Länder vollständig")
     want = [x.strip() for x in a.only.split(",") if x.strip()]
     cutoff = (datetime.now(timezone.utc) - timedelta(days=DUE_DAYS)).isoformat()
     todo = [(c, l) for c, l in COUNTRIES if (c in want if want else (index["countries"].get(c, {}).get("updated", "") < cutoff))]

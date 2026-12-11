@@ -18,7 +18,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from . import api, model, store
 
-FIELDS = ["designer", "desc", "material", "color", "w", "h", "d", "imgs", "cat", "day", "ok", "dv", "dalt"]
+FIELDS = ["designer", "desc", "material", "color", "w", "h", "d", "imgs", "cat", "day", "ok", "dv", "dalt", "kg", "pk"]
 # dv = "2": Designer ist der, den IKEA fuer die EIGENE Artikelnummer nennt (designerName neben productId).
 # Aeltere Zeilen (dv leer) nahmen den ersten Designer der Seite, das konnte ein empfohlenes Produkt sein -> nicht mehr anzeigen.
 # dalt: frueher erkannter Designer, falls er sich dadurch aendert (bleibt erhalten).
@@ -29,6 +29,25 @@ def own_designer(html: str, own: str) -> str | None:
     """Designer, den IKEA fuer genau diese Artikelnummer nennt; None, wenn die Seite keine Angabe dazu hat."""
     m = re.search(r'"designerName":"((?:[^"\\]|\\.)*)"[^{]{0,400}?"productId":"' + re.escape(own.lstrip("s")) + '"', html)
     return json.loads('"' + m.group(1) + '"').strip() if m else None
+
+
+def package(html: str) -> tuple[str, str]:
+    """Verpackung laut Produktseite -> (Gesamtgewicht in kg, Zahl der Pakete); leer, wenn nicht angegeben."""
+    i = html.find('"packaging":{"numberOfPackages"')
+    if i < 0:
+        return "", "0"
+    try:
+        obj, _ = json.JSONDecoder().raw_decode(html[i + len('"packaging":'):])
+    except ValueError:
+        return "", "0"
+    kg, n, seen = 0.0, 0, False
+    for p in obj.get("packages") or []:
+        q = int((p.get("quantity") or {}).get("value") or 1)
+        w = [m.get("value") for g in p.get("measurementGroups") or [] for m in g.get("measurements") or [] if m.get("type") == "weight"]
+        if w and isinstance(w[0], (int, float)):
+            kg += float(w[0]) * q; seen = True
+        n += q
+    return (f"{round(kg, 2):g}" if seen else ""), str(n)      # pk "0" = abgerufen, aber keine Verpackungsangabe
 
 
 def parse_page(html: str, own: str | None = None) -> dict:
@@ -54,6 +73,7 @@ def parse_page(html: str, own: str | None = None) -> dict:
             urls = [i if isinstance(i, str) else (i or {}).get("contentUrl", "") for i in imgs]
             out["imgs"] = "|".join(u.replace(model.IMG_PREFIX, "").split("?")[0] for u in urls[:8] if u)
             break
+    out["kg"], out["pk"] = package(html)
     if own:
         dn = own_designer(html, own)
         out["designer"], out["dv"] = (dn or "", DV) if dn is not None else ("", "")
@@ -118,6 +138,9 @@ def pick(db: dict, have: dict, limit: int, max_age_days: int, today: str) -> lis
     todo += redo; seen |= set(redo)
     # danach: Artikel ohne Kategorie, deren Details noch keinen Kategoriepfad haben
     todo += [i for i, o in db.items() if o["status"] == "active" and o.get("slug") and not o.get("cat") and i in have and not have[i].get("cat") and i not in seen]
+    # danach: Artikel, deren Details noch ohne Verpackungsangaben abgerufen wurden (pk leer)
+    seen |= set(todo)
+    todo += [i for i, o in db.items() if o["status"] == "active" and o.get("slug") and i in have and have[i].get("ok") and not have[i].get("pk") and i not in seen]
     if len(todo) < limit:
         cutoff = (date.fromisoformat(today) - timedelta(days=max_age_days)).isoformat()
         old = sorted((i for i, r in have.items() if i in db and r.get("day", "") < cutoff), key=lambda i: have[i].get("day", ""))
