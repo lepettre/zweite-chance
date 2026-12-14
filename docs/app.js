@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.60";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.61";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -831,17 +831,19 @@
   function deProd() {
     if (S._dp?.n === S.kat.items.length && S._dp.u === S.intl?.updated) return S._dp;
     const dePK = new Set(), deNames = new Set(), dePKK = new Set();
-    for (const a of S.kat.items) { if (a.stub || a.gone) continue; for (const n of a.sers) { deNames.add(fold(n)); if (a.pa) { dePK.add(fold(n) + "|" + a.pa); dePKK.add(fold(n) + "|" + a.pa + "|" + kindKey(a.kind)); } } }
+    for (const a of S.kat.items) { if (a.stub || a.gone) continue; for (const n of a.sers) { deNames.add(fold(n)); if (a.pa) { dePK.add(fold(n) + "|" + a.pa); dePKK.add(fold(n) + "|" + a.pa + "|" + headKey(a.kind)); } } }
     return (S._dp = { n: S.kat.items.length, u: S.intl?.updated, dePK, deNames, dePKK, hasPa: Object.values(S.intl?.x || {}).some((x) => x[7]) });
   }
   const kindKey = (k) => fold(k || "").replace(/[^a-zäöüß]+/g, " ").trim();
+  // Grundwort der Art („Wandleuchte für Festinstallation“ → „wandleuchte“): Ausführungen wie mit Stecker/Festanschluss, 2-/3-teilig, Tür/Türen gelten als Variante
+  const headKey = (k) => kindKey(k).split(" ")[0] || "";
   // dasselbe Produkt in Deutschland unter anderer Artikelnummer (Farbe, Größe, Länder-Ausführung): gleicher Name, gleicher IKEA-Produktbereich
   // und gleiche Art. Die Art ist nur vergleichbar, wenn sie aus Österreich oder der Schweiz (deutsch) stammt; sonst zählt es nicht als dasselbe.
   const twinDe = (id) => { const x = S.intl?.x?.[id]; if (!x) return false; const D = deProd(), nk = nameKey(x[0]); if (!nk) return false;
     if (!D.hasPa) return D.deNames.has(nk);                       // ältere Länderdaten ohne Produktbereich: nur nach Name
     if (!x[7]) return false;
-    if (x[8]) return D.dePKK.has(nk + "|" + x[7] + "|" + kindKey(x[8]));          // Art auf Deutsch, gelernt aus gemeinsamen Artikelnummern
-    if (["at", "ch"].includes(x[3])) return D.dePKK.has(nk + "|" + x[7] + "|" + kindKey(x[1]));
+    if (x[8]) return D.dePKK.has(nk + "|" + x[7] + "|" + headKey(x[8]));          // Art auf Deutsch, gelernt aus gemeinsamen Artikelnummern
+    if (["at", "ch"].includes(x[3])) return D.dePKK.has(nk + "|" + x[7] + "|" + headKey(x[1]));
     const i = S.intl.pos.get(id); if (i != null && (S.intl.p.at?.[i] != null || S.intl.p.ch?.[i] != null)) return D.dePK.has(nk + "|" + x[7]);   // Angaben noch aus einem anderen Land: bis zum nächsten Länder-Lauf nach Name und Bereich
     return false; };
   // Einordnung eines Artikels, den es in Deutschland nicht gibt: ganz neue Serie, neuer Artikel einer Serie, die es in Deutschland gibt,
