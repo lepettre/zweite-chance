@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.62";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.63";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -787,7 +787,7 @@
     if (v === "dort") {
       const sc = S.exN || "alle", cc = S.exCc || "", so = S.exSo || "laender", H = S.exH || "";
       const K = S.exK || "", l3 = dort.filter((r) => (sc === "eins" ? r.w.length === 1 : sc === "mehr" ? r.w.length > 1 : true) && (!cc || r.w.includes(cc))), F = S.exF || "", l2 = K ? l3.filter((r) => r.cls === K) : l3.filter((r) => r.cls !== "var"), l1 = F ? l2.filter((r) => r.ids.some((id) => flagOk(id, F))) : l2, l0 = H ? l1.filter((r) => r.hfb === H) : l1;
-      const l = so === "laender" ? l0.slice().sort((x, y) => y.w.length - x.w.length || fpName(x).localeCompare(fpName(y), "de")) : sortBy(l0, so, (r) => (r.eur.length ? Math.min(...r.eur) : null), fpName);
+      const l = so === "laender" ? l0.slice().sort((x, y) => CLS_RANK[x.cls] - CLS_RANK[y.cls] || y.w.length - x.w.length || fpName(x).localeCompare(fpName(y), "de")) : sortBy(l0, so, (r) => (r.eur.length ? Math.min(...r.eur) : null), fpName);
       const per = new Map(); for (const r of dort) for (const c of r.w) per.set(c, (per.get(c) || 0) + 1);
       const vals = [...per.values()].sort((x, y) => x - y), q = (n) => (n ? 1 + Math.min(4, Math.floor((vals.filter((x) => x <= n).length / vals.length) * 5)) : 0);
       const csel = { de: { cls: "m-de", title: "Deutschland" } }; for (const c of cs) csel[c.cc] = { cls: `m-q${q(per.get(c.cc) || 0)}${c.cc === cc ? " m-sel" : ""}`, title: `${CN(c.cc)}: ${nf(per.get(c.cc) || 0)} Produkte, die es nicht in Deutschland gibt`, attr: `data-excc="${c.cc === cc ? "" : c.cc}"` };
@@ -804,11 +804,11 @@
         <div class="cols2"><div class="sec">${stab("exhier", [{ k: "t", l: "Bereich" }, { k: "n", l: "Artikel", num: 1, bar: 1, fmt: nf }], by.map(([t, n]) => ({ t, n })), { def: "n", go: () => "#/sortiment", ra: (r) => `data-pre="${esc(JSON.stringify({ bereich: [r.t] }))}"` })}</div>
         <div class="sec"><div class="h"><h2>Artikel</h2>${segB("data-hiso", S.hiSo || "bew", [["bew", "meist bewertet"], ...SORT3])}${vsw("ana")}</div>${artList((S.hiSo && S.hiSo !== "bew" ? sortBy(hier, S.hiSo, (a) => a.price, (a) => a.name) : hier.slice().sort((x, y) => (y.rcount || 0) - (x.rcount || 0))).slice(0, lim), "ana")}${moreB(hier.length)}</div></div>`;
     } else {
-      const H = S.exH || "", F = S.exF || "", l3 = nw.sort((x, y) => y.w.length - x.w.length || x.first.localeCompare(y.first)).map((r) => ({ ...r, x: I.x[r.id] || [], ids: [r.id], eur: cs.map((c) => eurAt(c, r.i)).filter((e) => e != null), hfb: hfbAt(r.i), cls: clsOf(r.id) })).filter((r) => !deMk(r.id)), K = S.exK || "", l4 = K ? l3.filter((r) => r.cls === K) : l3.filter((r) => r.cls !== "var"), l1 = F ? l4.filter((r) => flagOk(r.id, F)) : l4, l = H ? l1.filter((r) => r.hfb === H) : l1;
+      const H = S.exH || "", F = S.exF || "", l3 = nw.map((r) => ({ ...r, x: I.x[r.id] || [], ids: [r.id], eur: cs.map((c) => eurAt(c, r.i)).filter((e) => e != null), hfb: hfbAt(r.i), cls: clsOf(r.id) })).filter((r) => !deMk(r.id)).sort((x, y) => CLS_RANK[x.cls] - CLS_RANK[y.cls] || y.w.length - x.w.length || x.first.localeCompare(y.first)), K = S.exK || "", l4 = K ? l3.filter((r) => r.cls === K) : l3.filter((r) => r.cls !== "var"), l1 = F ? l4.filter((r) => flagOk(r.id, F)) : l4, l = H ? l1.filter((r) => r.hfb === H) : l1;
       body = I.nw ? `<p class="cnt">${nf(l.length)} Artikelnummern, die IKEA in anderen Ländern als neu markiert und die es in Deutschland nicht gibt, weder online noch in den Märkten</p><div class="bar2">${clsSeg("exK", K, l3)}</div>${flagChips("exF", F, l4.map((r) => r.id))}${catChips("exH", H, countBy(l1, (r) => r.hfb))}<div class="bar2">${vsw("exk")}</div>${fpView(l.slice(0, lim), "exk")}${moreB(l.length)}`
         : `<p class="kd">Erscheint nach dem nächsten Länder-Lauf.</p>`;
     }
-    return `<div class="exk"><div class="nums"><div><b class="tn">${nf(dort.filter((r) => r.cls === "serie").length)}</b><span>Produkte aus Serien, die es in Deutschland nicht gibt</span></div><div><b class="tn">${nf(dort.filter((r) => r.cls === "art").length)}</b><span>neue Artikel aus Serien, die es in Deutschland gibt</span></div><div><b class="tn">${nf(dort.filter((r) => r.cls === "var").length)}</b><span>Varianten deutscher Produkte (andere Farbe, Größe, Stecker), in Deutschland erhältlich</span></div><div><b class="tn">${nf(hier.length)}</b><span>Artikelnummern nur in Deutschland</span></div><div><b class="tn">${I.nw ? nf(nw.length) : "–"}</b><span>in anderen Ländern neu angekündigt</span></div></div>
+    return `<div class="exk"><div class="nums"><div><b class="tn">${nf(dort.filter((r) => r.cls === "serie").length)}</b><span>Produkte aus Serien, die es in Deutschland nicht gibt</span></div><div><b class="tn">${nf(dort.filter((r) => r.cls === "art").length)}</b><span>neue Artikel aus Serien, die es in Deutschland gibt</span></div><div><b class="tn">${nf(dort.filter((r) => r.cls === "vfg").length)}</b><span>neue Farben oder Größen deutscher Produkte</span></div><div><b class="tn">${nf(dort.filter((r) => r.cls === "var").length)}</b><span>Länder-Ausführungen (Stecker, Netzspannung), in Deutschland erhältlich</span></div><div><b class="tn">${nf(hier.length)}</b><span>Artikelnummern nur in Deutschland</span></div><div><b class="tn">${I.nw ? nf(nw.length) : "–"}</b><span>in anderen Ländern neu angekündigt</span></div></div>
       <div class="bar2">${segB("data-exv", v, [["dort", "nur in anderen Ländern"], ["hier", "nur in Deutschland"], ["neu", "neu angekündigt"]])}</div>${body}</div>`;
   }
   /* ================= Länder: Kategorien, Regionen, Preisspannen, Kaufkraft ================= */
@@ -848,8 +848,12 @@
     return false; };
   // Einordnung eines Artikels, den es in Deutschland nicht gibt: ganz neue Serie, neuer Artikel einer Serie, die es in Deutschland gibt,
   // oder andere Variante (Farbe, Größe, Länder-Ausführung) eines deutschen Produkts
-  const clsOf = (id) => { const x = S.intl?.x?.[id]; if (!x) return "art"; if (twinDe(id)) return "var"; return deProd().deNames.has(nameKey(x[0])) ? "art" : "serie"; };
-  const CLS = [["serie", "neue Serie"], ["art", "neuer Artikel, Serie in DE"], ["var", "Variante, in DE erhältlich"]];
+  // Variante eines deutschen Produkts: bei Elektrogeräten und Leuchten ist es fast immer die Länder-Ausführung (Stecker, Netzspannung, Festanschluss)
+  // und damit in Deutschland erhältlich; sonst eine andere Farbe oder Größe – zählt als neu, aber nach ganz neuen Produkten
+  const techVar = (id) => { const x = S.intl?.x?.[id] || []; return isElektro(id) || /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i.test(x[7] || ""); };
+  const clsOf = (id) => { const x = S.intl?.x?.[id]; if (!x) return "art"; if (twinDe(id)) return techVar(id) ? "var" : "vfg"; return deProd().deNames.has(nameKey(x[0])) ? "art" : "serie"; };
+  const CLS = [["serie", "neue Serie"], ["art", "neuer Artikel, Serie in DE"], ["vfg", "neue Farbe/Größe"], ["var", "Länder-Ausführung, in DE erhältlich"]];
+  const CLS_RANK = { serie: 0, art: 1, vfg: 2, var: 3 };
   // „alle“ = nur, was es in Deutschland wirklich nicht gibt; Varianten (andere Farbe, Größe, Stecker, Netzspannung) sind in Deutschland erhältlich und stehen getrennt
   const clsSeg = (key, cur, l) => segB("data-set", `${key}|${cur}`, [[`${key}|`, `nicht in DE ${nf(l.filter((r) => r.cls !== "var").length)}`], ...CLS.map(([k, t]) => [`${key}|${k}`, `${t} ${nf(l.filter((r) => r.cls === k).length)}`])]);
   // andere Produkte derselben Serie und desselben Produktbereichs gibt es in Deutschland
@@ -861,7 +865,7 @@
       const a = S.kat.byId.get(id); if (id[0] === "s" || (a && !a.stub && !a.gone) || S.gapIds?.has(id)) return;
       const x = I.x[id]; if (!x) return;
       const nk = nameKey(x[0]); if (!nk) return;
-      const c0 = clsOf(id), k = nk + "|" + (x[7] || x[1] || "") + (c0 === "var" ? "|v" : ""), pr = prods.get(k) || { k, ids: [], w: new Set(), x, eur: [], per: {}, hfb: hfbAt(i), i0: i, mk: 0, unk: 0, cls: c0 };
+      const c0 = clsOf(id), k = nk + "|" + (x[7] || x[1] || "") + (c0 === "var" || c0 === "vfg" ? "|" + c0 : ""), pr = prods.get(k) || { k, ids: [], w: new Set(), x, eur: [], per: {}, hfb: hfbAt(i), i0: i, mk: 0, unk: 0, cls: c0 };
       pr.ids.push(id); const m = deMk(id); if (m) pr.mk += m; else if (m == null) pr.unk++;
       for (const c of cs) { const v = (I.p[c.cc] || [])[i]; if (v == null) continue; pr.w.add(c.cc); const e = eurAt(c, i); if (e != null) { pr.eur.push(e); pr.per[c.cc] = Math.min(pr.per[c.cc] ?? Infinity, e); } }
       prods.set(k, pr);
@@ -897,7 +901,7 @@
   const flagOk = (id, F) => !F || (F === "elektro" ? isElektro(id) : flagsOf(id).includes(F));
   const flagChips = (key, cur, ids) => { const n = (F) => ids.filter((id) => (Array.isArray(id) ? id.some((x) => flagOk(x, F)) : flagOk(id, F))).length;
     return `<div class="chips1" role="group" aria-label="Merkmal"><button data-set="${key}|" aria-pressed="${!cur}">alle Merkmale</button>${[["elektro", "Elektro"], ...FLAGS].map(([k, l]) => { const c = n(k); return c || cur === k ? `<button data-set="${key}|${k}" aria-pressed="${cur === k}">${esc(l)} <span>${nf(c)}</span></button>` : ""; }).join("")}</div>`; };
-  const flagTags = (ids, notDe) => { const l = Array.isArray(ids) ? ids : [ids], f = [...new Set(l.flatMap(flagsOf))], c = notDe ? (l.some((id) => clsOf(id) === "var") ? "var" : clsOf(l[0])) : ""; return f.length || notDe ? `<div class="ikt">${c === "serie" ? `<span class="nd" title="Diese Serie gibt es in Deutschland gar nicht.">neue Serie</span>` : c === "art" ? `<span class="nd" title="Die Serie gibt es in Deutschland, diesen Artikel nicht.">neuer Artikel, Serie in DE</span>` : c === "var" ? `<span class="ok" title="Dasselbe Produkt gibt es in Deutschland, in anderer Farbe, Größe oder Ausführung (z. B. Stecker).">in DE als andere Variante</span>` : ""}${f.map((k) => `<span>${esc(FLAGS.find((x) => x[0] === k)[1])}</span>`).join("")}</div>` : ""; };
+  const flagTags = (ids, notDe) => { const l = Array.isArray(ids) ? ids : [ids], f = [...new Set(l.flatMap(flagsOf))], c = notDe ? clsOf(l[0]) : ""; return f.length || notDe ? `<div class="ikt">${c === "serie" ? `<span class="nd" title="Diese Serie gibt es in Deutschland gar nicht.">neue Serie</span>` : c === "art" ? `<span class="nd" title="Die Serie gibt es in Deutschland, diesen Artikel nicht.">neuer Artikel, Serie in DE</span>` : c === "var" ? `<span class="ok" title="Dasselbe Produkt gibt es in Deutschland, hier in der Ausführung für ein anderes Land (Stecker, Netzspannung, Anschluss).">in DE erhältlich, andere Länder-Ausführung</span>` : c === "vfg" ? `<span title="Das Produkt gibt es in Deutschland, aber nicht in dieser Farbe oder Größe.">neue Farbe/Größe</span>` : ""}${f.map((k) => `<span>${esc(FLAGS.find((x) => x[0] === k)[1])}</span>`).join("")}</div>` : ""; };
   const ausGo = (id) => `data-go="#/ausland?id=${encodeURIComponent(id)}"`;
   // Artikelseite für Artikel, die es (online) nicht in Deutschland gibt
   function pageAusland(id) {
@@ -906,7 +910,7 @@
     if (i == null || !x) return `<button class="back" data-back>← zurück</button><div class="empty">Zu dieser Artikelnummer gibt es keine Länderdaten.</div>`;
     const cs = I.countries.map((c) => ({ c, v: (I.p[c.cc] || [])[i] })).filter((r) => r.v != null).map((r) => ({ ...r, e: eurAt(r.c, i) })), es = cs.map((r) => r.e).filter((e) => e != null), med = qn(es, 0.5);
     const m = deMk(id), tw = twinDe(id), fs = I.fs?.[id] || {}, nw = I.nw?.[id] || {}, h = hfbAt(i), ser = latin(x[0]).split(/\s+/)[0];
-    const st = tw && !m ? "Dasselbe Produkt gibt es in Deutschland unter anderer Artikelnummer (andere Farbe, Größe oder Länder-Ausführung, etwa wegen Stecker oder Netzspannung), siehe unten." : m ? `in Deutschland nur im Markt, in ${m} ${m === 1 ? "Markt" : "Märkten"} im Sortiment` : m == null && S.rng ? "nicht im deutschen Online-Katalog; ob es ihn in deutschen Märkten gibt, prüft der nächste Sortiment-Lauf" : a?.gone ? `in Deutschland ausgelistet am ${fD(day(a.gone))}` : "weder im deutschen Online-Katalog noch in einem deutschen Markt";
+    const cl = clsOf(id), st = tw && !m ? (cl === "var" ? "In Deutschland erhältlich: Dasselbe Produkt gibt es hier unter anderer Artikelnummer; diese ist die Ausführung für andere Länder (Stecker, Netzspannung, Anschluss), siehe unten." : "Das Produkt gibt es in Deutschland, aber nicht in dieser Farbe oder Größe, siehe unten.") : m ? `in Deutschland nur im Markt, in ${m} ${m === 1 ? "Markt" : "Märkten"} im Sortiment` : m == null && S.rng ? "nicht im deutschen Online-Katalog; ob es ihn in deutschen Märkten gibt, prüft der nächste Sortiment-Lauf" : a?.gone ? `in Deutschland ausgelistet am ${fD(day(a.gone))}` : "weder im deutschen Online-Katalog noch in einem deutschen Markt";
     const map = {}; map.de = { cls: m ? "m-de" : "m-off", title: m ? `Deutschland: in ${m} Märkten` : "Deutschland: nicht erhältlich" };
     for (const c of I.countries) { const r = cs.find((y) => y.c.cc === c.cc); map[c.cc] = r ? { cls: cs.length < 3 ? "m-q4" : r.e == null || med == null ? "m-eq" : r.e < med * 0.95 ? "m-dn" : r.e > med * 1.05 ? "m-up" : "m-eq", title: `${CN(c.cc)}: ${local(c, r.v)}${c.cur !== "EUR" && r.e != null ? ` (${eur(r.e)})` : ""}` } : { cls: "m-off", title: `${CN(c.cc)}: nicht gelistet` }; }
     for (const k in map) { map[k].attr = `data-set="mapSel|${k === S.mapSel ? "" : k}"`; if (k === S.mapSel) map[k].cls += " m-sel"; }
@@ -917,7 +921,7 @@
     return `<button class="back" data-back>← zurück</button>
       <div class="art3 v2"><div class="a1"><div class="big">${img(x[2] ? `${x[2]}?f=s` : "")}</div></div><div class="a2">
         <div class="crumb">Ausland · ${esc(hfbLbl(h))}${x[7] ? ` › ${esc(x[7])}` : ""} · Art. ${fNo(id.replace(/^s/, ""))}</div><h1>${esc(latin(x[0]) || x[0])}</h1><div class="kd2">${esc(x[8] || x[1])}${x[8] && x[8] !== x[1] ? ` <span class="kd">(${esc(CN(x[3]))}: ${esc(x[1])})</span>` : ""}</div>
-        ${flagTags(id, !m && !tw)}${tw && !m ? `<div class="ikt"><span>andere Ausführung in Deutschland</span></div>` : ""}
+        ${flagTags(id, !m)}
         <div class="bigpr">${es.length ? (Math.min(...es) === Math.max(...es) ? eur(es[0]) : `${eur(Math.min(...es))} – ${eur(Math.max(...es))}`) : "–"}</div><div class="kd">in ${cs.length} ${cs.length === 1 ? "Land" : "Ländern"} · umgerechnet nach EZB-Kurs</div>
         <div class="hint" style="border-color:var(--rule)">${esc(st)}</div>
         ${Object.keys(nw).length ? `<div class="kd">von IKEA als neu markiert in ${Object.keys(nw).map((c) => c.toUpperCase()).join(" ")}</div>` : ""}${Object.keys(fs).length ? `<div class="kd">erstmals erfasst: ${Object.entries(fs).sort((p1, p2) => p1[1].localeCompare(p2[1])).map(([c, d]) => `${c.toUpperCase()} ${fS(d)}`).join(", ")}</div>` : ""}
@@ -1149,13 +1153,13 @@
       ab.length && hintRow("Im Ausland günstiger", `<b>${nf(ab.length)} gemerkte ${ab.length === 1 ? "Artikel" : "Artikel"}</b> mind. 10 % · z. B. ${esc(ab[0].a.name)} in ${esc(CN(ab[0].e.c.cc))} ${eur(ab[0].e.eur)} statt ${eur(ab[0].a.price)}`, "ansehen", `#/artikel?id=${encodeURIComponent(ab[0].a.id)}`),
       ...trips.map(([c, e]) => hintRow(trips.length > 1 ? `Fahrt nach ${esc(c)}` : "Fahrt", `<b>${nf(e.n)} ${e.n === 1 ? "Treffer" : "Treffer"}</b>${e.urg ? `, davon ${e.urg} dringend` : ""} in ${esc([...e.mids].map(nameOf).join(", "))} · zusammen ${eur(e.save)} unter dem regulären Preis`, "ansehen", "#/fundgrube").replace('data-go="#/fundgrube"', `data-go="#/fundgrube" data-pre="mkts:${esc([...e.mids].join(","))}"`)),
     ].filter(Boolean);
-    // Neu in Europa, noch nicht in Deutschland: weder online noch in deutschen Märkten noch als Ausführung eines deutschen Produkts; je Produkt einmal
+    // Neu in Europa, noch nicht in Deutschland: weder online noch in deutschen Märkten noch als Länder-Ausführung eines deutschen Produkts; je Produkt einmal, ganz Neues vor neuen Farben/Größen
     const EUR_CC = new Set(REG.filter(([k]) => ["nord", "west", "sued", "ost"].includes(k)).flatMap((r) => r[2]));
     const euNew = (() => { const I = S.intl; if (!I) return []; const seen = new Map();
-      const add = (id, cc, d) => { if (!EUR_CC.has(cc) || cc === "de" || id[0] === "s") return; const a = S.kat.byId.get(id); if ((a && !a.stub && !a.gone) || deMk(id) || twinDe(id)) return; const x = I.x[id]; if (!x) return; const nk = nameKey(x[0]), k = x[7] ? nk + "|" + x[7] : [...seen.keys()].find((q) => q.startsWith(nk + "|")) || nk + "|" + x[1]; const e = seen.get(k) || { id, x, d: "", w: new Set() }; e.w.add(cc); if ((d || "") > e.d) e.d = d || ""; seen.set(k, e); };
+      const add = (id, cc, d) => { if (!EUR_CC.has(cc) || cc === "de" || id[0] === "s") return; const a = S.kat.byId.get(id); if ((a && !a.stub && !a.gone) || deMk(id) || clsOf(id) === "var") return; const x = I.x[id]; if (!x) return; const nk = nameKey(x[0]), k = x[7] ? nk + "|" + x[7] : [...seen.keys()].find((q) => q.startsWith(nk + "|")) || nk + "|" + x[1]; const e = seen.get(k) || { id, x, d: "", w: new Set(), r: CLS_RANK[clsOf(id)] }; e.w.add(cc); if ((d || "") > e.d) e.d = d || ""; seen.set(k, e); };
       for (const [id, m] of Object.entries(I.nw || {})) for (const [cc, d] of Object.entries(m)) add(id, cc, d);
       for (const [id, m] of Object.entries(I.fs || {})) for (const [cc, d] of Object.entries(m)) if (d >= dIso(30)) add(id, cc, d);
-      return [...seen.values()].sort((p1, p2) => p2.d.localeCompare(p1.d) || p2.w.size - p1.w.size); })();
+      return [...seen.values()].sort((p1, p2) => p1.r - p2.r || p2.d.localeCompare(p1.d) || p2.w.size - p1.w.size); })();
     const euCell = (e) => `<div class="t" ${ausGo(e.id)}>${img(e.x[2] ? `${e.x[2]}?f=s` : "")}<div class="n">${esc(latin(e.x[0]))}</div><div class="k">${esc(e.x[8] || latin(e.x[1]) || hfbLbl(e.x[6]))}</div><div class="f">neu in ${esc(ccs([...e.w]))}</div>${flagTags(e.id, true)}</div>`;
     const bEu = euNew.length ? band("Neu in Europa, noch nicht in Deutschland", `${nf(euNew.length)} Produkte · von IKEA als neu markiert oder erstmals erfasst in den letzten 30 Tagen`, euNew.map(euCell), `data-go="#/analyse?b=exklusiv" data-set2="exV|neu"`) : "";
     const myChg = chgL.filter((x) => FAVS().has(x.no)), genChg = chgL.filter((x) => !FAVS().has(x.no));
