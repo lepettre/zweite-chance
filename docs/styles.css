@@ -578,3 +578,7 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .ltab td.nw,.st td.nw{white-space:nowrap}
 .ikt span.nd{color:var(--red)}
 .msw.m-q4{background:#3d77b3}
+/* Hinweiszeilen: auf breiten Bildschirmen zweispaltig statt Lücke rechts */
+.mhint{max-width:none}.hrows{display:grid;grid-template-columns:minmax(0,1fr);column-gap:32px}
+@media(min-width:1000px){.hrows{grid-template-columns:repeat(2,minmax(0,1fr))}}
+.ppw canvas{display:block;cursor:pointer}
