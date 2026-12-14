@@ -197,6 +197,24 @@ def build_matrix(index: dict, de_db: dict) -> dict:
         if v not in hl:
             hl.append(v)
         h.append(hl.index(v))
+    # Art des Artikels auf Deutsch: aus Artikelnummern, die es im Land UND in Deutschland gibt, lernt jedes Land
+    # "Art im Land -> Art in Deutschland" (haeufigste Zuordnung, mindestens die Haelfte der Faelle)
+    kinds = {}
+    for c, db in dbs.items():
+        m: dict[str, dict[str, int]] = {}
+        for i, o in db.items():
+            d = de_db.get(i)
+            if d and d.get("status") != "stub" and o.get("kind") and d.get("kind"):
+                k = m.setdefault(o["kind"].strip().lower(), {}); k[d["kind"]] = k.get(d["kind"], 0) + 1
+        kinds[c] = {lk: max(v, key=v.get) for lk, v in m.items() if max(v.values()) * 2 >= sum(v.values())}
+    def de_kind(i: str) -> str:
+        for c in countries:
+            o = dbs[c].get(i)
+            if o and o.get("kind"):
+                t = kinds[c].get(o["kind"].strip().lower())
+                if t:
+                    return t
+        return ""
     foreign, nw = {}, {}
     # Angaben bevorzugt aus deutschsprachigen Laendern (Art des Artikels auf Deutsch), dann englischsprachigen
     pref = [c for c in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg") if c in countries] + [c for c in countries if c not in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg")]
@@ -207,7 +225,8 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             o = dbs[c].get(i)
             if o and o["status"] == "active":
                 # [Name, Art, Bild, Land, Link, Kategorie im Land, IKEA-Oberkategorie (weltweit), IKEA-Produktbereich (weltweit)]
-                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", "")]
+                # ..., Art auf Deutsch (gelernt aus gemeinsamen Artikelnummern, leer wenn unbekannt)
+                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", ""), de_kind(i)]
                 break
         if not (i in de_db and de_db[i].get("status") == "active"):
             # neu angekündigt: in anderen Ländern von IKEA als neu markiert, in Deutschland (noch) nicht im Sortiment

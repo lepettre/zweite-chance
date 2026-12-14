@@ -582,3 +582,17 @@ header.wx{position:sticky;top:0;z-index:70;background:var(--bg,#fff)}
 .mhint{max-width:none}.hrows{display:grid;grid-template-columns:minmax(0,1fr);column-gap:32px}
 @media(min-width:1000px){.hrows{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .ppw canvas{display:block;cursor:pointer}
+/* Herz immer über dem Bild anklickbar */
+.t,.imgs>div{position:relative}.t .fav,.imgs .fav{z-index:3}
+a.imgl{display:contents}
+a.brand{color:inherit;text-decoration:none}
+/* Suchfeld in der Kopfzeile */
+.hsearch{display:flex;align-items:center;gap:6px;height:32px;border:1px solid var(--rule);border-radius:16px;padding:0 4px 0 10px;margin-right:12px;width:280px;color:var(--mut);background:var(--bg,#fff)}
+.hsearch input{flex:1;min-width:0;border:0;outline:0;background:none;font:inherit;font-size:13.5px;color:var(--ink);height:100%}
+.hsearch input::-webkit-search-cancel-button{display:none}
+.hsearch:focus-within{border-color:var(--ink)}
+.hqx{flex:none;border:0;background:none;font-size:20px;line-height:1;width:26px;height:26px;color:var(--mut);cursor:pointer;margin-left:auto}
+@media(max-width:699px){.hd .mine{flex:1;justify-content:flex-end}.hsearch{flex:1;width:auto;margin-right:6px;max-width:none}.mine>span{display:none}}
+/* Suchergebnisse: Sortiment breit, Fundgrube schmal daneben */
+.srch2{display:grid;gap:0 32px;grid-template-columns:minmax(0,1fr)}@media(min-width:1000px){.srch2{grid-template-columns:minmax(0,3fr) minmax(0,1fr)}}
+.frl{display:grid;gap:2px}.fr{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid var(--rule);cursor:pointer;font-size:13.5px}.fr img{width:48px;height:48px;object-fit:contain;flex:none}.fr b{font-weight:600}

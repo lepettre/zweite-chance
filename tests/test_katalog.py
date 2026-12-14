@@ -329,6 +329,7 @@ class TestLaender(unittest.TestCase):
         self.assertEqual(len(m["ids"]), 4); self.assertEqual(len(m["p"]["dk"]), 4)
         self.assertEqual(len(m["x"]), 4, "ohne deutsches Sortiment gilt alles als nur im Ausland")
         self.assertEqual(len(m["h"]), 4, "IKEA-Oberkategorie je Artikel"); self.assertEqual(m["hl"][0], "")
+        self.assertTrue(all(len(x) == 9 for x in m["x"].values()), "Art auf Deutsch als x[8]")
         self.assertEqual(m["wb"]["de"]["gdp"], 70000.0)
         # zweiter Lauf: nichts faellig, Daten bleiben
         self.assertEqual(self.l.main([]), 0)
@@ -395,6 +396,19 @@ class TestKurse(unittest.TestCase):
         answers["kurs.resenje.org"] = b'{"exchange_middle":1.17}'      # unplausibel -> verworfen
         with mock.patch.object(laender.api, "get", side_effect=fake):
             self.assertNotIn("RSD", laender.extra_rates({"USD": 1.1}))
+
+
+class TestArtDeutsch(unittest.TestCase):
+    """Art auf Deutsch aus gemeinsamen Artikelnummern gelernt."""
+    def test_uebersetzung(self):
+        from unittest import mock
+        from katalog import laender
+        pl = {"a": {"status": "active", "kind": "Szafka z lustrem", "name": "X", "price": 1}, "b": {"status": "active", "kind": "Szafka z lustrem", "name": "Y", "price": 1}}
+        de = {"a": {"status": "active", "kind": "Spiegelschrank"}}
+        idx = {"countries": {"pl": {"cur": "PLN"}}, "rates": {}}
+        with mock.patch.object(laender.store, "read_bin", side_effect=lambda n, d=None: {}), mock.patch.object(laender.model, "unpack", return_value=pl):
+            m = laender.build_matrix(idx, de)
+        self.assertEqual(m["x"]["b"][8], "Spiegelschrank")
 
 
 class TestKaufkraft(unittest.TestCase):
