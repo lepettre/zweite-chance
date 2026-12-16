@@ -613,3 +613,13 @@ html,body{overflow-x:clip;max-width:100%}
 html,body{overflow-x:hidden}
 @supports (overflow:clip){html,body{overflow-x:clip}}
 .hsearch{contain:inline-size;overflow:hidden}.hsearch input{min-width:0;width:1px;flex:1 1 0}
+/* Handy-Kopfzeile als Raster: jede Spalte darf höchstens so breit sein wie der Bildschirm, egal wie breit Safari das Suchfeld rechnet */
+@media(max-width:699px){
+  header.wx .hd{display:grid;grid-template-columns:minmax(0,1fr);gap:8px 0;width:100%;max-width:100%;box-sizing:border-box;overflow:hidden}
+  header.wx .hd .brand{grid-row:1;min-width:0}
+  header.wx .hd .mine{grid-row:2;display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:0 8px;margin:0;width:100%;min-width:0;max-width:100%}
+  header.wx .hd .tabs{grid-row:3;min-width:0;max-width:100%;overflow-x:auto}
+  header.wx .hsearch{display:grid;grid-template-columns:16px minmax(0,1fr) auto;align-items:center;gap:6px;width:100%;min-width:0;max-width:100%;margin:0;box-sizing:border-box;overflow:hidden;contain:none}
+  header.wx .hsearch input{width:100%;min-width:0;max-width:100%}
+  header.wx .hmsg{margin:0 8px 0 0}
+}
