@@ -601,3 +601,8 @@ a.brand{color:inherit;text-decoration:none}
 .tabs button .tabh{display:inline-block}.tabs button{white-space:nowrap}
 .landhd{display:flex;align-items:center;flex-wrap:wrap;gap:4px 12px;margin:14px 0 6px;padding:10px 14px;border:1px solid var(--rule);background:var(--wash)}
 .landhd h1{margin:0;font-size:24px}.landhd .flg{font-size:26px;line-height:1}.landhd .lnk{margin-left:auto}
+/* Handy: Eingabefelder mit mindestens 16 px, sonst zoomt iOS beim Antippen in die Seite (zu breit, Leisten wackeln);
+   nichts darf die Seite seitlich verbreitern */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%}
+html,body{overflow-x:clip;max-width:100%}
+@media(max-width:699px){input,select,textarea{font-size:16px!important}.hsearch{height:36px}}
