@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.64";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.65";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -337,7 +337,7 @@
       S.rules.push({ id: newId(), name: `${label} ${fNo(key)}`, enabled: true, notify: false, article_numbers: [fNo(key)] });
       await persistRules(); toast(`„${esc(label)}“ gemerkt. Mit der Glocke auf der Artikelseite bekommst du zusätzlich eine Nachricht, sobald er in einer Fundgrube auftaucht.`);
     }
-    memo.clear(); render();
+    memo.clear(); rerender();       // an Ort und Stelle bleiben
   }
   const ruleFields = (f0) => { const f = JSON.parse(JSON.stringify(f0)); return { name: sentence("fund", f).replace(/^Zeige aktuelle /, "").slice(0, 120), ui: f, keywords: f.q ? [f.q] : [], stores: f.markt || [], conditions: f.zust || [], min_price: f.preis?.min ? +f.preis.min : null, max_price: f.preis?.max ? +f.preis.max : null, min_discount_pct: f.rabatt ? +f.rabatt : null }; };
   // Glocke: Nachricht per Telegram, sobald der Artikel in einer Fundgrube auftaucht (Herz = nur merken)
@@ -347,7 +347,7 @@
     const key = ZC.normArticle(no), mine = S.rules.filter((r) => isFavRule(r) && ZC.normArticle(r.article_numbers[0]) === key);
     if (!mine.length) { S.rules.push({ id: newId(), name: `${label} ${fNo(key)}`, enabled: true, notify: true, article_numbers: [fNo(key)] }); await persistRules(); toast(`Gemerkt mit Benachrichtigung: Telegram meldet, sobald „${esc(label)}“ in einer Fundgrube auftaucht.`); }
     else { const on1 = mine.some((r) => r.notify !== false && r.enabled !== false); for (const r of mine) { r.notify = !on1; r.enabled = true; } await persistRules(); toast(on1 ? "Benachrichtigung aus. Der Artikel bleibt gemerkt." : "Benachrichtigung an."); }
-    memo.clear(); render();
+    memo.clear(); rerender();       // an Ort und Stelle bleiben
   }
   function ruleMatcher(r) {
     const k = "rm" + r.id + (r.ui ? JSON.stringify(r.ui) : ZC.ruleKey(r));
@@ -1843,8 +1843,10 @@
       S.msgs = [S.server?.err && worker.url ? `${workerErrText(S.server.err)} <button class="lnk" data-go="#/einstellungen">Einstellungen</button>` : "", S.katErr ? "Die Sortimentsdaten konnten nicht geladen werden (Verbindung?)." : ""].filter(Boolean);
       if (S.kat?.failed) page = `<div class="err">Die Sortimentsdaten konnten nicht geladen werden (Verbindung?). Ohne sie fehlen Sortiment, Artikeldetails und die Zuordnung der Fundgrube-Angebote. <button class="lnk" data-retry>Erneut versuchen</button></div>` + page;
       const keep = [".pop", ".side", ".fbar"].map((q) => { const el = $(q); return el ? [q, el.scrollTop, el.scrollLeft] : null; }).filter(Boolean);
+      const keepH = keepScroll ? [...document.querySelectorAll("main .band, main .chips1, main .ppw, main .tw")].map((el) => [el.scrollLeft, el.scrollTop]) : [];   // seitliche Reihen bleiben, wo sie waren
       app.innerHTML = frame(tab === "daten" ? "einstellungen" : tab, page);
       for (const [q, t, l] of keep) { const el = $(q); if (el) { el.scrollTop = t; el.scrollLeft = l; } }
+      if (keepH.length) document.querySelectorAll("main .band, main .chips1, main .ppw, main .tw").forEach((el, k) => { if (keepH[k]) { el.scrollLeft = keepH[k][0]; el.scrollTop = keepH[k][1]; } });
       if ($("#ppc")) drawClouds();
       for (const im of app.querySelectorAll("main [data-go] img, main [data-href] img")) { const host = im.closest("[data-go],[data-href]"); if (!host || im.closest("a") || host.tagName === "BUTTON") continue; const a = document.createElement("a"); a.className = "imgl"; a.href = host.dataset.go || host.dataset.href; if (host.dataset.href) { a.target = "_blank"; a.rel = "noopener"; } im.replaceWith(a); a.appendChild(im); }
       if (S.ppScroll) { S.ppScroll = false; setTimeout(() => { const el = $("#ppw"); if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - 90, behavior: "smooth" }); }, 60); }
