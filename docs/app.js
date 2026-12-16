@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.67";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.68";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -819,6 +819,10 @@
     ["nam", "Nordamerika", ["us", "ca"]], ["lat", "Lateinamerika", ["mx", "cl", "co"]], ["nah", "Naher Osten", ["il", "sa", "ae"]], ["asi", "Asien", ["jp", "kr", "in", "th", "sg", "my", "ph"]], ["oze", "Ozeanien", ["au", "nz"]]];
   const REG_COL = { nord: "#2f6fb0", west: "#6b7079", sued: "#c07a1c", ost: "#7a4fa3", nam: "#c8323c", lat: "#d0558f", nah: "#2f8a4e", asi: "#1c9aa0", oze: "#8a6d3b" };
   const regOf = (cc) => REG.find((r) => r[2].includes(cc))?.[0] || "";
+  const flag = (cc) => (cc && cc.length === 2 ? String.fromCodePoint(...[...cc.toUpperCase()].map((c) => 0x1f1a5 + c.charCodeAt(0))) : "");
+  // dasselbe Produkt in Deutschland (andere Artikelnummer): für Links zuerst nach Deutschland
+  const deTwinItem = (id) => { const x = S.intl?.x?.[id]; if (!x || !x[7]) return null; const nk = nameKey(x[0]), hk = headKey(x[8] || x[1]);
+    const l = S.kat.items.filter((a) => !a.stub && !a.gone && a.pa === x[7] && a.sers.some((n) => fold(n) === nk)); return l.find((a) => headKey(a.kind) === hk) || null; };
   const cnD = (cc) => (cc === "de" ? "Deutschland" : CN(cc));
   const noIntl = `<p class="kd">Noch keine Länderdaten.</p>`;
   // IKEA-Oberkategorie (weltweit gleich) je Artikelnummer; ältere Länderdaten ohne Liste: aus Deutschland oder dem Land
@@ -924,7 +928,7 @@
     const rows = cs.slice().sort((p1, p2) => (p1.e ?? 1e9) - (p2.e ?? 1e9));
     return `<button class="back" data-back>← zurück</button>
       <div class="art3 v2"><div class="a1"><div class="big">${img(x[2] ? `${x[2]}?f=s` : "")}</div></div><div class="a2">
-        <div class="crumb">${x[9] ? (() => { const cp = x[9].split(" › "), f = (k) => esc(JSON.stringify({ bereich: [cp[0]], ...(k > 0 ? { sub: [cp[1]] } : {}), ...(k > 1 ? { sub2: [cp[2]] } : {}) })); return `<button class="lnk" data-crumb="">Sortiment</button>${cp.map((c, k) => ` › <button class="lnk" data-crumb="${f(k)}">${esc(c)}</button>`).join("")}`; })() : `Ausland · ${esc(hfbLbl(h))}${x[7] ? ` › ${esc(x[7])}` : ""}`} · Art. ${fNo(id.replace(/^s/, ""))}</div><h1>${esc(latin(x[0]) || x[0])} ${favBtn(id.replace(/^s/, ""), latin(x[0]))}</h1><div class="kd2">${esc(x[8] || x[1])}${x[8] && x[8] !== x[1] ? ` <span class="kd">(${esc(CN(x[3]))}: ${esc(x[1])})</span>` : ""}</div>
+        <div class="crumb">${x[9] ? (() => { const cp = x[9].split(" › "), f = (k) => esc(JSON.stringify({ bereich: [cp[0]], ...(k > 0 ? { sub: [cp[1]] } : {}), ...(k > 1 ? { sub2: [cp[2]] } : {}) })); return `<button class="lnk" data-crumb="">Sortiment</button>${cp.map((c, k) => ` › <button class="lnk" data-crumb="${f(k)}">${esc(c)}</button>`).join("")}`; })() : `Ausland · ${esc(hfbLbl(h))}${x[7] ? ` › ${esc(x[7])}` : ""}`} · Art. ${fNo(id.replace(/^s/, ""))}</div><div class="crumb">im Sortiment von ${cs.slice().sort((p1, p2) => (p2.c.cc === x[3]) - (p1.c.cc === x[3])).slice(0, 6).map((r) => `<button class="lnk" data-landgo="${r.c.cc}|${esc(h)}">${flag(r.c.cc)} ${esc(CN(r.c.cc))}</button>`).join(", ")}${cs.length > 6 ? ` <span class="kd">+${cs.length - 6}</span>` : ""}</div><h1>${esc(latin(x[0]) || x[0])} ${favBtn(id.replace(/^s/, ""), latin(x[0]))}</h1><div class="kd2">${esc(x[8] || x[1])}${x[8] && x[8] !== x[1] ? ` <span class="kd">(${esc(CN(x[3]))}: ${esc(x[1])})</span>` : ""}</div>
         ${flagTags(id, !m)}
         <div class="bigpr">${es.length ? (Math.min(...es) === Math.max(...es) ? eur(es[0]) : `${eur(Math.min(...es))} – ${eur(Math.max(...es))}`) : "–"}</div><div class="kd">in ${cs.length} ${cs.length === 1 ? "Land" : "Ländern"} · umgerechnet nach EZB-Kurs</div>
         <div class="hint" style="border-color:var(--rule)">${esc(st)}</div>
@@ -1122,7 +1126,7 @@
       const mk = deMk(id), lv = !a && i != null && clsOf(I.ids[i]) === "var", inDe = !!(a && !a.gone) || !!mk || lv, isNew = (a && a.first && day(a.first) >= dIso(30)) || Object.values(I?.fs?.[id] || {}).some((d) => d >= dIso(30)) || !!I?.nw?.[id];
       const st = inDe ? "de" : ab.length ? "ausl" : "weg", es = ab.map((y) => y.e).filter((e) => e != null);
       const price = a && !a.gone ? a.price : es.length ? Math.min(...es) : a ? a.price : null;
-      return { n, a, id, x, ab, st, mk, lv, isNew, price, name: a ? a.name : latin(x[0]) || (rule.get(n)?.name || "").replace(/\s*\d{3}\.\d{3}\.\d{2}\s*$/, "").trim() || fNo(n), kind: a ? a.kind : x[8] || latin(x[1]) || "", img: a ? a.thumb : x[2] ? `${x[2]}?f=xs` : "", go: a ? `#/artikel?id=${encodeURIComponent(a.id)}` : i != null ? `#/ausland?id=${encodeURIComponent(id)}` : `#/produkt?art=${n}`, fg: (fundNow().get(n) || []).length, t: t36(rule.get(n)) };
+      return { n, a, id, x, ab, st, mk, lv, isNew, price, name: a ? a.name : latin(x[0]) || (rule.get(n)?.name || "").replace(/\s*\d{3}\.\d{3}\.\d{2}\s*$/, "").trim() || fNo(n), kind: a ? a.kind : x[8] || latin(x[1]) || "", img: a ? a.thumb : x[2] ? `${x[2]}?f=xs` : "", go: a && !a.gone ? `#/artikel?id=${encodeURIComponent(a.id)}` : (() => { const tw = !a && i != null ? deTwinItem(I.ids[i]) : null; return tw ? `#/artikel?id=${encodeURIComponent(tw.id)}` : a ? `#/artikel?id=${encodeURIComponent(a.id)}` : i != null ? `#/ausland?id=${encodeURIComponent(id)}` : `#/produkt?art=${n}`; })(), fg: (fundNow().get(n) || []).length, t: t36(rule.get(n)) };
     });
     const F = S.mkF || "", C = S.mkC || "", so = S.mkS || "neu", MK = S.mkM || "", R = S.rng;
     const inMk = (r, sid) => { const ri = R?.idx.get(r.id); return ri != null && carries({ ri }, sid) === true; };
@@ -1275,7 +1279,7 @@
   // Sortiment eines anderen Landes: Angaben aus dem Land selbst, Beschriftung deutsch
   function pageSortLand(cc) {
     const I = S.intl, c = I?.countries.find((x) => x.cc === cc), C = S.cty?.[cc];
-    if (!c || !C) return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · lädt …</span>${landSel(cc)}</p>`;
+    if (!c || !C) return `<div class="landhd"><span class="flg">${flag(cc)}</span><h1>${esc(CN(cc))}</h1><span class="kd">lädt …</span></div>`;
     const f = S.f.sort, deA = (o) => { const a = S.kat.byId.get(o.id); return a && !a.stub && !a.gone ? a : null; };
     const all = [...C.values()].filter((o) => o.status === "active" && o.type !== "SPR"), hOf = (o) => { const i = I.pos.get(o.id); return (i != null ? hfbAt(i) : "") || o.hfb || ""; };
     const isNew = (o) => !!I.fs?.[o.id]?.[cc], cmp = (o) => { const a = deA(o), e = toEur(c, o.price); return a && cmpOk(e, a.price) ? e / a.price : null; };
@@ -1290,7 +1294,8 @@
     const part = list.slice(0, S.shown);
     const view = VK("sortl") ? `<div class="imgs">${part.map((o) => `<div ${at(o)}>${favBtn(o.id.replace(/^s/, ""), nm(o))}${img(pic(o))}<div class="n">${esc(nm(o))}</div><div class="k">${esc(kind(o))}</div><div class="p">${pri(o)}</div><div class="f">${vsDe(o)}${isNew(o) ? ` · neu am ${fD(I.fs[o.id][cc])}` : ""}</div></div>`).join("")}</div>`
       : `<div class="tw ltab"><table><tbody>${part.map((o) => `<tr ${at(o)}><td class="im">${img(pic(o))}</td><td><div class="nm">${esc(nm(o))} <span style="font-weight:400">${esc(kind(o))}</span></div><div class="kd">${vsDe(o)}${isNew(o) ? ` · neu am ${fD(I.fs[o.id][cc])}` : ""}</div></td><td class="r tn">${pri(o)}</td></tr>`).join("")}</tbody></table></div>`;
-    return `<p class="ctx"><span><b>${esc(CN(cc))}</b> · ${nf(all.length)} Einzelartikel im Sortiment, davon ${nf(all.filter(deA).length)} auch in Deutschland · erfasst am ${fD(day(c.updated))}</span>${landSel(cc)}</p>
+    return `<div class="landhd"><span class="flg">${flag(cc)}</span><h1>${esc(CN(cc))}</h1><span class="kd">Sortiment in ${esc(CN(cc))} · Preise in ${esc(c.cur)} und Euro</span><button class="lnk" data-landgo="|">zurück zu Deutschland</button></div>
+      <p class="ctx"><span>${nf(all.length)} Einzelartikel im Sortiment, davon ${nf(all.filter(deA).length)} auch in Deutschland · erfasst am ${fD(day(c.updated))}</span>${landSel(cc)}</p>
       <div class="bar2">${segB("data-set", "slSt|" + st, [["slSt|", "alle"], ["slSt|neu", "neu"], ["slSt|nurdort", "nicht in Deutschland"], ["slSt|auchde", "auch in Deutschland"]])}${segB("data-set", "slSo|" + k, [["slSo|preis", "Preis ↑"], ["slSo|teuer", "Preis ↓"], ["slSo|neu", "Neueste"], ["slSo|name", "Name"], ["slSo|billiger", "günstiger als DE"], ["slSo|teurer", "teurer als DE"]])}</div>
       ${catChips("slH", H, countBy(l1, hOf))}${extraToks("sort", { q: f.q }, [])}
       <p class="cnt c2"><span>${nf(list.length)} Artikel${k === "billiger" || k === "teurer" ? " mit vergleichbarem Preis in Deutschland" : ""}</span>${vsw("sortl")}</p>
@@ -1857,6 +1862,7 @@
       const keepH = keepScroll ? [...document.querySelectorAll("main .band, main .chips1, main .ppw, main .tw")].map((el) => [el.scrollLeft, el.scrollTop]) : [];   // seitliche Reihen bleiben, wo sie waren
       app.innerHTML = frame(tab === "daten" ? "einstellungen" : tab, page);
       for (const [q, t, l] of keep) { const el = $(q); if (el) { el.scrollTop = t; el.scrollLeft = l; } }
+      if (!keepH.length) for (const b of document.querySelectorAll("main .chips1 button[aria-pressed=true]")) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.clientWidth / 2 + b.offsetWidth / 2; }   // gewählte Auswahl sichtbar
       if (keepH.length) document.querySelectorAll("main .band, main .chips1, main .ppw, main .tw").forEach((el, k) => { if (keepH[k]) { el.scrollLeft = keepH[k][0]; el.scrollTop = keepH[k][1]; } });
       if ($("#ppc")) drawClouds();
       for (const im of app.querySelectorAll("main [data-go] img, main [data-href] img")) { const host = im.closest("[data-go],[data-href]"); if (!host || im.closest("a") || host.tagName === "BUTTON") continue; const a = document.createElement("a"); a.className = "imgl"; a.href = host.dataset.go || host.dataset.href; if (host.dataset.href) { a.target = "_blank"; a.rel = "noopener"; } im.replaceWith(a); a.appendChild(im); }
@@ -1909,6 +1915,7 @@
     }
     if (d.set !== undefined) { const j = d.set.indexOf("|"), k = d.set.slice(0, j); S[k] = d.set.slice(j + 1); if (k === "ppSel" && S.ppSel) S.ppScroll = !t.closest("#ppw"); return rerender(); }
     if (d.qclear !== undefined) { S.gq = ""; await render(); const i = $("#hq"); if (i) i.focus(); return; }
+    if (d.landgo !== undefined) { const [cc, h] = d.landgo.split("|"); S.sortCc = cc || null; S.slH = h || ""; S.slSt = ""; S.shown = innerWidth < 700 ? 40 : 150; if (location.hash.startsWith("#/sortiment")) return rerender(); location.hash = "#/sortiment"; return; }
     if (d.back !== undefined) { history.length > 1 ? history.back() : (location.hash = "#/start"); return; }
     if (d.runsearch) { const r = allRules().find((x) => x.id === d.runsearch); if (!r) return; S.f.fund = r.ui ? JSON.parse(JSON.stringify(r.ui)) : { q: (r.keywords || []).join(" ") || (r.article_numbers || []).join(" "), ...(r.stores?.length ? { markt: r.stores.filter((s) => storeList().some((x) => x.id === s)) } : {}), ...(r.max_price ? { preis: { max: String(r.max_price) } } : {}) }; location.hash = "#/fundgrube"; return; }
     if (d.sortby) { if (S.sort[tab] === d.sortby) S.rev[tab] = !S.rev[tab]; else { S.sort[tab] = d.sortby; S.rev[tab] = false; } return rerender(); }
