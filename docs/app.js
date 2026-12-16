@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.76";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.77";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1234,16 +1234,21 @@
     const bEu = euNew.length ? band("Neu in Europa, noch nicht in Deutschland", `${nf(euNew.length)} Produkte · von IKEA als neu markiert oder erstmals erfasst in den letzten 30 Tagen`, euNew.map(euCell), `data-go="#/analyse?b=exklusiv" data-set2="exV|neu"`) : "";
     const myChg = chgL.filter((x) => FAVS().has(x.no)), genChg = chgL.filter((x) => !FAVS().has(x.no));
     const als = alarmRules().sort((x, y) => { const h = (r) => { const f = alarmFind(r.alarm.v); return f.de.length + f.ab.length > 0 ? 0 : 1; }; return h(x) - h(y); });
-    const bAl = als.length ? `<section class="sec alsec"><div class="sh"><h2>Alarme</h2><span class="kd">experimentell · melden sich, sobald es zum Namen irgendwo ein Produkt gibt</span><button class="lnk alle" data-go="#/merkliste">neu →</button></div>${als.map(alarmRow).join("")}</section>` : "";
-    return `<div class="start2">${bAl}${bNewF}
-      ${newS.length ? band("Neu im Sortiment", `letzte 30 Tage · ${nf(newS.length)} Produkte`, newS.map((x) => cellA(x, `neu am ${fS(day(x.first))}`)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "neu" }))}"`) : learning ? `<p class="kd" style="margin-top:18px">Neu im Sortiment: erscheint nach der Anlernphase.</p>` : ""}
-      ${bEu}
-      ${merk}${merkHints.length ? `<section class="mhint"><h3>Zu deiner Merkliste</h3><div class="hrows">${merkHints.join("")}</div></section>` : ""}
-      ${myChg.length ? band("Preisänderungen gemerkter Artikel", `letzte 30 Tage · ${nf(myChg.length)} Produkte`, myChg.map((x) => cellA(x, chgTxt(x))), "") : ""}
-      ${genChg.length ? band("Preisänderungen", `letzte 30 Tage · ohne befristete Aktionen · ${nf(genChg.length)} Produkte`, genChg.map((x) => cellA(x, chgTxt(x))), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "any" }))}"`) : ""}
-      ${(() => { const lc = onePer(act.filter((a) => a.last && a.type !== "SPR").sort((x, y) => (FAVS().has(y.no) - FAVS().has(x.no)) || x.price - y.price)); return lc.length ? band("Letzte Chance", `${nf(lc.length)} Produkte laufen aus · gemerkte zuerst`, lc.map((x) => cellA(x)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "letzte" }))}"`) : ""; })()}
-      ${tempL.length ? `<div class="small-band">${band("Befristete Preisaktionen", `${nf(tempL.length)} Produkte, Preis gilt höchstens noch 90 Tage · gemerkte zuerst`, tempL.map((x) => cellA(x)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ chg: "red" }))}"`)}</div>` : ""}
-      ${rows.length ? `<section class="sec"><div class="sh"><h2>Kurz aus der Analyse</h2><button class="lnk alle" data-go="#/analyse">alle →</button></div><div class="hrows">${rows.join("")}</div></section>` : ""}</div>`;
+    const hitOf = (r) => { const f = alarmFind(r.alarm.v); return f.de.length + f.ab.length > 0; };
+    const bAl = als.length ? `<div class="full"><section class="alchip"><span class="chl">Alarme</span>${als.map((r) => `<span class="alc ${hitOf(r) ? "hit" : ""}"><button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}" title="${hitOf(r) ? "ausgelöst: es gibt dazu ein Produkt" : "wartet, noch nichts gefunden"}">${esc(r.alarm.v)} <i>${hitOf(r) ? "ausgelöst" : "wartet"}</i></button><button class="alx2" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span>`).join("")}<button class="lnk" data-go="#/merkliste">neuer Alarm</button></section></div>` : "";
+    // Preise und Auslaufendes in einer Reihe mit direkt wählbarer Auswahl statt drei untereinander
+    const lcL = onePer(act.filter((a) => a.last && a.type !== "SPR").sort((x, y) => (FAVS().has(y.no) - FAVS().has(x.no)) || x.price - y.price));
+    const pcN = myChg.length + genChg.length, tabsP = [["pc", "Preisänderungen", pcN], ["tm", "befristete Aktionen", tempL.length], ["lc", "letzte Chance", lcL.length]].filter((x) => x[2]);
+    const sP = tabsP.some((x) => x[0] === S.stP) ? S.stP : tabsP[0]?.[0];
+    const pCells = sP === "pc" ? [...myChg, ...genChg].map((x) => cellA(x, chgTxt(x))) : sP === "tm" ? tempL.map((x) => cellA(x)) : lcL.map((x) => cellA(x));
+    const pGo = { pc: { chg: "any" }, tm: { chg: "red" }, lc: { stand: "letzte" } }[sP], pSub = { pc: `letzte 30 Tage · ohne befristete Aktionen · gemerkte zuerst`, tm: `Preis gilt höchstens noch 90 Tage · gemerkte zuerst`, lc: `laufen aus · gemerkte zuerst` }[sP];
+    const bP = tabsP.length ? `<section class="sec bandsec"><div class="sh"><h2>Preise und Auslaufendes</h2><button class="lnk alle" data-go="#/sortiment" data-pre="${esc(JSON.stringify(pGo))}">alle →</button><span class="kd">${pSub}</span></div><div class="bar2" style="margin:0 0 8px">${segB("data-set", "stP|" + sP, tabsP.map(([k, l, n]) => ["stP|" + k, `${l} ${nf(n)}`]))}</div><div class="band">${pCells.slice(0, 16).join("")}</div></section>` : "";
+    return `<div class="start2">${bAl}<div class="full">${bNewF}</div>
+      ${newS.length ? band("Neu im Sortiment", `letzte 30 Tage · ${nf(newS.length)} Produkte`, newS.map((x) => cellA(x, `neu am ${fS(day(x.first))}`)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "neu" }))}"`) : learning ? `<p class="kd" style="margin-top:18px">Neu im Sortiment: erscheint nach der Anlernphase.</p>` : "<div></div>"}
+      ${bEu || "<div></div>"}
+      ${merk}${bP}
+      ${merkHints.length ? `<section class="mhint full"><h3>Zu deiner Merkliste</h3><div class="hrows">${merkHints.join("")}</div></section>` : ""}
+      ${rows.length ? `<section class="sec full"><div class="sh"><h2>Kurz aus der Analyse</h2><button class="lnk alle" data-go="#/analyse">alle →</button></div><div class="hrows">${rows.join("")}</div></section>` : ""}</div>`;
   }
   const geo = () => { try { return S.geo || (S.geo = JSON.parse(localStorage.getItem("zc.geo") || "null")); } catch { return null; } };
   const distKm = (mid) => { const g = geo(), st = S.rng?.byId[mid]; if (!g || !st?.lat) return null; const R = 6371, r = Math.PI / 180, dLa = (st.lat - g.lat) * r, dLo = (st.lng - g.lng) * r; const h = Math.sin(dLa / 2) ** 2 + Math.cos(g.lat * r) * Math.cos(st.lat * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(h)); };
