@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.66";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.67";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -924,7 +924,7 @@
     const rows = cs.slice().sort((p1, p2) => (p1.e ?? 1e9) - (p2.e ?? 1e9));
     return `<button class="back" data-back>← zurück</button>
       <div class="art3 v2"><div class="a1"><div class="big">${img(x[2] ? `${x[2]}?f=s` : "")}</div></div><div class="a2">
-        <div class="crumb">Ausland · ${esc(hfbLbl(h))}${x[7] ? ` › ${esc(x[7])}` : ""} · Art. ${fNo(id.replace(/^s/, ""))}</div><h1>${esc(latin(x[0]) || x[0])} ${favBtn(id.replace(/^s/, ""), latin(x[0]))}</h1><div class="kd2">${esc(x[8] || x[1])}${x[8] && x[8] !== x[1] ? ` <span class="kd">(${esc(CN(x[3]))}: ${esc(x[1])})</span>` : ""}</div>
+        <div class="crumb">${x[9] ? (() => { const cp = x[9].split(" › "), f = (k) => esc(JSON.stringify({ bereich: [cp[0]], ...(k > 0 ? { sub: [cp[1]] } : {}), ...(k > 1 ? { sub2: [cp[2]] } : {}) })); return `<button class="lnk" data-crumb="">Sortiment</button>${cp.map((c, k) => ` › <button class="lnk" data-crumb="${f(k)}">${esc(c)}</button>`).join("")}`; })() : `Ausland · ${esc(hfbLbl(h))}${x[7] ? ` › ${esc(x[7])}` : ""}`} · Art. ${fNo(id.replace(/^s/, ""))}</div><h1>${esc(latin(x[0]) || x[0])} ${favBtn(id.replace(/^s/, ""), latin(x[0]))}</h1><div class="kd2">${esc(x[8] || x[1])}${x[8] && x[8] !== x[1] ? ` <span class="kd">(${esc(CN(x[3]))}: ${esc(x[1])})</span>` : ""}</div>
         ${flagTags(id, !m)}
         <div class="bigpr">${es.length ? (Math.min(...es) === Math.max(...es) ? eur(es[0]) : `${eur(Math.min(...es))} – ${eur(Math.max(...es))}`) : "–"}</div><div class="kd">in ${cs.length} ${cs.length === 1 ? "Land" : "Ländern"} · umgerechnet nach EZB-Kurs</div>
         <div class="hint" style="border-color:var(--rule)">${esc(st)}</div>

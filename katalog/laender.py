@@ -207,6 +207,27 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             if d and d.get("status") != "stub" and o.get("kind") and d.get("kind"):
                 k = m.setdefault(o["kind"].strip().lower(), {}); k[d["kind"]] = k.get(d["kind"], 0) + 1
         kinds[c] = {lk: max(v, key=v.get) for lk, v in m.items() if max(v.values()) * 2 >= sum(v.values())}
+    # Kategoriepfad auf Deutsch, ebenso gelernt: voller Pfad im Land -> deutscher Pfad; sonst Elternpfad -> deutsche Ober-/Unterkategorie
+    cats, cats_up = {}, {}
+    for c, db in dbs.items():
+        m: dict[str, dict[str, int]] = {}; up: dict[str, dict[str, int]] = {}
+        for i, o in db.items():
+            d = de_db.get(i)
+            if d and d.get("status") != "stub" and o.get("cat") and d.get("cat"):
+                k = m.setdefault(o["cat"], {}); k[d["cat"]] = k.get(d["cat"], 0) + 1
+                par, dp = " › ".join(o["cat"].split(" › ")[:-1]), " › ".join(d["cat"].split(" › ")[:2])
+                if par:
+                    k = up.setdefault(par, {}); k[dp] = k.get(dp, 0) + 1
+        pick = lambda mm: {lk: max(v, key=v.get) for lk, v in mm.items() if max(v.values()) * 2 >= sum(v.values())}
+        cats[c], cats_up[c] = pick(m), pick(up)
+    def de_cat(i: str) -> str:
+        for c in countries:
+            o = dbs[c].get(i)
+            if o and o.get("cat"):
+                t = cats[c].get(o["cat"]) or cats_up[c].get(" › ".join(o["cat"].split(" › ")[:-1]))
+                if t:
+                    return t
+        return ""
     def de_kind(i: str) -> str:
         for c in countries:
             o = dbs[c].get(i)
@@ -225,8 +246,8 @@ def build_matrix(index: dict, de_db: dict) -> dict:
             o = dbs[c].get(i)
             if o and o["status"] == "active":
                 # [Name, Art, Bild, Land, Link, Kategorie im Land, IKEA-Oberkategorie (weltweit), IKEA-Produktbereich (weltweit)]
-                # ..., Art auf Deutsch (gelernt aus gemeinsamen Artikelnummern, leer wenn unbekannt)
-                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", ""), de_kind(i)]
+                # ..., Art auf Deutsch, Kategoriepfad auf Deutsch (beide gelernt aus gemeinsamen Artikelnummern, leer wenn unbekannt)
+                foreign[i] = [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", ""), de_kind(i), de_cat(i)]
                 break
         if not (i in de_db and de_db[i].get("status") == "active"):
             # neu angekündigt: in anderen Ländern von IKEA als neu markiert, in Deutschland (noch) nicht im Sortiment
