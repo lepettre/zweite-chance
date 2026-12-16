@@ -625,3 +625,9 @@ html,body{overflow-x:hidden}
 }
 .brand .ver{font-size:10px;font-weight:600;color:var(--mut);margin-left:2px}
 @media(max-width:699px){header.wx{max-width:100%;overflow:hidden}}
+/* Alarme für Produktnamen */
+.alsec{margin:18px 0 6px}.alsec .sh{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin-bottom:6px}.alsec .sh h2{margin:0}
+.alr{display:flex;align-items:center;gap:6px 14px;flex-wrap:wrap;padding:8px 10px;border:1px solid var(--rule);border-left:3px solid var(--mut);margin:0 0 6px;max-width:820px}
+.alr.hit{border-left-color:var(--red);background:var(--wash)}.alr .alt{flex:1 1 160px;min-width:0}.alr .ala{display:flex;align-items:center;gap:12px;margin-left:auto}.alr .alt b{font-size:15px}
+.alx{flex:none;width:34px;height:34px;border:1px solid var(--rule);background:none;font-size:20px;line-height:1;color:var(--mut);cursor:pointer}.alx:hover{color:var(--red);border-color:var(--red)}
+.alf{display:flex;gap:8px;max-width:820px;margin:0 0 8px}.alf input{flex:1;min-width:0;height:36px;border:1px solid var(--rule);padding:0 10px;font:inherit;font-size:14px;background:var(--bg,#fff);color:var(--ink)}

@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.73";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.74";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -316,6 +316,25 @@
   const isFavRule = (r) => (r.article_numbers || []).length === 1 && !(r.keywords || []).length && !(r.stores || []).length && !r.ui;
   const isSubRule = (r) => !!r.sub;
   const favRules = () => allRules().filter(isFavRule), searchRules = () => allRules().filter((r) => !isFavRule(r) && !isSubRule(r)), subRules = () => allRules().filter(isSubRule);
+  /* ================= Alarme für Produktnamen (experimentell) ================= */
+  const isAlarm = (r) => !!r.alarm, alarmRules = () => allRules().filter(isAlarm);
+  function alarmFind(name) {      // was es zu diesem Namen gibt: im deutschen Sortiment und (nur) im Ausland
+    const terms = fold(name).split(/\s+/).filter(Boolean); if (!terms.length) return { de: [], ab: [] };
+    const de = S.kat.items.filter((a) => !a.stub && !a.gone && a.type !== "SPR" && qok(a, name)), ab = [], seen = new Set();
+    for (const [id, x] of Object.entries(S.intl?.x || {})) { if (id[0] === "s") continue; const h = fold(`${latin(x[0])} ${x[8] || latin(x[1])}`); if (!terms.every((t) => h.includes(t))) continue; const k = nameKey(x[0]) + "|" + (x[7] || x[1]); if (seen.has(k)) continue; seen.add(k); ab.push({ id, x }); }
+    return { de: [...new Map(de.map((a) => [a.pk, a])).values()], ab };
+  }
+  async function addAlarm(name) {
+    name = String(name || "").trim().replace(/\s+/g, " "); if (name.length < 3) { toast("Bitte einen Produktnamen mit mindestens 3 Zeichen eingeben."); return; }
+    if (alarmRules().some((r) => fold(r.alarm.v) === fold(name))) { toast(`Für „${esc(name)}“ gibt es schon einen Alarm.`); return; }
+    S.rules.push({ id: newId(), name: `Alarm: ${name}`, enabled: true, notify: true, keywords: [name], alarm: { v: name, since: TODAY } });
+    if (await persistRules()) toast(`Alarm für „${esc(name)}“ angelegt. Er meldet sich auf der Startseite, sobald es dazu irgendwo ein Produkt gibt.`);
+    memo.clear(); rerender();
+  }
+  const alarmRow = (r) => { const f = alarmFind(r.alarm.v), hit = f.de.length + f.ab.length > 0, sf = (x) => x.length;
+    const txt = hit ? `<b class="up">ausgelöst</b>: ${f.de.length ? `${nf(f.de.length)} ${f.de.length === 1 ? "Produkt" : "Produkte"} im deutschen Sortiment` : ""}${f.de.length && f.ab.length ? ", " : ""}${f.ab.length ? `${nf(f.ab.length)} ${f.ab.length === 1 ? "Produkt" : "Produkte"} nur im Ausland` : ""}` : `wartet · seit ${fD(r.alarm.since || TODAY)} noch nichts gefunden`;
+    return `<div class="alr ${hit ? "hit" : ""}"><div class="alt"><b>${esc(r.alarm.v)}</b><div class="kd">${txt}</div></div><span class="ala">${hit ? `<button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}">ansehen</button>` : ""}<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(r.alarm.v)}">Fundgrube</button><button class="alx" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span></div>`; };
+  const alarmForm = () => `<form class="alf" data-alarmform><input type="text" name="n" placeholder="Alarm für Produktname, z. B. BLÅHAJ Plüsch" autocomplete="off" aria-label="Produktname für Alarm"><button class="btn" type="submit">Alarm anlegen</button></form>`;
   const SUBL = { des: "Designer", serie: "Serie", koll: "Kollektion" };
   const subLabel = (sub) => `${SUBL[sub.k] || ""} ${sub.v}`;
   const subItem = (sub, a) => (sub.k === "des" ? (S.facets?.ppl.get(a.id) || []).includes(sub.v) : a.name === sub.v);
@@ -1152,6 +1171,7 @@
     return `<div class="crumb" style="margin-top:14px">Merkliste</div><h1 style="margin:2px 0 10px">${nf(rows.length)} gemerkte Artikel</h1>
       <div class="bar2">${segB("data-set", "mkF|" + F, [["mkF|", `alle ${nf(rows.length)}`], ["mkF|de", `in DE erhältlich ${nf(cnt("de"))}`], ["mkF|ausl", `nicht in DE erhältlich ${nf(cnt("ausl"))}`], ["mkF|weg", `nicht mehr erhältlich ${nf(cnt("weg"))}`], ["mkF|neu", `neu ${nf(cnt("neu"))}`], ["mkF|fg", `in der Fundgrube ${nf(cnt("fg"))}`]])}</div>
       <div class="chips1" role="group" aria-label="Land"><button data-set="mkC|" aria-pressed="${!C}">alle Länder</button><button data-set="mkC|de" aria-pressed="${C === "de"}">Deutschland <span>${nf(deN)}</span></button>${[...ccCnt].sort((x, y) => CN(x[0]).localeCompare(CN(y[0]), "de")).map(([cc, n]) => `<button data-set="mkC|${cc}" aria-pressed="${C === cc}">${esc(CN(cc))} <span>${nf(n)}</span></button>`).join("")}</div>
+      <section class="alsec"><div class="sh"><h2>Alarme</h2><span class="kd">experimentell · für Produktnamen, die es noch nirgends gibt</span></div>${alarmForm()}${alarmRules().map(alarmRow).join("")}</section>
       ${mkChips}
       <div class="bar2">${segB("data-set", "mkS|" + so, [["mkS|neu", "zuletzt gemerkt"], ["mkS|preis", "Preis ↑"], ["mkS|teuer", "Preis ↓"], ["mkS|name", "Name"], ["mkS|fg", "Fundgrube"]])}</div>
       <p class="cnt c2"><span>${nf(l.length)} Artikel</span>${vsw("merk")}</p>
@@ -1213,7 +1233,9 @@
     const euCell = (e) => `<div class="t" ${ausGo(e.id)}>${favBtn(e.id.replace(/^s/, ""), latin(e.x[0]))}${img(e.x[2] ? `${e.x[2]}?f=s` : "")}<div class="n">${esc(latin(e.x[0]))}</div><div class="k">${esc(e.x[8] || latin(e.x[1]) || hfbLbl(e.x[6]))}</div><div class="f">neu in ${esc(ccs([...e.w]))}</div>${flagTags(e.id, true)}</div>`;
     const bEu = euNew.length ? band("Neu in Europa, noch nicht in Deutschland", `${nf(euNew.length)} Produkte · von IKEA als neu markiert oder erstmals erfasst in den letzten 30 Tagen`, euNew.map(euCell), `data-go="#/analyse?b=exklusiv" data-set2="exV|neu"`) : "";
     const myChg = chgL.filter((x) => FAVS().has(x.no)), genChg = chgL.filter((x) => !FAVS().has(x.no));
-    return `<div class="start2">${bNewF}
+    const als = alarmRules().sort((x, y) => { const h = (r) => { const f = alarmFind(r.alarm.v); return f.de.length + f.ab.length > 0 ? 0 : 1; }; return h(x) - h(y); });
+    const bAl = als.length ? `<section class="sec alsec"><div class="sh"><h2>Alarme</h2><span class="kd">experimentell · melden sich, sobald es zum Namen irgendwo ein Produkt gibt</span><button class="lnk alle" data-go="#/merkliste">neu →</button></div>${als.map(alarmRow).join("")}</section>` : "";
+    return `<div class="start2">${bAl}${bNewF}
       ${newS.length ? band("Neu im Sortiment", `letzte 30 Tage · ${nf(newS.length)} Produkte`, newS.map((x) => cellA(x, `neu am ${fS(day(x.first))}`)), `data-go="#/sortiment" data-pre="${esc(JSON.stringify({ stand: "neu" }))}"`) : learning ? `<p class="kd" style="margin-top:18px">Neu im Sortiment: erscheint nach der Anlernphase.</p>` : ""}
       ${bEu}
       ${merk}${merkHints.length ? `<section class="mhint"><h3>Zu deiner Merkliste</h3><div class="hrows">${merkHints.join("")}</div></section>` : ""}
@@ -1249,11 +1271,12 @@
     const q = S.gq || "", has = q.trim().length >= 2;
     if (!has) return `<p class="kd" style="margin-top:18px">Oben ins Suchfeld tippen: sucht im ganzen Sortiment Deutschland und in allen aktuellen Fundgrube-Angeboten, nach Name oder Artikelnummer (z. B. BILLY oder 002.638.50).</p>`;
     const arts = S.kat.items.filter((a) => !a.stub && !a.gone && a.type !== "SPR" && qok(a, q)), sets = S.kat.items.filter((a) => !a.stub && !a.gone && a.type === "SPR" && qok(a, q)).length;
-    const qso = S.qSo || "";
+    const qso = S.qSo || "", alf = alarmFind(q), hasAl = alarmRules().some((r) => fold(r.alarm.v) === fold(q.trim()));
+    const alBox = !hasAl && !arts.length && !FA().some((o) => qok(o, q)) && !alf.ab.length ? `<div class="alr"><div class="alt"><b>Nichts gefunden zu „${esc(q.trim())}“</b><div class="kd">Weder im Sortiment noch in der Fundgrube noch in den 42 Ländern.</div></div><button class="btn" data-alarm="${esc(q.trim())}">Alarm anlegen</button></div>` : hasAl ? `<p class="kd">Für „${esc(q.trim())}“ ist ein Alarm aktiv.</p>` : "";
     const offs = FA().filter((o) => qok(o, q)).sort(qso === "teuer" ? (x, y) => y.price - x.price : qso === "preis" ? (x, y) => x.price - y.price : (x, y) => (isMine(y.mid) - isMine(x.mid)) || x.price - y.price), gs = groupsOf(offs), mineN = offs.filter((o) => isMine(o.mid)).length;
     const prods = (() => { const m = new Map(); for (const a of (qso ? sortBy(arts, qso, (a) => a.price, (a) => a.name) : arts)) if (!m.has(a.pk)) m.set(a.pk, a); return [...m.values()]; })();
     const fRow = (l) => { const o = l[0], a = o.art; return `<div class="fr" data-go="${l.length > 1 && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/angebot?id=${encodeURIComponent(o.id)}`}">${img(o.thumb)}<div><b>${esc(a ? a.name : o.title)}</b> <span class="kd">${esc(shortKind(o))}</span><div><span class="tn">${l.length > 1 ? "ab " : ""}${eur(Math.min(...l.map((x) => x.price)))}</span>${o.disc != null ? ` <span class="dn">−${Math.max(...l.map((x) => x.disc ?? 0))} %</span>` : ""} <span class="kd">${l.length > 1 ? `${l.length} Angebote` : esc(o.market)}</span></div></div></div>`; };
-    return `<div class="bar2" style="margin-top:14px"><b>„${esc(q)}“</b>${segB("data-qso", qso, [["", "deine Märkte zuerst"], ...SORT3])}</div>
+    return `${alBox}<div class="bar2" style="margin-top:14px"><b>„${esc(q)}“</b>${segB("data-qso", qso, [["", "deine Märkte zuerst"], ...SORT3])}</div>
       <div class="srch2"><section class="sec"><div class="h"><h2>Sortiment</h2><span class="kd">${nf(arts.length)} Einzelartikel${sets ? ` · dazu ${nf(sets)} Sets` : ""}</span>${arts.length ? `<button class="lnk alle" data-go="#/sortiment" data-pre="${esc(JSON.stringify({ q }))}">alle im Sortiment →</button>` : ""}</div>
         ${prods.length ? tilesGrouped(prods.slice(0, 12).flatMap((a) => arts.filter((x) => x.pk === a.pk)), "prod") : `<p class="kd">Kein Artikel im Sortiment.</p>`}</section>
       <aside class="sec"><div class="h"><h2>Fundgrube</h2><span class="kd">${nf(offs.length)} ${offs.length === 1 ? "Angebot" : "Angebote"}${MINE().length ? `, ${nf(mineN)} in deinen Märkten` : ""}</span></div>
@@ -1914,6 +1937,7 @@
       location.hash = d.go; return;
     }
     if (d.set !== undefined) { const j = d.set.indexOf("|"), k = d.set.slice(0, j); S[k] = d.set.slice(j + 1); if (k === "ppSel" && S.ppSel) S.ppScroll = !t.closest("#ppw"); return rerender(); }
+    if (d.alarm) return addAlarm(d.alarm);
     if (d.qclear !== undefined) { S.gq = ""; await render(); const i = $("#hq"); if (i) i.focus(); return; }
     if (d.landgo !== undefined) { const [cc, h] = d.landgo.split("|"); S.sortCc = cc || null; S.slH = h || ""; S.slSt = ""; S.shown = innerWidth < 700 ? 40 : 150; if (location.hash.startsWith("#/sortiment")) return rerender(); location.hash = "#/sortiment"; return; }
     if (d.back !== undefined) { history.length > 1 ? history.back() : (location.hash = "#/start"); return; }
@@ -2017,7 +2041,7 @@
     if (d.minepick) { const m = MINE(); lsSet(LS.mine, t.checked ? [...new Set([...m, d.minepick])] : m.filter((x) => x !== d.minepick)); memo.clear(); return rerender(); }
   });
   document.addEventListener("toggle", (e) => { const d = e.target.dataset; if (d && d.fd) S.fo[d.fd] = e.target.open; }, true);
-  document.addEventListener("submit", (e) => { if (e.target.id === "wurl") { e.preventDefault(); lsSet(LS.workerUrl, new FormData(e.target).get("u").trim()); toast("Gespeichert, lade neu …"); setTimeout(() => location.reload(), 600); } });
+  document.addEventListener("submit", (e) => { if (e.target.dataset?.alarmform !== undefined) { e.preventDefault(); const i = e.target.elements.n; addAlarm(i.value); return; } if (e.target.id === "wurl") { e.preventDefault(); lsSet(LS.workerUrl, new FormData(e.target).get("u").trim()); toast("Gespeichert, lade neu …"); setTimeout(() => location.reload(), 600); } });
   let qt;
   document.addEventListener("input", (e) => {
     const d = e.target.dataset, id = e.target.id;
