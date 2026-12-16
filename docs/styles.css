@@ -609,3 +609,7 @@ html,body{overflow-x:clip;max-width:100%}
 /* Handy: Suchzeile darf nie breiter als der Bildschirm werden (Safari gibt Suchfeldern eine Mindestbreite) */
 .hsearch,.hd .mine{min-width:0}.hsearch input{width:100%;-webkit-appearance:none;appearance:none;padding:0}
 @media(max-width:699px){.hd{max-width:100%}.hd .mine{flex:1 1 100%;max-width:100%;box-sizing:border-box}.hsearch{flex:1 1 0;box-sizing:border-box}.hd .hmsg{flex:none}}
+/* iOS (Safari und Chrome nutzen dieselbe Engine): Suchfeld nimmt nur den Platz, den die Zeile ihm gibt; ältere iOS kennen overflow:clip nicht */
+html,body{overflow-x:hidden}
+@supports (overflow:clip){html,body{overflow-x:clip}}
+.hsearch{contain:inline-size;overflow:hidden}.hsearch input{min-width:0;width:1px;flex:1 1 0}
