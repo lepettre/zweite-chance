@@ -623,3 +623,5 @@ html,body{overflow-x:hidden}
   header.wx .hsearch input{width:100%;min-width:0;max-width:100%}
   header.wx .hmsg{margin:0 8px 0 0}
 }
+.brand .ver{font-size:10px;font-weight:600;color:var(--mut);margin-left:2px}
+@media(max-width:699px){header.wx{max-width:100%;overflow:hidden}}

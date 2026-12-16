@@ -9,7 +9,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 async function netFirst(req, cacheName) {
   const c = await caches.open(cacheName);
   try {
-    const r = await fetch(req);
+    const r = await fetch(req, { cache: "no-cache" });          // immer beim Server nachfragen, nie den 10-Minuten-Zwischenspeicher des Browsers nehmen
     if (r.ok) c.put(req, r.clone());
     return r;
   } catch (err) {
