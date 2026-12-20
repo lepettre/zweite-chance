@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.77";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.78";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -897,13 +897,14 @@
       for (const c of cs) { const v = (I.p[c.cc] || [])[i]; if (v == null) continue; pr.w.add(c.cc); const e = eurAt(c, i); if (e != null) { pr.eur.push(e); pr.per[c.cc] = Math.min(pr.per[c.cc] ?? Infinity, e); } }
       prods.set(k, pr);
     });
-    const l = [...prods.values()].filter((p) => !p.mk).map((p) => ({ ...p, w: [...p.w] }));   // in deutschen Märkten erhältlich: kein „nur dort“
-    S._fp = { u: I.updated, n: S.kat.items.length, r: S.rng?.updated, l }; return l;
+    const all = [...prods.values()].map((p) => ({ ...p, w: [...p.w] })), l = all.filter((p) => !p.mk);   // in deutschen Märkten erhältlich: kein „nur dort“
+    S._fp = { u: I.updated, n: S.kat.items.length, r: S.rng?.updated, l, all }; return l;
   }
+  const fProdsAll = () => { fProds(); return S._fp.all; };      // auch Produkte, die es nur im deutschen Markt gibt (für die Suche)
   const fProdsNew = () => fProds().filter((p) => p.cls !== "var");      // ohne Varianten deutscher Produkte
   const ccs = (w) => (w.length > 6 ? `${w.slice(0, 6).map((c) => c.toUpperCase()).join(" ")} +${w.length - 6}` : w.map((c) => c.toUpperCase()).join(" "));
   const span = (e) => (!e.length ? "" : Math.min(...e) === Math.max(...e) ? eur(e[0]) : `${eur(Math.min(...e))} – ${eur(Math.max(...e))}`);
-  const fpName = (r) => latin(r.x[0]), fpSub = (r) => [r.x[8] || latin(r.x[1]) || hfbLbl(r.hfb), `${r.w.length === 1 ? "nur in" : `in ${r.w.length} Ländern:`} ${ccs(r.w)}`, r.nwc ? `neu markiert in ${ccs(r.nwc)}` : "", r.ids.length > 1 ? `${r.ids.length} Farben/Größen` : ""].filter(Boolean).join(" · ");
+  const fpName = (r) => latin(r.x[0]), fpSub = (r) => [r.x[8] || latin(r.x[1]) || hfbLbl(r.hfb), r.mk ? `in Deutschland nur im Markt (${r.mk})` : "", `${r.w.length === 1 ? "nur in" : `in ${r.w.length} Ländern:`} ${ccs(r.w)}`, r.nwc ? `neu markiert in ${ccs(r.nwc)}` : "", r.ids.length > 1 ? `${r.ids.length} Farben/Größen` : ""].filter(Boolean).join(" · ");
   const fpAttr = (r) => ausGo(r.ids[0]);
   const fpCell = (r) => `<div class="t" ${fpAttr(r)}>${favBtn(r.ids[0].replace(/^s/, ""), fpName(r))}${img(r.x[2] ? `${r.x[2]}?f=xs` : "")}<div class="n">${esc(fpName(r))}</div><div class="k">${esc(fpSub(r))}</div><div class="p">${span(r.eur)}</div>${flagTags(r.ids, true)}</div>`;
   const fpView = (l, vk) => (VK(vk) ? `<div class="imgs">${l.map((r) => `<div ${fpAttr(r)}>${favBtn(r.ids[0].replace(/^s/, ""), fpName(r))}${img(r.x[2] ? `${r.x[2]}?f=xs` : "")}<div class="n">${esc(fpName(r))}</div><div class="k">${esc(fpSub(r))}</div><div class="p">${span(r.eur)}</div>${flagTags(r.ids, true)}</div>`).join("")}</div>`
@@ -1272,12 +1273,16 @@
   const sortBy = (l, k, price, name) => l.slice().sort(k === "preis" ? (x, y) => (price(x) ?? 1e9) - (price(y) ?? 1e9) : k === "teuer" ? (x, y) => (price(y) ?? -1) - (price(x) ?? -1) : k === "name" ? (x, y) => name(x).localeCompare(name(y), "de") : () => 0);
   const qBox = (tab, f) => `<input class="q2" type="search" id="q-${tab}" data-q="${tab}" placeholder="Suchen: Name oder Artikelnummer" value="${esc(f.q || "")}" aria-label="Suchen">`;
   // Globale Suche: Treffer im Sortiment und in der Fundgrube getrennt
-  function pageSearch() {
-    const q = S.gq || "", has = q.trim().length >= 2;
-    if (!has) return `<p class="kd" style="margin-top:18px">Oben ins Suchfeld tippen: sucht im ganzen Sortiment Deutschland und in allen aktuellen Fundgrube-Angeboten, nach Name oder Artikelnummer (z. B. BILLY oder 002.638.50).</p>`;
+  const intlSearch = (q) => {         // Produkte, die es in Deutschland nicht gibt, nach Name, Art (auch Landessprache), Kategorie oder Artikelnummer
+    const I = S.intl; if (!I) return []; const terms = fold(q).split(/\s+/).filter(Boolean), num = q.replace(/\D/g, "");
+    return fProdsAll().filter((p) => { if (!p._h) p._h = fold(p.ids.map((id) => { const x = I.x[id] || []; return `${x[0] || ""} ${x[1] || ""} ${x[8] || ""} ${x[9] || ""} ${x[5] || ""} ${x[7] || ""} ${id}`; }).join(" ")); return (num.length >= 6 && p.ids.some((id) => id.replace(/^s/, "").includes(num))) || terms.every((t) => p._h.includes(t)); });
+  };
+  function searchBody(q) {
+    const has = q.trim().length >= 2;
+    if (!has) return `<p class="kd" style="margin-top:18px">Oben ins Suchfeld tippen: sucht im deutschen Sortiment, in der Fundgrube und in den 42 Ländern, nach Name, Art oder Artikelnummer (z. B. BILLY oder 002.638.50).</p>`;
     const arts = S.kat.items.filter((a) => !a.stub && !a.gone && a.type !== "SPR" && qok(a, q)), sets = S.kat.items.filter((a) => !a.stub && !a.gone && a.type === "SPR" && qok(a, q)).length;
-    const qso = S.qSo || "", alf = alarmFind(q), hasAl = alarmRules().some((r) => fold(r.alarm.v) === fold(q.trim()));
-    const alBox = !hasAl && !arts.length && !FA().some((o) => qok(o, q)) && !alf.ab.length ? `<div class="alr"><div class="alt"><b>Nichts gefunden zu „${esc(q.trim())}“</b><div class="kd">Weder im Sortiment noch in der Fundgrube noch in den 42 Ländern.</div></div><button class="btn" data-alarm="${esc(q.trim())}">Alarm anlegen</button></div>` : hasAl ? `<p class="kd">Für „${esc(q.trim())}“ ist ein Alarm aktiv.</p>` : "";
+    const qso = S.qSo || "", ab = intlSearch(q), hasAl = alarmRules().some((r) => fold(r.alarm.v) === fold(q.trim()));
+    const alBox = !hasAl && !arts.length && !FA().some((o) => qok(o, q)) && !ab.length ? `<div class="alr"><div class="alt"><b>Nichts gefunden zu „${esc(q.trim())}“</b><div class="kd">Weder im Sortiment noch in der Fundgrube noch in den 42 Ländern.</div></div><button class="btn" data-alarm="${esc(q.trim())}">Alarm anlegen</button></div>` : hasAl ? `<p class="kd">Für „${esc(q.trim())}“ ist ein Alarm aktiv.</p>` : "";
     const offs = FA().filter((o) => qok(o, q)).sort(qso === "teuer" ? (x, y) => y.price - x.price : qso === "preis" ? (x, y) => x.price - y.price : (x, y) => (isMine(y.mid) - isMine(x.mid)) || x.price - y.price), gs = groupsOf(offs), mineN = offs.filter((o) => isMine(o.mid)).length;
     const prods = (() => { const m = new Map(); for (const a of (qso ? sortBy(arts, qso, (a) => a.price, (a) => a.name) : arts)) if (!m.has(a.pk)) m.set(a.pk, a); return [...m.values()]; })();
     const fRow = (l) => { const o = l[0], a = o.art; return `<div class="fr" data-go="${l.length > 1 && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/angebot?id=${encodeURIComponent(o.id)}`}">${img(o.thumb)}<div><b>${esc(a ? a.name : o.title)}</b> <span class="kd">${esc(shortKind(o))}</span><div><span class="tn">${l.length > 1 ? "ab " : ""}${eur(Math.min(...l.map((x) => x.price)))}</span>${o.disc != null ? ` <span class="dn">−${Math.max(...l.map((x) => x.disc ?? 0))} %</span>` : ""} <span class="kd">${l.length > 1 ? `${l.length} Angebote` : esc(o.market)}</span></div></div></div>`; };
@@ -1285,8 +1290,10 @@
       <div class="srch2"><section class="sec"><div class="h"><h2>Sortiment</h2><span class="kd">${nf(arts.length)} Einzelartikel${sets ? ` · dazu ${nf(sets)} Sets` : ""}</span>${arts.length ? `<button class="lnk alle" data-go="#/sortiment" data-pre="${esc(JSON.stringify({ q }))}">alle im Sortiment →</button>` : ""}</div>
         ${prods.length ? tilesGrouped(prods.slice(0, 12).flatMap((a) => arts.filter((x) => x.pk === a.pk)), "prod") : `<p class="kd">Kein Artikel im Sortiment.</p>`}</section>
       <aside class="sec"><div class="h"><h2>Fundgrube</h2><span class="kd">${nf(offs.length)} ${offs.length === 1 ? "Angebot" : "Angebote"}${MINE().length ? `, ${nf(mineN)} in deinen Märkten` : ""}</span></div>
-        ${gs.length ? `<div class="frl">${gs.slice(0, 10).map(fRow).join("")}</div>${offs.length ? `<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(q)}">alle in der Fundgrube →</button>` : ""}` : `<p class="kd">Gerade kein Angebot.</p>`}</aside></div>`;
+        ${gs.length ? `<div class="frl">${gs.slice(0, 10).map(fRow).join("")}</div>${offs.length ? `<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(q)}">alle in der Fundgrube →</button>` : ""}` : `<p class="kd">Gerade kein Angebot.</p>`}</aside></div>
+      ${ab.length ? `<section class="sec"><div class="h"><h2>Im Ausland</h2><span class="kd">${nf(ab.length)} Produkte ohne deutsche Artikelnummer im Online-Sortiment · 42 Länder</span>${vsw("sx")}</div>${fpView(ab.slice().sort((x, y) => CLS_RANK[x.cls] - CLS_RANK[y.cls] || y.w.length - x.w.length).slice(0, S.more.sx ? 120 : 24), "sx")}${ab.length > 24 ? `<button class="lnk" data-more="sx">${S.more.sx ? "weniger" : `mehr zeigen (${nf(Math.min(120, ab.length))})`}</button>` : ""}</section>` : ""}`;
   }
+  function pageSearch() { return `<div id="sres">${searchBody(S.gq || "")}</div>`; }
   function pageFund() {
     const f = S.f.fund, mine = MINE();
     if (!S.fmInit) { S.fmInit = true; if (mine.length && !on(f.markt)) S.f.fund = { ...f, markt: [...mine] }; }
@@ -1871,7 +1878,7 @@
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
-      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft"].includes(p.get("b")));
+      const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste", "suche"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1952,7 +1959,7 @@
     }
     if (d.set !== undefined) { const j = d.set.indexOf("|"), k = d.set.slice(0, j); S[k] = d.set.slice(j + 1); if (k === "ppSel" && S.ppSel) S.ppScroll = !t.closest("#ppw"); return rerender(); }
     if (d.alarm) return addAlarm(d.alarm);
-    if (d.qclear !== undefined) { S.gq = ""; await render(); const i = $("#hq"); if (i) i.focus(); return; }
+    if (d.qclear !== undefined) { S.gq = ""; const i = $("#hq"), box = $("#sres"); if (i) i.value = ""; if (box) box.innerHTML = searchBody(""); else await render(); $(".hqx")?.remove(); (i || $("#hq"))?.focus(); return; }
     if (d.landgo !== undefined) { const [cc, h] = d.landgo.split("|"); S.sortCc = cc || null; S.slH = h || ""; S.slSt = ""; S.shown = innerWidth < 700 ? 40 : 150; if (location.hash.startsWith("#/sortiment")) return rerender(); location.hash = "#/sortiment"; return; }
     if (d.back !== undefined) { history.length > 1 ? history.back() : (location.hash = "#/start"); return; }
     if (d.runsearch) { const r = allRules().find((x) => x.id === d.runsearch); if (!r) return; S.f.fund = r.ui ? JSON.parse(JSON.stringify(r.ui)) : { q: (r.keywords || []).join(" ") || (r.article_numbers || []).join(" "), ...(r.stores?.length ? { markt: r.stores.filter((s) => storeList().some((x) => x.id === s)) } : {}), ...(r.max_price ? { preis: { max: String(r.max_price) } } : {}) }; location.hash = "#/fundgrube"; return; }
@@ -2061,7 +2068,10 @@
     const d = e.target.dataset, id = e.target.id;
     const refocus = () => { const i = document.getElementById(id); if (i) { i.focus(); i.setSelectionRange?.(i.value.length, i.value.length); } };
     if (d.sq) { S.sq[d.sq] = e.target.value; clearTimeout(qt); qt = setTimeout(async () => { keepScroll = true; await render(); refocus(); }, 150); return; }
-    if (d.gq !== undefined) { clearTimeout(qt); const v = e.target.value; qt = setTimeout(async () => { S.gq = v; if (!location.hash.startsWith("#/suche")) { location.hash = "#/suche"; await new Promise((r) => setTimeout(r, 30)); } else { keepScroll = true; await render(); } refocus(); }, 250); return; }
+    if (d.gq !== undefined) { clearTimeout(qt); const v = e.target.value; qt = setTimeout(async () => {
+      S.gq = v; const box = $("#sres");
+      if (box && location.hash.startsWith("#/suche")) { box.innerHTML = searchBody(v); const x = $(".hqx"); if (v && !x) $(".hsearch")?.insertAdjacentHTML("beforeend", `<button type="button" class="hqx" data-qclear aria-label="Suche löschen">×</button>`); else if (!v && x) x.remove(); return; }   // nur die Ergebnisse tauschen, nichts wird neu geladen
+      location.hash = "#/suche"; await new Promise((r) => setTimeout(r, 30)); refocus(); }, 200); return; }
     if (d.q) { clearTimeout(qt); const v = e.target.value; qt = setTimeout(async () => { setF(d.q, "q", v); keepScroll = true; await render(); refocus(); }, 300); }
   });
   document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.dataset?.range) { e.preventDefault(); const tb = tabKey(), dd = e.target.dataset, cur = S.f[tb][dd.range] || {}; setF(tb, dd.range, { ...cur, [dd.side]: e.target.value }); S.open = null; rerender(); return; } if (e.key === "Escape" && S.open) { S.open = null; rerender(); } if (e.key === "Enter" && e.target.matches?.("tr[data-go],div[data-go]")) e.target.click(); });
