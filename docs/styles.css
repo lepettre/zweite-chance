@@ -666,3 +666,11 @@ details.eb>summary b{font-size:17px;font-weight:700}
 .alc .lnk{padding:5px 4px;font-weight:600}.alc .lnk i{font-style:normal;font-weight:400;color:var(--mut);font-size:12px;margin-left:4px}.alc.hit .lnk i{color:var(--red)}
 .alx2{border:0;background:none;color:var(--mut);font-size:17px;width:28px;height:30px;cursor:pointer}.alx2:hover{color:var(--red)}
 @media(max-width:699px){.start2 .band{grid-auto-columns:128px}}
+/* Alarme in der Merkliste */
+.alfrow{margin:6px 0 4px}.alfrow .alf{margin:0}
+.alt2{position:relative;border:1px dashed var(--mut);padding:10px;display:flex;flex-direction:column;gap:2px;min-height:100%}
+.alt2.hit{border-color:var(--red);border-style:solid;background:var(--wash)}.alt2 .alico,.alrow .alico{color:var(--mut)}.alt2.hit .alico{color:var(--red)}
+.alt2 .alico{align-self:center;margin:14px 0 8px}.alt2 .n{font-weight:700}.alt2 .f{font-size:12.5px;color:var(--ink2)}.alt2 .ala{margin-top:auto;padding-top:8px;display:flex;align-items:center;gap:12px}
+.alrow .ala{display:flex;justify-content:flex-end;align-items:center;gap:12px}
+.imgs>.alt2{padding:12px 12px 8px;min-height:0;align-self:start;box-sizing:border-box}.alt2 .n,.alt2 .k,.alt2 .f{white-space:normal}.alt2 .ala{flex-wrap:wrap}
+h1 small{font-size:.4em;font-weight:500;color:var(--mut);letter-spacing:0}
