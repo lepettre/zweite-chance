@@ -1,0 +1,49 @@
+name: Rettung
+
+# Führt einen älteren, vollständigen Stand mit dem aktuellen zusammen (katalog/rettung.py). Nur von Hand startbar.
+on:
+  workflow_dispatch:
+    inputs:
+      stand:
+        description: "Commit des älteren Stands"
+        required: true
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: katalog
+  cancel-in-progress: false
+
+jobs:
+  rettung:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+      STAND: ${{ inputs.stand }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - name: Tests
+        run: python -m unittest tests.test_scripts tests.test_rettung -q
+      - name: Älteren Stand holen
+        run: |
+          mkdir alt && cd alt && git init -q .
+          git fetch -q --depth 1 "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" "$STAND"
+          git checkout -q FETCH_HEAD
+          [ -s k/items.bin ] && [ -s d/current.bin ]
+      - name: Aktuellen Stand holen
+        run: bash scripts/fetch_site.sh
+      - name: Zusammenführen und prüfen
+        run: |
+          python -m katalog.rettung alt site ziel
+          rm -rf site/d site/k && mv ziel/d ziel/k site/
+      - name: Veröffentlichen
+        run: bash scripts/publish.sh alles

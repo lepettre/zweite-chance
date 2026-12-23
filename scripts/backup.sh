@@ -4,10 +4,12 @@
 # Git speichert sie deshalb nur einmal.
 set -euo pipefail
 cd "${GITHUB_WORKSPACE:-$(pwd)}"
-URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+URL="${SITE_URL:-https://x-access-token:${GH_TOKEN:-}@github.com/${GITHUB_REPOSITORY:-}.git}"
 DIR=out/backup
 mkdir -p out
-if git ls-remote --exit-code --heads "$URL" backup >/dev/null 2>&1; then
+rc=0; git ls-remote --exit-code --heads "$URL" backup >/dev/null 2>&1 || rc=$?
+if [ "$rc" -ne 0 ] && [ "$rc" -ne 2 ]; then echo "GitHub nicht erreichbar - Sicherung beim nächsten Lauf."; exit 0; fi
+if [ "$rc" -eq 0 ]; then
   [ -d "$DIR/.git" ] || git clone -q -b backup "$URL" "$DIR"
 else
   mkdir -p "$DIR"

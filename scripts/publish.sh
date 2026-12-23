@@ -2,14 +2,26 @@
 # Veröffentlicht docs/ (App) + Daten als verlaufsloser Branch gh-pages.
 #   publish.sh            -> Fundgrube-Lauf: besitzt d/ (k/ wird frisch vom Server übernommen)
 #   publish.sh none       -> nur App-Dateien (docs/) erneuern, Daten unverändert vom Server
+#   publish.sh alles      -> d/ und k/ vollständig aus site/ (nur für Rettungen; nur, wenn der Server seit dem Holen unverändert ist)
 #   publish.sh k a b ...  -> Katalog-/Sortiment-Lauf: besitzt nur die Dateien a, b ... in k/ (alles andere wird frisch übernommen)
 # Langlaufende Jobs überschreiben so nie die Daten, die ein anderer Job inzwischen veröffentlicht hat.
 set -euo pipefail
 cd "${GITHUB_WORKSPACE:-$(pwd)}"
 OWN="${1:-d}"; [ $# -gt 0 ] && shift || true
-URL="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
-fresh="$(mktemp -d)"
-git clone -q --depth 1 -b gh-pages "$URL" "$fresh" 2>/dev/null || mkdir -p "$fresh/d" "$fresh/k"
+URL="${SITE_URL:-https://x-access-token:${GH_TOKEN:-}@github.com/${GITHUB_REPOSITORY:-}.git}"
+FILES=("$@")
+
+# Baut auf dem aktuellen Stand des Servers auf und veröffentlicht nur, wenn dieser inzwischen unverändert ist.
+# Rückgabe 0 = veröffentlicht, 1 = neuer Versuch sinnvoll, 3 = Abbruch (nichts wird überschrieben).
+versuch() {
+fresh="$(mktemp -d)"; base=""
+if git clone -q --depth 1 -b gh-pages "$URL" "$fresh"; then
+  base="$(git -C "$fresh" rev-parse HEAD)"
+elif [ "${FIRST_RUN:-}" = "1" ]; then
+  mkdir -p "$fresh/d" "$fresh/k"
+else
+  echo "Aktueller Stand nicht abrufbar."; return 1
+fi
 rm -rf out/pub && mkdir -p out/pub
 cp docs/index.html docs/app.js docs/core.js docs/styles.css docs/alt.html docs/app-alt.js docs/styles-alt.css docs/bookmarklet.src.js out/pub/
 cp docs/manifest.webmanifest docs/sw.js docs/map.json out/pub/
@@ -27,22 +39,51 @@ sed -i -E "s#\"src\": \"(icons/[^\"?]+)\"#\"src\": \"\1?v=$V\"#g" out/pub/manife
 [ -d "$fresh/k" ] && cp -r "$fresh/k" out/pub/k
 if [ "$OWN" = none ]; then
   :   # nur die App-Dateien erneuern, alle Daten bleiben wie auf dem Server
+elif [ "$OWN" = alles ]; then
+  if [ "$(cat site/.basis 2>/dev/null)" != "$base" ]; then echo "::error::Abbruch: Der Server hat sich seit dem Holen geändert - Rettung neu starten."; return 3; fi
+  rm -rf out/pub/d out/pub/k && cp -r site/d out/pub/d && cp -r site/k out/pub/k || return 3
 elif [ "$OWN" = d ]; then
-  rm -rf out/pub/d && cp -r site/d out/pub/d
+  rm -rf out/pub/d && cp -r site/d out/pub/d || return 3
+  [ -f "$fresh/d/handbuch.bin" ] && cp -f "$fresh/d/handbuch.bin" out/pub/d/handbuch.bin      # gehört dem Handbuch-Lauf
 else
   mkdir -p out/pub/k
-  for f in "$@"; do [ -f "site/k/$f" ] && cp -f "site/k/$f" "out/pub/k/$f"; done
+  for f in "${FILES[@]}"; do [ -f "site/k/$f" ] && cp -f "site/k/$f" "out/pub/k/$f"; done
 fi
 [ -d extra ] && cp -r extra/. out/pub/          # z. B. verschluesseltes Handbuch (d/handbuch.bin)
 # Verzeichnis aller Datendateien: Grundlage fuer das Komplett-Backup in der App (nur Dateinamen, Inhalte bleiben verschluesselt)
 ( cd out/pub && find d k -type f -name '*.bin' 2>/dev/null | sort | python3 -c 'import sys,json;print(json.dumps({"files":[l.strip() for l in sys.stdin if l.strip()]}))' > files.json ) || true
-cd out/pub
-git init -q -b gh-pages
-git config user.name "bot"
-git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-git add -A
-git commit -q -m "Stand $(date -u +%Y-%m-%dT%H:%MZ)"
-git remote add origin "$URL"
-for i in 1 2 3; do git push -q -f origin gh-pages && exit 0; sleep 5; done
-echo "Veröffentlichen fehlgeschlagen" >&2
+# Schutz: keine Datendatei darf verschwinden, und der Bestand darf nicht einbrechen
+if [ ! -s out/pub/index.html ] || [ ! -s out/pub/app.js ] || [ ! -s out/pub/core.js ] || [ ! -s out/pub/styles.css ]; then echo "::error::Abbruch: App-Dateien unvollständig."; return 3; fi
+for sub in d k; do
+  [ -d "$fresh/$sub" ] || continue
+  weg="$(comm -23 <(cd "$fresh/$sub" && ls | sort) <(cd "out/pub/$sub" 2>/dev/null && ls | sort))"
+  if [ -n "$weg" ]; then echo "::error::Abbruch: Diese Dateien würden verschwinden: $weg"; return 3; fi
+  alt="$(cat "$fresh/$sub"/* | wc -c)"; neu="$(cat "out/pub/$sub"/* | wc -c)"
+  if [ "$neu" -lt $(( alt * 85 / 100 )) ]; then echo "::error::Abbruch: $sub/ würde von $alt auf $neu Byte schrumpfen."; return 3; fi
+  for f in "$fresh/$sub"/*; do                      # auch einzeln; laufend schwankende Dateien ausgenommen
+    n="$(basename "$f")"; case "$n" in current.bin|gaps.bin|state.bin|meta.bin) continue;; esac
+    alt="$(wc -c < "$f")"; neu="$(wc -c < "out/pub/$sub/$n")"
+    if [ "$alt" -gt 20000 ] && [ "$neu" -lt $(( alt * 85 / 100 )) ]; then echo "::error::Abbruch: $sub/$n würde von $alt auf $neu Byte schrumpfen."; return 3; fi
+  done
+done
+(
+  cd out/pub
+  git init -q -b gh-pages
+  git config user.name "bot"
+  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+  git add -A
+  git commit -q -m "Stand $(date -u +%Y-%m-%dT%H:%MZ)"
+  git push -q --force-with-lease="gh-pages:$base" "$URL" gh-pages
+) || return 1
+return 0
+}
+
+for wait in ${SITE_WAITS:-5 15 30 60 0}; do
+  rc=0; versuch || rc=$?
+  [ "$rc" -eq 0 ] && exit 0
+  [ "$rc" -eq 3 ] && exit 1
+  echo "Veröffentlichen nicht möglich (nicht erreichbar oder zwischenzeitlich geändert), neuer Versuch in ${wait} s."
+  sleep "$wait"
+done
+echo "::error::Veröffentlichen fehlgeschlagen"
 exit 1
