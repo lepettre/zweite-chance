@@ -23,14 +23,14 @@ else
   echo "Aktueller Stand nicht abrufbar."; return 1
 fi
 rm -rf out/pub && mkdir -p out/pub
-cp docs/index.html docs/app.js docs/core.js docs/styles.css docs/alt.html docs/app-alt.js docs/styles-alt.css docs/neu.html docs/app-neu.js docs/styles-neu.css docs/bookmarklet.src.js out/pub/
+cp docs/index.html docs/app.js docs/core.js docs/styles.css docs/alt.html docs/app-alt.js docs/styles-alt.css docs/neu.html docs/app-neu.js docs/styles-neu.css docs/entwurf.html docs/app-entwurf.js docs/styles-entwurf.css docs/bookmarklet.src.js out/pub/
 cp docs/manifest.webmanifest docs/sw.js docs/map.json out/pub/
 cp -r docs/icons out/pub/icons
 touch out/pub/.nojekyll
 # Jede Veröffentlichung bekommt eine eigene Versionsmarke, damit Browser nie eine alte App aus dem Zwischenspeicher nehmen
 V="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
-for f in out/pub/index.html out/pub/alt.html out/pub/neu.html; do
-  sed -i -E "s#(src|href)=\"(app|app-alt|app-neu|core)\.js\"#\1=\"\2.js?v=$V\"#g; s#href=\"(styles|styles-alt|styles-neu)\.css\"#href=\"\1.css?v=$V\"#g" "$f"
+for f in out/pub/index.html out/pub/alt.html out/pub/neu.html out/pub/entwurf.html; do
+  sed -i -E "s#(src|href)=\"(app|app-alt|app-neu|app-entwurf|core)\.js\"#\1=\"\2.js?v=$V\"#g; s#href=\"(styles|styles-alt|styles-neu|styles-entwurf)\.css\"#href=\"\1.css?v=$V\"#g" "$f"
   # Icons und Manifest ebenfalls mit Versionsmarke (sonst zeigt der Browser alte Icons)
   sed -i -E "s#href=\"(icons/[^\"?]+|manifest\.webmanifest)\"#href=\"\1?v=$V\"#g" "$f"
 done
