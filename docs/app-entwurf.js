@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.82";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.83";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1131,6 +1131,121 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       for (const h of D.hit) { const d = (h[0] - mx) ** 2 + (h[1] - my) ** 2; if (d < bd) { bd = d; best = h; } }
       if (best) { S.ppSel = best[2]; rerender(); } };
   }
+  /* ================= Produktwolke und Länderprofile =================
+     Ein Produkt = gleicher Name und gleicher IKEA-Produktbereich, alle Farben, Größen und Länder zusammen (sprachunabhängig, deshalb über Länder vergleichbar). */
+  const WCOL = { teu: "#c8102e", gue: "#257de0", nein: "#f2a600", norm: "#a9adb2" };
+  function wbase() {
+    if (memo.has("wbase")) return memo.get("wbase");
+    const I = S.intl, m = new Map(), deN = deProd().deNames, ccs_ = ["de", ...I.countries.map((c) => c.cc)];
+    const get = (nm, pa) => { const k = nameKey(nm) + "|" + (pa || ""); if (!m.has(k)) m.set(k, { k, ids: [], pr: {}, w: new Set(), r: [], o: [] }); return m.get(k); };
+    I.ids.forEach((id, i) => { if (id[0] === "s") return; const a = S.kat.byId.get(id), de = a && !a.stub, x = I.x[id]; if (!de && !x) return;
+      const p = get(de ? a.name : x[0], de ? a.pa || x?.[7] : x[7]); p.ids.push(id); p.h ||= hfbAt(i) || a?.hfb || x?.[6] || ""; const v = [];
+      for (const c of I.countries) { if ((I.p[c.cc] || [])[i] == null) continue; p.w.add(c.cc); const e = eurAt(c, i); if (e != null) { v.push(e); (p.pr[c.cc] ||= []).push(e); } }
+      if (de && !a.gone && a.type !== "SPR") { p.w.add("de"); if (a.price) (p.pr.de ||= []).push(a.price); p.a ||= a; if (a.price && v.length >= 20) { const md = qn(v, 0.5); p.r.push(a.price / md); p.o.push([a.price / md, a, md]); } } });
+    for (const a of S.kat.items) if (!a.stub && !a.gone && a.type !== "SPR" && !I.pos.has(a.id)) { const p = get(a.name, a.pa); p.ids.push(a.id); p.h ||= a.hfb || ""; p.w.add("de"); p.a ||= a; if (a.price) (p.pr.de ||= []).push(a.price); }
+    const l = [];
+    for (const p of m.values()) { if (!p.w.size) continue; for (const c of Object.keys(p.pr)) p.pr[c] = qn(p.pr[c], 0.5);
+      p.n = p.w.size; p.y = p.pr.de ?? qn(Object.values(p.pr), 0.5); p.ra = p.r.length ? qn(p.r, 0.5) : null;
+      p.nein = !p.w.has("de") && p.ids.every((id) => { const c = clsOf(id); return (c === "serie" || c === "einzel") && !deMk(id); });
+      p.st = p.ra != null && p.ra >= 1.15 ? "teu" : p.ra != null && p.ra <= 0.85 ? "gue" : p.nein ? "nein" : "norm";
+      if (p.o.length) { p.o.sort((x, y) => Math.abs(x[0] - p.ra) - Math.abs(y[0] - p.ra)); [, p.a, p.md] = p.o[0]; p.da = p.a.price; }       // Beispielartikel nah an der mittleren Abweichung
+      p.id = p.a ? p.a.id : p.ids[0]; const x = I.x[p.id]; p.name = p.a ? p.a.name : latin(x?.[0]); p.kind = p.a ? p.a.kind : x?.[8] || latin(x?.[1]) || hfbLbl(p.h); p.img = p.a ? p.a.thumb : x?.[2] || "";
+      p.go = p.a ? `#/artikel?id=${encodeURIComponent(p.id)}` : `#/ausland?id=${encodeURIComponent(p.id)}`; delete p.r; delete p.o; l.push(p); }
+    const R = { l, n: ccs_.length, ccs: ccs_ }; memo.set("wbase", R); return R;
+  }
+  const wImg = (p, s) => (!p.img ? "" : p.a ? (s === "xs" ? p.img : bigT(p.img)) : `${p.img}?f=${s}`);
+  const IN = { us: "den USA", ch: "der Schweiz", sk: "der Slowakei", nl: "den Niederlanden", ae: "den Emiraten", ph: "den Philippinen" }, inC = (c) => IN[c] || cnD(c);
+  const wWo = (p) => { const w = [...p.w]; return p.n === wbase().n ? "in allen Ländern" : p.n === 1 ? `nur in ${inC(w[0])}` : p.n <= 3 ? w.map(cnD).join(", ") : `in ${p.n} Ländern`; };
+  const wFact = (p) => (p.ra != null && p.st !== "norm" ? `anderswo meist ${eur(p.md)}` : esc(wWo(p)));
+  const WG = [["", "Alle"], ["teu", "Hier teurer"], ["gue", "Hier günstiger"], ["nein", "Gibt es hier nicht"], ["ein", "Nur in einem Land"], ["alle", "Überall"]];
+  const inWG = (p, g) => (g === "ein" ? p.n === 1 : g === "alle" ? p.n === wbase().n : !g || p.st === g);
+  const wSort = { "": (a, b) => Math.abs(Math.log(b.ra || 1)) - Math.abs(Math.log(a.ra || 1)), teu: (a, b) => b.ra - a.ra, gue: (a, b) => a.ra - b.ra, nein: (a, b) => b.n - a.n || (b.y || 0) - (a.y || 0), ein: (a, b) => (b.y || 0) - (a.y || 0), alle: (a, b) => (b.y || 0) - (a.y || 0) };
+  const BANDS = () => { const n = wbase().n; return [[1, 1, "1 Land"], [2, 5, "2–5"], [6, 15, "6–15"], [16, 30, "16–30"], [31, n - 1, `31–${n - 1}`], [n, n, `alle ${n}`]]; };
+  function wolke() {
+    if (!S.intl) return noIntl;
+    const B = wbase(), G = S.woG || "", H = S.woH || "", X = H ? "land" : S.woX || "land", l0 = B.l.filter((p) => p.y && (!H || p.h === H)), hit = l0.filter((p) => inWG(p, G)).sort(wSort[G]);
+    const cols = X === "land" ? BANDS().map(([a, b, l]) => ({ l, has: (p) => p.n >= a && p.n <= b })) : ovCats().filter((h) => !H || h === H).map((h) => ({ l: hfbLbl(h), has: (p) => p.h === h }));
+    const sel = S.woSel ? B.l.find((p) => p.k === S.woSel) : null; S._wo = { cols, l: l0, G, sel, top: hit };
+    const chip = ([v, l]) => `<button data-set="woG|${v}" aria-pressed="${G === v}">${WCOL[v] ? `<i class="wd" style="background:${WCOL[v]}"></i>` : ""}${l} <small>${nf(l0.filter((p) => inWG(p, v)).length)}</small></button>`;
+    const cat = `<div class="chips1 ovc wcat" role="group" aria-label="Kategorie"><button data-set="woH|" aria-pressed="${!H}">Alle Kategorien</button>${ovCats().map((h) => `<button data-set="woH|${esc(h)}" aria-pressed="${H === h}">${esc(hfbLbl(h))}</button>`).join("")}</div>`;
+    const note = { "": "Rot kostet hier mindestens 15 % mehr als im Mittel der anderen Länder, Blau mindestens 15 % weniger. Gelb gibt es hier nicht: Der Name fehlt im deutschen Sortiment. Grau ist unauffällig oder nicht vergleichbar.", teu: "Mindestens 15 % teurer als im Mittel der anderen Länder, größter Abstand zuerst.", gue: "Mindestens 15 % günstiger als im Mittel der anderen Länder, größter Abstand zuerst.", nein: "Der Name kommt im deutschen Sortiment nicht vor. Am weitesten verbreitete zuerst.", ein: "Nur ein einziges Land führt diese Produkte.", alle: `In allen ${B.n} Ländern erhältlich.` }[G];
+    const part = hit.slice(0, S.more.wo ? S.shown : 24), mehr = (n, k) => (!S.more[k] && n > 24 ? `<p><button class="btn" data-more="${k}">weitere zeigen (${nf(n - 24)} übrig)</button></p>` : moreBtn(n));
+    return `<div class="ov wo"><div class="ovr"><div class="chips1 ovk" role="group" aria-label="Auswahl">${WG.map(chip).join("")}</div>${cat}
+      <div class="ovt">${H ? `<b>${esc(hfbLbl(H))}</b>` : segB("data-set", "woX|" + X, [["woX|land", "Nach Verbreitung"], ["woX|kat", "Nach Kategorie"]])}<span class="kd">Ein Punkt = ein Produkt, Höhe = ungefährer Preis, antippen zeigt es</span></div>
+      <div class="wow"><canvas id="woc" role="img" aria-label="Alle Produkte nach Preis und ${X === "land" ? "Zahl der Länder" : "Kategorie"}"></canvas><div id="wot" hidden></div></div>
+      ${sel ? wSel(sel) : ""}<p class="kd">${note} Preise in Euro, Steuern je Land verschieden.</p></div></div>
+      <div class="imgs ovi">${part.map((p) => ovTile({ go: p.go, no: p.id.replace(/^s/, ""), name: p.name, kind: p.kind, img: wImg(p, "s"), price: p.da ?? p.y, fact: wFact(p) })).join("")}</div>${hit.length ? mehr(hit.length, "wo") : `<div class="empty">Dazu gibt es gerade nichts. Entferne eine Auswahl.</div>`}`;
+  }
+  function wSel(p) {
+    const e = Object.entries(p.pr).sort((a, b) => a[1] - b[1]), f = ([c, v]) => `<button class="lnk" ${c === "de" ? "" : `data-go="#/analyse?b=profil&cc=${c}"`}>${esc(cnD(c))}</button> ${eur(v)}`;
+    return `<div class="wsel"><div data-go="${esc(p.go)}">${img(wImg(p, "s"))}</div><div><button class="lnk x" data-set="woSel|">schließen</button><h3 data-go="${esc(p.go)}">${esc(p.name)} <span>${esc(p.kind)}</span></h3><p>${p.da ? `Hier <b>${eur(p.da)}</b>, anderswo meist ${eur(p.md)}` : p.pr.de ? `Hier <b>${eur(p.pr.de)}</b>` : p.nein ? "Gibt es in Deutschland nicht" : "Vergleich mit Deutschland offen"}, ${esc(wWo(p))}.</p>${e.length > 1 ? `<p class="kd">Am günstigsten: ${f(e[0])}. Am teuersten: ${f(e[e.length - 1])}. Mittlerer Preis aller Farben und Größen.</p>` : ""}<button class="btn" data-go="${esc(p.go)}">Produkt ansehen</button></div></div>`;
+  }
+  // Wolke zeichnen: Punkte weichen seitlich aus, bis sie sich nicht mehr überdecken; Namen stehen direkt an den auffälligsten Punkten
+  function drawWolke() {
+    const cv = $("#woc"), D = S._wo; if (!cv || !D) return; const wrap = cv.parentElement, mob = innerWidth < 700, dpr = devicePixelRatio || 1, nc = D.cols.length;
+    const L = mob ? 44 : 50, T = 10, B = D.cols.length > 6 ? 42 : 36, H = mob ? 400 : 520, W = Math.max(wrap.clientWidth, nc > 6 ? L + nc * 84 : 0), g = cv.getContext("2d");
+    cv.width = W * dpr; cv.height = (T + H + B) * dpr; cv.style.width = W + "px"; cv.style.height = T + H + B + "px"; g.scale(dpr, dpr);
+    const ys = D.l.map((p) => p.y); if (!ys.length) return; const lo = Math.log10(qn(ys, 0.002) * 0.9), hi = Math.log10(qn(ys, 0.999) * 1.1), y = (v) => T + (1 - (Math.min(hi, Math.max(lo, Math.log10(v))) - lo) / (hi - lo || 1)) * H;
+    const ln = D.cols.map((c) => D.l.filter(c.has)), bin = 4, peak = ln.map((l) => { const m = new Map(); for (const p of l) { const b = Math.round(y(p.y) / bin); m.set(b, (m.get(b) || 0) + 1); } const s = [...m.values()].sort((a, b) => b - a); return s[Math.floor(s.length * 0.03)] || 1; });
+    const minW = nc > 6 ? 84 : mob ? 40 : 90, free = W - L - nc * minW, sum = peak.reduce((a, b) => a + b, 0), cw = peak.map((p) => minW + free * p / sum);
+    const f = "Instrument Sans, Arial, sans-serif"; g.font = `11px ${f}`; g.textAlign = "right"; g.lineWidth = 1;
+    for (const t of [0.5, 1, 2, 5, 10, 20, 50, 100, 200, 500, 1000, 2000, 5000]) { if (Math.log10(t) < lo || Math.log10(t) > hi) continue; const yy = Math.round(y(t)) + 0.5; g.strokeStyle = "#ececee"; g.beginPath(); g.moveTo(L, yy); g.lineTo(W, yy); g.stroke(); g.fillStyle = "#7a7e84"; g.fillText(`${nf(t)} €`.replace("0,5", "0,50"), L - 6, yy + 4); }
+    // jeder Punkt rückt auf den nächsten freien Platz: seitlich beliebig, in der Höhe höchstens um dy (Preis bleibt ablesbar)
+    const lk = [W, H, S.woX, S.woH, D.l.length].join("|"), old = S._woL?.k === lk ? S._woL.m : null, keep = new Map(), rnd = (t) => { let h = 7; for (let i = 0; i < t.length; i++) h = (h * 31 + t.charCodeAt(i)) >>> 0; return h; };
+    const pack = (l, cx, half, k) => { if (old) return old.get(k); let r = (mob ? 2 : 3.1) * Math.min(1.8, Math.max(1, Math.sqrt(1800 / D.l.length))), res = [], bad = 1e9; const all = l.slice().sort((p, q) => rnd(p.k) - rnd(q.k));
+      for (; r >= 1.1; r *= 0.88) { const dy = mob ? 8 : 10, st = r * 1.05, c = []; for (let i = -Math.floor(half / st); i <= half / st; i++) for (let j = -Math.floor(dy / st); j <= dy / st; j++) c.push([i * st, j * st, (i * st) ** 2 + (j * st * 3.2) ** 2]); c.sort((p, q) => p[2] - q[2]);
+        const cell = r * 2.1, G = new Map(), out = []; let miss = 0; const min = (r * 2.1) ** 2;
+        for (const p of all) { const y0 = y(p.y); let hit = null; for (const [dx, d2] of c) { const x = cx + dx, yy = y0 + d2, a = Math.floor(x / cell), b = Math.floor(yy / cell); let ok = true; for (let u = a - 1; ok && u <= a + 1; u++) for (let v = b - 1; ok && v <= b + 1; v++) for (const o of G.get(u * 1e4 + v) || []) if ((o[0] - x) ** 2 + (o[1] - yy) ** 2 < min) { ok = false; break; } if (ok) { hit = [x, yy, p, r]; break; } }
+          if (!hit) { miss++; hit = [cx + ((rnd(p.k) % 1000) / 500 - 1) * half, y0, p, r]; } const kk = Math.floor(hit[0] / cell) * 1e4 + Math.floor(hit[1] / cell); (G.get(kk) || G.set(kk, []).get(kk)).push(hit); out.push(hit); if (miss > l.length * 0.02 && r > 1.3) break; }
+        if (out.length === l.length) { res = out; if (miss <= l.length * 0.02) break; } }
+      keep.set(k, res); return res; };
+    const pts = []; let x0 = L;
+    ln.forEach((l, k) => { const cx = x0 + cw[k] / 2, half = cw[k] / 2 - 5;
+      pts.push(...pack(l, cx, half, k));
+      g.fillStyle = "#101112"; g.textAlign = "center"; g.font = `600 ${nc > 6 ? 10.5 : mob ? 11 : 13}px ${f}`; const words = D.cols[k].l.replace("Schlafzimmermöbel", nc > 6 ? "Schlafzimmer" : "Schlafzimmermöbel").replace("Beleuchtung & Heimelektronik", nc > 6 ? "Licht & Elektronik" : "Beleuchtung & Heimelektronik").replace(/-(?=[A-ZÄÖÜ])/g, "- ").split(" "), li = [""]; for (const w of words) { const t = (li[li.length - 1] + " " + w).trim(); if (li[li.length - 1] && g.measureText(t).width > cw[k] - 4) li.push(w); else li[li.length - 1] = t; } li.slice(0, 2).forEach((t, j) => g.fillText(t.replace("- ", "-"), cx, T + H + 15 + j * 12));
+      g.fillStyle = "#7a7e84"; g.font = `11px ${f}`; g.fillText(nf(l.length), cx, T + H + 15 + Math.min(2, li.length) * 12); x0 += cw[k]; });
+    if (!old) S._woL = { k: lk, m: keep }; for (const q of pts) q.box = null;
+    const on = (p) => inWG(p, D.G), colr = (p) => (D.G && !on(p) ? "#e4e5e8" : WCOL[p.st]);
+    for (const pass of [0, 1]) for (const [x, yy, p, r] of pts) { const hot = on(p) && (!!D.G || p.st !== "norm"); if (hot !== !!pass) continue; g.fillStyle = colr(p); g.globalAlpha = hot ? 0.9 : 0.6; g.beginPath(); g.arc(x, yy, hot ? r : r * 0.85, 0, 7); g.fill(); } g.globalAlpha = 1;
+    // Namen: je Auswahl die auffälligsten, ohne Überlappung
+    const at = new Map(pts.map((q) => [q[2], q])), boxes = [], seen = new Set(), cand = D.G ? D.top : ["teu", "gue", "nein"].flatMap((s) => D.l.filter((p) => p.st === s).sort(wSort[s]).map((p, i) => [i, p])).sort((a, b) => a[0] - b[0]).map((q) => q[1]), max = mob ? 10 : 30; g.font = `600 ${mob ? 10 : 11.5}px ${f}`; g.textAlign = "left";
+    const lanes = ln.map((l) => { const st = new Set(l); return cand.filter((p) => st.has(p)).slice(0, 40); }), rr = []; for (let i = 0; i < 40; i++) for (const l of lanes) if (l[i]) rr.push(l[i]);
+    for (const p of [D.sel, ...rr].filter(Boolean)) { if (boxes.length >= max) break; const q = at.get(p); if (!q || seen.has(p.name)) continue; const w = g.measureText(p.name).width, x = q[0] + w + 10 > W ? q[0] - w - 4 - q[3] : q[0] + 3 + q[3], b = [x - 3, q[1] - 9, x + w + 3, q[1] + 8]; if (b[0] < L || boxes.some((o) => b[0] < o[2] && b[2] > o[0] && b[1] < o[3] && b[3] > o[1])) continue; boxes.push([...b]); seen.add(p.name); g.lineWidth = 3.5; g.lineJoin = "round"; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(p.name, x, q[1] + 4); g.fillStyle = "#101112"; g.fillText(p.name, x, q[1] + 4); g.fillStyle = colr(p); g.beginPath(); g.arc(q[0], q[1], q[3] * 1.2, 0, 7); g.fill(); g.strokeStyle = "#fff"; g.lineWidth = 1; g.stroke(); q.box = b; }
+    if (D.sel && at.get(D.sel)) { const q = at.get(D.sel); g.strokeStyle = "#101112"; g.lineWidth = 2; g.beginPath(); g.arc(q[0], q[1], 7, 0, 7); g.stroke(); }
+    const near = (e) => { const rc = cv.getBoundingClientRect(), mx = e.clientX - rc.left, my = e.clientY - rc.top; let best = null, bd = mob ? 500 : 150; for (const q of pts) { if (q.box && mx > q.box[0] && mx < q.box[2] && my > q.box[1] && my < q.box[3]) return q; const d = (q[0] - mx) ** 2 + (q[1] - my) ** 2 + (D.G && !on(q[2]) ? 120 : 0); if (d < bd) { bd = d; best = q; } } return best; };
+    const tip = $("#wot"); cv.onmousemove = (e) => { const q = near(e); if (!q) { tip.hidden = true; return; } const p = q[2]; if (tip.dataset.k !== p.k) { tip.dataset.k = p.k; tip.innerHTML = `${img(wImg(p, "xs"))}<div><b>${esc(p.name)}</b><br>${esc(p.kind)}<br><b>${eur(p.da ?? p.y)}</b> <span class="kd">${wFact(p)}</span></div>`; } tip.hidden = false; tip.style.left = Math.min(q[0] + 12, wrap.scrollLeft + wrap.clientWidth - 250) + "px"; tip.style.top = (q[1] > 330 ? q[1] - 92 : q[1] + 14) + "px"; };
+    cv.onmouseleave = () => { tip.hidden = true; }; cv.onclick = (e) => { const q = near(e); if (q) { S.woSel = q[2].k; const sl = wrap.scrollLeft; rerender(); const w2 = $("#woc")?.parentElement; if (w2) w2.scrollLeft = sl; } };
+  }
+
+  /* Länderprofile: Preisspanne, Schwerpunkte, eigene Produkte, ähnlichste Länder */
+  function lprof() {
+    if (memo.has("lprof")) return memo.get("lprof"); const B = wbase(), cats = ovCats(), P = {}, dep = new Map();
+    S.intl.ids.forEach((id, i) => { if (id[0] === "s") return; const v = S.intl.countries.map((c) => eurAt(c, i)).filter((x) => x != null), a = S.kat.byId.get(id); if (a && !a.stub && !a.gone && a.price) v.push(a.price); if (v.length >= 20) dep.set(i, qn(v, 0.5)); });
+    for (const cc of B.ccs) { const l = B.l.filter((p) => p.w.has(cc)), v = l.map((p) => p.pr[cc]).filter(Boolean), c = S.intl.countries.find((x) => x.cc === cc), r = []; for (const [i, m] of dep) { let e; if (c) e = eurAt(c, i); else { const a = S.kat.byId.get(S.intl.ids[i]); e = a && !a.stub && !a.gone ? a.price : null; } if (e) r.push(e / m); }
+      P[cc] = { cc, l: new Set(l), n: l.length, q: [0.1, 0.25, 0.5, 0.75, 0.9].map((q) => qn(v, q)), lv: r.length >= 300 ? qn(r, 0.5) : null, sh: Object.fromEntries(cats.map((h) => [h, l.filter((p) => p.h === h).length / (l.length || 1)])), own: l.filter((p) => p.n === 1).length }; }
+    const med = Object.fromEntries(cats.map((h) => [h, qn(B.ccs.map((c) => P[c].sh[h]), 0.5)]));
+    for (const cc of B.ccs) P[cc].foc = cats.map((h) => [h, P[cc].sh[h] - med[h]]).sort((a, b) => b[1] - a[1]);
+    const sim = (cc) => B.ccs.filter((c) => c !== cc).map((c) => { let n = 0; for (const p of P[cc].l) if (P[c].l.has(p)) n++; return [c, n / (P[cc].n + P[c].n - n)]; }).sort((a, b) => b[1] - a[1]);
+    const R = { P, med, cats, sim, ccs: B.ccs }; memo.set("lprof", R); return R;
+  }
+  const spanBar = (q, lo, hi, de) => { const x = (v) => ((Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo)) * 100).toFixed(1); return `<span class="spb"><i style="left:${x(q[0])}%;width:${x(q[4]) - x(q[0])}%"></i><i class="m" style="left:${x(q[1])}%;width:${x(q[3]) - x(q[1])}%"></i><b style="left:${x(q[2])}%"></b>${de ? `<u style="left:${x(de)}%"></u>` : ""}</span>`; };
+  const pp = (v) => `${v >= 0 ? "+" : "−"}${(Math.abs(v) * 100).toFixed(1).replace(".", ",")}`;
+  function profil(cc) {
+    if (!S.intl) return noIntl; const F = lprof(), all = F.ccs.map((c) => F.P[c]).filter((r) => r.q[2]), lo = Math.min(...all.map((r) => r.q[0])) * 0.9, hi = Math.max(...all.map((r) => r.q[4])) * 1.08, de = F.P.de.q[2], so = S.prS || "med";
+    const lvT = (r) => (r.lv == null ? "–" : r.lv >= 1.03 ? `<span class="up">${Math.round((r.lv - 1) * 100)} % teurer</span>` : r.lv <= 0.97 ? `<span class="dn">${Math.round((1 - r.lv) * 100)} % günstiger</span>` : "im Mittel");
+    if (!cc || !F.P[cc]) { const key = { med: (r) => r.q[2], lv: (r) => r.lv || 0, n: (r) => r.n, own: (r) => r.own }[so], l = all.slice().sort((a, b) => key(b) - key(a));
+      return `<div class="ov wo"><div class="ovr"><div class="ovt">${segB("data-set", "prS|" + so, [["prS|med", "Preis"], ["prS|lv", "Preisniveau"], ["prS|n", "Produktzahl"], ["prS|own", "Eigene Produkte"]])}</div>
+        <p class="kd">Balken: mittlere 80 % der Produkte, kräftig die mittlere Hälfte. Schwarz ist der mittlere Preis, die dünne Linie Deutschland (${eur(de)}). Preisniveau vergleicht nur gleiche Artikel mit dem Mittel aller Länder.</p></div></div>
+        <div class="prl">${(innerWidth < 700 && !S.more.prl ? l.slice(0, 12) : l).map((r) => `<a href="#/analyse?b=profil&cc=${r.cc}" data-go="#/analyse?b=profil&cc=${r.cc}" class="${r.cc === "de" ? "de" : ""}"><span class="a"><span class="flg">${flag(r.cc)}</span> ${esc(cnD(r.cc))}</span>${spanBar(r.q, lo, hi, de)}<span class="v tn">${so === "n" ? nf(r.n) : so === "own" ? nf(r.own) : so === "lv" ? lvT(r) : eur(r.q[2])}</span><span class="c">${r.foc.filter((f) => f[1] >= 0.004).slice(0, 2).map((f) => esc(hfbLbl(f[0]))).join(", ") || "nah am Mittel"}</span></a>`).join("")}</div>${innerWidth < 700 ? `<p><button class="lnk" data-more="prl">${S.more.prl ? "weniger" : `alle ${l.length} Länder zeigen`}</button></p>` : ""}`; }
+    const r = F.P[cc], d = F.P.de, mx = Math.max(...r.foc.map((f) => Math.abs(f[1])), 0.01), own = [...r.l].filter((p) => p.n === 1).sort((a, b) => (b.y || 0) - (a.y || 0)), sm = F.sim(cc), u5 = (c) => { const v = [...F.P[c].l].map((p) => p.pr[c]).filter(Boolean); return Math.round(v.filter((x) => x < 5).length / v.length * 100); };
+    const row = (c) => `<div class="prr"><span class="a"><span class="flg">${flag(c)}</span> ${esc(cnD(c))}</span>${spanBar(F.P[c].q, lo, hi)}<span class="v tn">${eur(F.P[c].q[2])}</span></div>`;
+    return `<button class="lnk" data-go="#/analyse?b=profil">← alle Länder</button><h2 class="ovh"><span class="flg">${flag(cc)}</span> ${esc(cnD(cc))} <small>${nf(r.n)} Produkte</small></h2>
+      <p class="prs">Ein Produkt kostet im Mittel <b>${eur(r.q[2])}</b>, ${u5(cc)} % kosten unter 5 €${cc === "de" ? "" : ` (Deutschland ${eur(de)} und ${u5("de")} %)`}. Preisniveau bei gleichen Artikeln: <b>${lvT(r)}</b>${/Mittel/.test(lvT(r)) ? "" : " als das Mittel aller Länder"}.</p>
+      <div class="cols2"><div class="sec"><div class="h"><h2>Preisspanne</h2></div>${row(cc)}${cc === "de" ? "" : row("de")}<p class="kd">Von ${eur(r.q[0])} bis ${eur(r.q[4])} reichen die mittleren 80 %.</p>
+        <div class="h" style="margin-top:22px"><h2>Ähnlichstes Sortiment</h2></div><p class="prn">${sm.slice(0, 5).map(([c, v]) => `<button data-go="#/analyse?b=profil&cc=${c}">${flag(c)} ${esc(cnD(c))} <small>${Math.round(v * 100)} % gemeinsam</small></button>`).join("")}</p>${cc === "de" ? "" : `<button class="lnk" data-go="#/sortiment?land=${cc}">Ganzes Sortiment ansehen</button>`}</div>
+      <div class="sec"><div class="h"><h2>Schwerpunkte</h2><span class="kd">Anteil am Sortiment, Abstand zum Mittel aller Länder in Prozentpunkten</span></div><div class="foc">${r.foc.map(([h, v]) => `<div><span>${esc(hfbLbl(h))}</span><span class="b"><i class="${v >= 0 ? "p" : "n"}" style="width:${(Math.abs(v) / mx * 50).toFixed(1)}%"></i></span><span class="tn">${(r.sh[h] * 100).toFixed(1).replace(".", ",")} % <small>${pp(v)}</small></span></div>`).join("")}</div></div></div>
+      ${own.length ? `<div class="sec"><div class="h"><h2>${cc === "de" ? "Nur in Deutschland" : "Nur dort"}</h2><span class="kd">${nf(own.length)} ${own.length === 1 ? "Produkt" : "Produkte"}</span></div><div class="imgs ovi">${own.slice(0, S.more.prown ? S.shown : 24).map((p) => ovTile({ go: p.go, no: p.id.replace(/^s/, ""), name: p.name, kind: p.kind, img: wImg(p, "s"), price: p.y, fact: esc(hfbLbl(p.h)) })).join("")}</div>${!S.more.prown && own.length > 24 ? `<p><button class="btn" data-more="prown">weitere zeigen (${nf(own.length - 24)} übrig)</button></p>` : moreBtn(own.length)}</div>` : ""}`;
+  }
   // Analyse „Kaufkraft“: Preisniveau zum Wechselkurs und im Verhältnis zum Einkommen; IKEA-Index mit festem Warenkorb
   // Warenkorb: Klassiker mit derselben Artikelnummer in (fast) allen Ländern
   const KORB = ["20275814", "30449908", "20611108", "40399314", "20540663", "50531252", "40400478", "50413526", "80316067", "00600870"];
@@ -1585,7 +1700,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
   const card = (title, kd, rows, more) => (!rows.length ? "" : `<div class="card"><div class="ch"><b>${title}</b><span class="kd">${kd}</span></div>${rows.length ? rows.map((r) => `<div class="cr" data-go="${esc(r.go)}">${r.img ? img(r.img) : "<span></span>"}<span class="cn">${r.l}</span><span class="cv tn">${r.v}</span></div>`).join("") : `<p class="kd">Keine.</p>`}${more ? `<button class="lnk" ${more}>alle zeigen</button>` : ""}</div>`);
   function pageAna(b) {
     const items = S.kat.items.filter((a) => !a.stub && a.type !== "SPR"), act = items.filter((a) => !a.gone), tops = [...new Set(items.map((a) => a.top))];
-    const nav = [["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"], ["exklusiv", "Nur dort, nur hier"], ["regionen", "Regionen"], ["spannen", "Preisspannen"], ["kaufkraft", "Kaufkraft & IKEA-Index"], ["neuwelt", "Neu weltweit"], ["farben", "Farben"]];
+    const nav = [["wolke", "Produktwolke"], ["profil", "Länderprofile"], ["sortiment", "Sortiment"], ["preise", "Preise"], ["serien", "Serien"], ["kollektionen", "Kollektionen"], ["designer", "Designer"], ["maerkte", "Märkte"], ["fundgrube", "Fundgrube"], ["laender", "Länder"], ["exklusiv", "Nur dort, nur hier"], ["regionen", "Regionen"], ["spannen", "Preisspannen"], ["kaufkraft", "Kaufkraft & IKEA-Index"], ["neuwelt", "Neu weltweit"], ["farben", "Farben"]];
     const weeks = Array.from({ length: 26 }, (_, i) => dIso((25 - i) * 7)), wl = weeks.map(fS), inWeek = (d, i) => d && day(d) > (i ? weeks[i - 1] : dIso(26 * 7)) && day(d) <= weeks[i];
     const learning = !S.kat.meta?.baseline_until, aGo = (a) => `#/artikel?id=${encodeURIComponent(a.id)}`, nm = (a) => `<b>${esc(a.name)}</b> ${esc(a.kind)}`;
     const chg30 = (dir) => items.filter((a) => { const c = lastChg(a); return c && c.d >= dIso(30) && (dir < 0 ? c.to < c.from : c.to > c.from); }).sort((x, y) => dir * (chgPct(y) - chgPct(x)));
@@ -1679,6 +1794,8 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       body = `<div class="cols2"><div class="sec"><div class="h"><h2>Märkte</h2><span class="kd">Fundgrube aktuell · Sortimentsanteil laut letzter Messung</span></div>${stab("mk", [{ k: "m", l: "Markt", fmt: (v) => esc(v) }, { k: "n", l: "Angebote", num: 1, bar: 1, fmt: nf }, { k: "neu", l: "neu (7 T.)", num: 1, fmt: nf }, { k: "disc", l: "Rabatt Median", num: 1, fmt: (v) => (v == null ? "–" : `${Math.round(v)} %`), cls: "hide" }, { k: "dw", l: "Tage bis weg", num: 1, fmt: (v) => (v == null ? "–" : Math.round(v)), cls: "hide" }, { k: "share", l: "Sortiment", num: 1, fmt: (v) => (v == null ? "–" : `${Math.round(v * 100)} %`) }], mrows, { def: "n", go: (r) => `#/markt?id=${encodeURIComponent(r.id)}`, })}</div>${heat}</div>`;
     } else if (b === "exklusiv") { body = exklusiv();
     } else if (b === "regionen") { body = regionen();
+    } else if (b === "wolke") { body = wolke();
+    } else if (b === "profil") { body = profil(parseHash().p.get("cc"));
     } else if (b === "spannen") { body = spannen();
     } else if (b === "kaufkraft") { body = kaufkraft();
     } else if (b === "farben") { body = farben(items, learning);
@@ -1940,7 +2057,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
       const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
-      const needI = ["sortiment", "fundgrube", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste", "suche"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft"].includes(p.get("b")));
+      const needI = ["sortiment", "fundgrube", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste", "suche"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft", "wolke", "profil"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage || name === "sortiment" || name === "fundgrube" ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
@@ -1970,7 +2087,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       for (const [q, t, l] of keep) { const el = $(q); if (el) { el.scrollTop = t; el.scrollLeft = l; } }
       if (!keepH.length) for (const b of document.querySelectorAll("main .chips1 button[aria-pressed=true]")) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - r.clientWidth / 2 + b.offsetWidth / 2; }   // gewählte Auswahl sichtbar
       if (keepH.length) document.querySelectorAll("main .band, main .chips1, main .ppw, main .tw").forEach((el, k) => { if (keepH[k]) { el.scrollLeft = keepH[k][0]; el.scrollTop = keepH[k][1]; } });
-      if ($("#ppc")) drawClouds();
+      if ($("#ppc")) drawClouds(); if ($("#woc")) drawWolke();
       for (const im of app.querySelectorAll("main [data-go] img, main [data-href] img")) { const host = im.closest("[data-go],[data-href]"); if (!host || im.closest("a") || host.tagName === "BUTTON") continue; const a = document.createElement("a"); a.className = "imgl"; a.href = host.dataset.go || host.dataset.href; if (host.dataset.href) { a.target = "_blank"; a.rel = "noopener"; } im.replaceWith(a); a.appendChild(im); }
       if (S.ppScroll) { S.ppScroll = false; setTimeout(() => { const el = $("#ppw"); if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - 90, behavior: "smooth" }); }, 60); }
       if (S.netScroll) { S.netScroll = false; setTimeout(() => { const el = $(".netp"); if (el) scrollTo({ top: scrollY + el.getBoundingClientRect().top - 80, behavior: "smooth" }); }, 80); }
