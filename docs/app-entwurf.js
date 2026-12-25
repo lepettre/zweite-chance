@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.85.2";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.86";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -27,7 +27,7 @@
   const lsSet = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privat */ } };
   function toast(msg, t = 4500) { const el = document.createElement("div"); el.className = "toast"; el.innerHTML = msg; $("#toasts").appendChild(el); setTimeout(() => el.remove(), t); }
   const fold = (t) => ZC.fold(String(t || ""));
-  const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v3.view", intlOff: "zc.intlOff" };
+  const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v3.view", intlOff: "zc.intlOff", notes: "zc.notes" };
   const K_IMG = "https://www.ikea.com/de/de/images/products/", K_P = "https://www.ikea.com/de/de/p/";
   const IOS = /ikea of sweden/i;
   const HEART = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3C12 20.3 3 14.8 3 9.2 3 6.4 5.1 4.5 7.6 4.5c1.9 0 3.5 1.1 4.4 2.7.9-1.6 2.5-2.7 4.4-2.7 2.5 0 4.6 1.9 4.6 4.7 0 5.6-9 11.1-9 11.1z"/></svg>';
@@ -1338,6 +1338,49 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       ${!rows.length && !als.length ? `<div class="empty">Noch nichts gemerkt. Das Herz an jedem Artikel, auch aus anderen Ländern, merkt ihn hier; ein Alarm merkt einen Namen, den es noch nirgends gibt.</div>` : F === "alarm" ? (alShow.length ? "" : `<div class="empty">Nichts passt.</div>`) : !l.length ? (alShow.length && !rows.length ? "" : `<div class="empty">Nichts passt.</div>`) : VK("merk") ? `<div class="imgs">${l.map(tile).join("")}</div>` : `<div class="tw ltab"><table><tbody>${l.map(line).join("")}</tbody></table></div>`}
       <p class="kd" style="margin-top:14px">${nf(searches.length)} gemerkte Suchen in der Fundgrube · <button class="lnk" data-go="#/einstellungen">Merkliste und Suchen verwalten</button></p>`;
   }
+  /* ================= Benachrichtigungen: was Telegram gemeldet hat und was beim Ausfall des Hilfsdienstes fehlte ================= */
+  const NOTE_BELL = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
+  // Ausfall: In dieser Zeit kannte Telegram nur Einträge, die vorher angelegt waren. Neuere erkennt man am Zeitstempel in ihrer Kennung.
+  const OUTAGE = [Date.parse("2026-11-23T15:00:00Z"), Date.parse("2026-12-25T16:22:00Z")];
+  const ruleTime = (r) => (/^r[0-9a-z]{11}$/.test(r.id || "") ? parseInt(r.id.slice(1, 9), 36) : 0);
+  async function loadState() { if (S.state === undefined) { const d = await soft(getBin("state.bin", S.repo.meta?.updated)); if (d) S.state = d; } return S.state || null; }
+  // Folgen (Designer, Serie, Kollektion): Zuordnung über das Sortiment, genau wie beim Abruf (tracker/subs.py)
+  const subHit = (sub, o) => (o.article_numbers?.length ? o.article_numbers : [o.no]).some((n) => { const a = S.kat.byNo.get(ZC.normArticle(n)); return !!a && !a.stub && (sub.k === "des" ? (sub.raw || [sub.v]).includes(S.facets?.by.get(a.id)) : a.name === sub.v); });
+  const noteHits = (r) => (r.sub ? FALL().filter((o) => subHit(r.sub, o) && (!(r.stores || []).length || r.stores.map(String).includes(String(o.mid)))) : ruleHits(r, FALL()));
+  function noteList() {
+    const k = "notes" + !!S.repo.archive; if (memo.has(k)) return memo.get(k);
+    const byNo = new Map(FALL().map((o) => [String(o.offer_number), o])), told = new Set(), out = [];
+    for (const m of S.state?.sent || []) {
+      const h = /^<b>(?:[^\wÄÖÜ<]*)([^·<]+?) · (.*?)<\/b>/.exec(m.text), nos = [...new Set([...m.text.matchAll(/buy-from-ikea\/#\/[^/"]+\/(\d+)/g)].map((x) => x[1]))]; nos.forEach((n) => told.add(n));
+      if (!h) { out.push({ ts: m.ts, kind: "", rule: "", text: m.text.replace(/<[^>]+>/g, ""), os: [] }); continue; }
+      const doc = new DOMParser().parseFromString(m.text, "text/html"), prices = [...m.text.matchAll(/<b>([\d.]+,\d\d) €<\/b>/g)].map((x) => parseFloat(x[1].replace(/\./g, "").replace(",", ".")));
+      out.push({ ts: m.ts, kind: h[1].trim(), rule: doc.querySelector("b").textContent.split(" · ").slice(1).join(", "), name: doc.querySelector("a")?.textContent || "", os: nos.map((n) => byNo.get(n)).filter(Boolean), price: prices.length ? Math.min(...prices) : null, many: prices.length > 1 });
+    }
+    const miss = new Map();
+    for (const r of allRules()) { const t = ruleTime(r); if (r.notify === false || r.enabled === false || r.ui || t < OUTAGE[0] || t > OUTAGE[1]) continue;
+      for (const o of noteHits(r)) { const f = Date.parse(o.first_seen); if (o.base || f < t || f > OUTAGE[1] || told.has(String(o.offer_number))) continue; const e = miss.get(o.id) || { ts: o.first_seen, kind: "Nicht gemeldet", missed: true, rules: [], os: [o], price: o.price }; e.rules.push(r.sub ? subLabel(r.sub) : r.alarm ? r.alarm.v : r.name); miss.set(o.id, e); } }
+    for (const e of miss.values()) { e.rule = e.rules.join(", "); out.push(e); }
+    out.sort((x, y) => String(y.ts).localeCompare(String(x.ts))); memo.set(k, out); return out;
+  }
+  const noteNew = () => { const last = lsGet(LS.notes, null); return last ? (S.state?.sent || []).filter((m) => m.ts > last).length : 0; };
+  function pageNotes() {
+    const all = noteList(), F = S.ntF || "", R = S.ntR || "", alive = (x) => x.os.some((o) => o.active), since = S.ntSince ||= lsGet(LS.notes, null) || "9999";
+    const okF = (x) => (F === "da" ? alive(x) : F === "miss" ? x.missed : F === "sent" ? !x.missed : true), okR = (x) => !R || x.rule === R, l = all.filter((x) => okF(x) && okR(x));
+    const rn = new Map(); for (const x of all.filter(okF)) if (x.rule) rn.set(x.rule, (rn.get(x.rule) || 0) + 1); if (R && !rn.has(R)) rn.set(R, 0);
+    const row = (x) => { const o = x.os.find((y) => y.active) || x.os[0], act = x.os.filter((y) => y.active).length, nm = o ? offerName(o) : esc(x.name || x.text), mk = [...new Set(x.os.map((y) => y.market))];
+      const go = !o ? "" : x.os.length > 1 && o.art ? `data-go="#/artikel?id=${encodeURIComponent(o.art.id)}"` : `data-go="#/angebot?id=${encodeURIComponent(o.id)}"`;
+      const st = !o ? "" : act ? `<span class="dn">noch da${x.os.length > 1 ? `: ${act} von ${x.os.length}` : ""}</span>` : `<span class="kd">weg seit ${fS(x.os.map((y) => y.end).filter(Boolean).sort().pop())}</span>`;
+      return `<tr ${go}><td class="im">${img(o?.thumb || "")}</td><td><div class="nm">${nm}${x.ts > since && !x.missed ? ` <span class="chip">ungelesen</span>` : ""}</div><div class="kd">${[mk.slice(0, 3).map(esc).join(", ") + (mk.length > 3 ? ` und ${mk.length - 3} weitere` : ""), x.rule ? `für „${esc(x.rule)}“` : ""].filter(Boolean).join(" · ")}</div></td><td class="ntk"><div>${x.price != null ? `${x.many ? `<span class="kd">ab</span> ` : ""}<b class="tn">${eur(x.price)}</b>` : ""}</div><div class="${x.missed ? "up" : "kd"}">${esc(x.kind)}</div><div>${st}</div></td></tr>`; };
+    const days = new Map(); for (const x of l.slice(0, S.shown)) { const d = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(x.ts)); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
+    const n = (f) => all.filter(f).length, last = (S.state?.sent || []).at(-1);
+    if (S.state) lsSet(LS.notes, last?.ts || new Date().toISOString());
+    return `<h1 style="margin:14px 0 2px">Benachrichtigungen</h1><p class="kd" style="margin:0 0 10px">${last ? `Treffer in den Fundgruben, die Telegram geschickt hat, zuletzt am ${fDT(last.ts)}. ` : ""}<button class="lnk" data-go="#/einstellungen">einstellen</button></p>
+      <div class="bar2">${segB("data-set", "ntF|" + F, [["ntF|", `alle ${nf(all.length)}`], ["ntF|da", `noch da ${nf(n(alive))}`], ["ntF|sent", `gesendet ${nf(n((x) => !x.missed))}`], ["ntF|miss", `nicht gemeldet ${nf(n((x) => x.missed))}`]])}</div>
+      <div class="chips1" role="group" aria-label="Eintrag"><span class="chl">Eintrag</span><button data-set="ntR|" aria-pressed="${!R}">alle</button>${[...rn].sort((x, y) => y[1] - x[1]).map(([k, c]) => `<button data-set="ntR|${esc(k)}" aria-pressed="${R === k}">${esc(k)} <span>${nf(c)}</span></button>`).join("")}</div>
+      ${F === "miss" && l.length ? `<p class="kd">Bis 25.12.2026 lehnte der Hilfsdienst das Passwort ab. Einträge, die du ab dem 23.11. angelegt hast, kannte Telegram deshalb nicht. Hier stehen die passenden Angebote, die danach neu eingestellt wurden.</p>` : ""}
+      ${!S.state ? `<div class="err">Die Benachrichtigungen konnten nicht geladen werden (Verbindung?). <button class="lnk" data-retry>Erneut versuchen</button></div>` : ""}
+      ${[...days].map(([d, xs]) => `<h2 class="ntd">${d === TODAY ? "Heute" : fD(d)}</h2><div class="tw ltab"><table class="ntt"><tbody>${xs.map(row).join("")}</tbody></table></div>`).join("") || (S.state ? `<div class="empty">Nichts passt.</div>` : "")}${moreBtn(l.length)}${S.repo.archive ? "" : `<p class="kd">Archiv lädt …</p>`}`;
+  }
   function pageStart() {
     const fa = FA(), searches = searchRules(), favNos = [...FAVS()], mine = MINE(), learning = !S.kat.meta?.baseline_until;
     const items = S.kat.items.filter((a) => !a.stub && a.type !== "SPR"), act = items.filter((a) => !a.gone);
@@ -1951,7 +1994,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       <section class="eb"><h2>Backup und Export</h2><p class="sub">alle Rohdaten entschlüsselt als JSON, dazu Fundgrube, Sortiment und Preisverläufe als CSV und das Handbuch – eine ZIP-Datei</p><div class="btns" style="margin-top:0"><button class="btn pri" data-backup>Komplett-Backup herunterladen</button></div><p class="kd" id="bk" style="margin-top:8px"></p></section>
       <section class="eb"><h2>Zugang</h2><p class="sub">Passwort nur in diesem Browser gespeichert</p><div class="btns" style="margin-top:0"><button class="btn" data-logout>Abmelden</button><a class="btn" href="alt.html">Alte Ansicht</a></div></section>
     </div><div class="ecol">
-      <section class="eb"><h2>Benachrichtigungen per Telegram</h2><p class="sub">${status}</p><p class="kd" style="margin:0 0 8px">Gemeldet wird, wenn ein Angebot zu einem Eintrag neu erscheint, wieder auftaucht oder billiger wird.</p>
+      <section class="eb"><h2>Benachrichtigungen per Telegram</h2><p class="sub">${status} <button class="lnk" data-go="#/benachrichtigungen">bisherige ansehen</button></p><p class="kd" style="margin:0 0 8px">Gemeldet wird, wenn ein Angebot zu einem Eintrag neu erscheint, wieder auftaucht oder billiger wird.</p>
         <form id="wurl"><label class="kd" for="wurl-i">Adresse des Hilfsdienstes (nur nötig, wenn sie nicht automatisch ankommt)</label><input class="inp" id="wurl-i" name="u" placeholder="https://…workers.dev" value="${esc(lsGet(LS.workerUrl, "") || "")}"></form></section>
       ${det("Merkliste", `${favs.length} Artikel · Herz = gemerkt · Glocke = Nachricht, sobald in einer Fundgrube`, favs.map(ruleBox).join("") || "<p class='kd'>Noch nichts gemerkt.</p>", favs.length <= 6)}
       ${det("Suchaufträge für die Fundgrube", `${sear.length} Einträge · Telegram meldet neue Treffer`, sear.map(ruleBox).join("") || "<p class='kd'>Noch keine Suche gemerkt: in der Fundgrube „als Suche merken“.</p>", sear.length <= 6)}
@@ -2050,7 +2093,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
     rendering = true;
     try {
       const { name, orig, p } = parseHash(), app = $("#app"), y = scrollY;
-      const tab = ["start", "merkliste", "fundgrube", "sortiment", "timemachine", "analyse", "daten", "einstellungen"].includes(name) ? name : ["artikel", "produkt", "ausland"].includes(name) ? "sortiment" : ["angebot"].includes(name) ? "fundgrube" : name === "markt" ? "analyse" : name === "suche" ? "" : "start";
+      const tab = ["start", "merkliste", "fundgrube", "sortiment", "timemachine", "analyse", "daten", "einstellungen"].includes(name) ? name : ["artikel", "produkt", "ausland"].includes(name) ? "sortiment" : ["angebot"].includes(name) ? "fundgrube" : name === "markt" ? "analyse" : ["suche", "benachrichtigungen"].includes(name) ? "" : "start";
       // alte Links übernehmen
       if (orig === "archiv") S.f.fund = { ...S.f.fund, zeit: "weg" };
       if ((orig === "aktuell" || orig === "archiv") && p.get("s")) S.f.fund = { ...S.f.fund, markt: [p.get("s")] };
@@ -2061,10 +2104,10 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe"].includes(name) || detailPage;
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe", "benachrichtigungen"].includes(name) || detailPage;
       const needI = ["sortiment", "fundgrube", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste", "suche"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft", "wolke", "profil"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage || name === "sortiment" || name === "fundgrube" ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
-      const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
+      const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot", "benachrichtigungen"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
       if (needArch && !S.repo.archive) loadArchive().then(() => { memo.clear(); for (const o of FALL()) linkOffer(o); render(); }).catch((e) => console.warn(e));
       let page;
       if (name === "artikel") { const a = S.kat.byId.get(p.get("id")); page = a ? pageArticle(a) : `<button class="back" data-back>← zurück</button><h1>Artikel nicht gefunden</h1>`; }
@@ -2077,6 +2120,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       else if (name === "ausland") page = pageAusland(p.get("id") || "");
       else if (name === "merkliste") page = pageMerk();
       else if (name === "suche") page = pageSearch();
+      else if (name === "benachrichtigungen") { await loadState(); page = pageNotes(); }
       else if (tab === "start") page = pageStart();
       else if (tab === "fundgrube") { if (S.asof) { S.asof = null; memo.clear(); } page = pageFund(); }
       else if (tab === "sortiment") { if (S.asof) { S.asof = null; memo.clear(); } page = pageSort(); }
@@ -2104,7 +2148,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
   const scrollMem = new Map(); let keepScroll = false;
   function frame(tab, page) {
     const meta = S.repo.meta, age = meta ? (Date.now() - new Date(meta.updated)) / 36e5 : 99;
-    return `<header class="wx"><div class="hd"><a class="brand" href="#/start" data-go="#/start" aria-label="Startseite"><img src="icons/icon.svg?v=${APP_VERSION}" alt="" width="20" height="20">ÖVERBLICK <small>PRO</small><span class="ver">Entwurf 2</span></a><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine"><form class="hsearch" role="search" onsubmit="return false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="hq" type="search" size="1" data-gq value="${esc(S.gq || "")}" placeholder="${innerWidth < 1500 ? "Suchen" : "Sortiment und Fundgrube durchsuchen"}" aria-label="Suchen" autocomplete="off">${S.gq ? `<button type="button" class="hqx" data-qclear aria-label="Suche löschen">×</button>` : ""}</form>${(S.msgs || []).length ? `<button class="hmsg on" data-msgs aria-label="Meldungen der App" title="${(S.msgs || []).length ? `${S.msgs.length} Meldung${S.msgs.length === 1 ? "" : "en"} der App` : ""}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3.5 22 20.5H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.1" fill="currentColor"/></svg>${(S.msgs || []).length ? `<i>${S.msgs.length}</i>` : ""}</button>` : ""}${meta ? `<span class="${age > 3 || !navigator.onLine ? "up" : ""}">${navigator.onLine ? "" : "Offline · "}Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div>${S.msgOpen && (S.msgs || []).length ? `<div class="msgp">${S.msgs.map((m) => `<p>${m}</p>`).join("")}</div>` : ""}</header><main class="wx">${page}</main>`;
+    return `<header class="wx"><div class="hd"><a class="brand" href="#/start" data-go="#/start" aria-label="Startseite"><img src="icons/icon.svg?v=${APP_VERSION}" alt="" width="20" height="20">ÖVERBLICK <small>PRO</small><span class="ver">Entwurf 2</span></a><nav class="tabs" aria-label="Hauptnavigation">${TABS.map(([k, l]) => `<button data-go="#/${k}" ${tab === k ? 'aria-current="page"' : ""}>${l}</button>`).join("")}</nav><div class="mine"><form class="hsearch" role="search" onsubmit="return false"><svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5" fill="none" stroke="currentColor" stroke-width="2"/><path d="M15.5 15.5 21 21" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg><input id="hq" type="search" size="1" data-gq value="${esc(S.gq || "")}" placeholder="${innerWidth < 1500 ? "Suchen" : "Sortiment und Fundgrube durchsuchen"}" aria-label="Suchen" autocomplete="off">${S.gq ? `<button type="button" class="hqx" data-qclear aria-label="Suche löschen">×</button>` : ""}</form><button class="hmsg hnote" data-go="#/benachrichtigungen" aria-label="Benachrichtigungen${noteNew() ? `, ${noteNew()} neue` : ""}" title="Benachrichtigungen">${NOTE_BELL}${noteNew() ? `<i>${noteNew()}</i>` : ""}</button>${(S.msgs || []).length ? `<button class="hmsg on" data-msgs aria-label="Meldungen der App" title="${(S.msgs || []).length ? `${S.msgs.length} Meldung${S.msgs.length === 1 ? "" : "en"} der App` : ""}"><svg viewBox="0 0 24 24" width="19" height="19" aria-hidden="true"><path d="M12 3.5 22 20.5H2z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/><path d="M12 10v5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><circle cx="12" cy="17.6" r="1.1" fill="currentColor"/></svg>${(S.msgs || []).length ? `<i>${S.msgs.length}</i>` : ""}</button>` : ""}${meta ? `<span class="${age > 3 || !navigator.onLine ? "up" : ""}">${navigator.onLine ? "" : "Offline · "}Stand ${rel(meta.updated)}</span>` : "keine Daten"}</div></div>${S.msgOpen && (S.msgs || []).length ? `<div class="msgp">${S.msgs.map((m) => `<p>${m}</p>`).join("")}</div>` : ""}</header><main class="wx">${page}</main>`;
   }
   const rerender = () => { keepScroll = true; render(); };
   let rzW = innerWidth, rzT; addEventListener("resize", () => { if (Math.abs(innerWidth - rzW) < 30) return; clearTimeout(rzT); rzT = setTimeout(() => { rzW = innerWidth; rerender(); }, 250); });
@@ -2297,7 +2341,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
     addEventListener("online", () => { refresh(); rerender(); }); addEventListener("offline", rerender);
     await unlock();
     document.body.classList.remove("locked");
-    render();
+    render().then(loadState).then(() => { if (S.state && lsGet(LS.notes, null) == null) lsSet(LS.notes, S.state.sent?.at(-1)?.ts || new Date().toISOString()); else if (noteNew() && parseHash().name !== "benachrichtigungen") rerender(); }).catch(() => {});   // Zahl an der Glocke
     document.addEventListener("visibilitychange", () => { if (!document.hidden) refresh(); });
     setInterval(refresh, 10 * 60 * 1000);
   }
