@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.83";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.84";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -54,6 +54,9 @@
     tab: "start", f: { fund: {}, sort: {} }, sort: { fund: "neu", sort: "chg" }, view: lsGet(LS.view, {}), grp: "aus",
     open: null, sq: {}, more: {}, rev: {}, ss: {}, ts: {}, fo: {}, heatSort: "anteil", cmp: null, shown: innerWidth < 700 ? 40 : 150, prevVisit: lsGet(LS.lastVisit, null),
   };
+  // Märkte, deren Angebote älter als ein Tag sind (IKEA liefert dort gerade nichts); Angebote bleiben sichtbar, aber mit Datum
+  const staleOk = (id) => { const s = (S.repo.meta?.stores || []).find((x) => x.id === id); return s && s.active && s.last_ok && new Date(S.repo.meta.updated) - new Date(s.last_ok) > 864e5 ? s.last_ok : ""; };
+  const staleNote = (ids) => { const l = (S.repo.meta?.stores || []).filter((s) => (!ids?.length || ids.includes(s.id)) && staleOk(s.id)); return l.length ? `<p class="stale">${l.map((s) => `<b>${esc(s.name)}</b>: Stand vom ${fDT(s.last_ok)}`).join(", ")}. IKEA liefert dort seitdem keine Angebote, die ${l.length > 1 || l[0].active > 1 ? "angezeigten" : "angezeigte"} können schon weg sein.</p>` : ""; };
   const storeList = () => (S.repo.meta?.stores || []).slice().sort((a, b) => a.name.localeCompare(b.name, "de"));
   const nameOf = (id) => (S.repo.meta?.stores || []).find((s) => s.id === id)?.name || S.rng?.byId?.[id]?.name || id;
   const MINE = () => lsGet(LS.mine, []);
@@ -1321,7 +1324,7 @@
     const gs = groupsOf(list), part = gs.slice(0, S.shown).flat();
     const where = mineOn ? `Meine Märkte: ${mine.map(nameOf).join(", ")}` : on(ff.markt) ? ff.markt.map(nameOf).join(", ") : `alle ${storeList().length} Märkte`;
     const rare = on(ff.q) ? [] : groupsOf(FA().filter((o) => o.art?.gone).sort(SORTS.fund.neu));   // bei einer Suche nur die Treffer
-    return `<p class="ctx"><span><b>Deutschland</b> · ${esc(where)}${S.sort.fund === "nah" && geo() ? " · sortiert nach Entfernung von deinem Standort" : ""}</span></p>
+    return `<p class="ctx"><span><b>Deutschland</b> · ${esc(where)}${S.sort.fund === "nah" && geo() ? " · sortiert nach Entfernung von deinem Standort" : ""}</span></p>${staleNote(ff.markt)}
       <div class="bar2">${mine.length ? segB("data-mkt", mineOn ? "mine" : on(ff.markt) ? "" : "all", [["mine", "Meine Märkte"], ["all", "Alle Märkte"]]) : `<button class="lnk" data-go="#/einstellungen">Meine Märkte festlegen</button>`}${segB("data-srtpick", S.sort.fund, [["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["neu", "Neueste"], ["nah", "Entfernung"]])}</div>
       ${techRow("fund")}
       ${extraToks("fund", ff, ["q", "markt", "tech"])}
@@ -1444,7 +1447,7 @@
     return `<button class="back" data-back>← zurück</button>
       <div class="top2"><div class="big">${img(o.image ? `${o.image}?f=s` : a ? `${K_IMG}${a.img}?f=s` : "")}</div><div>
         <div class="crumb">Fundgrube › <button class="lnk" data-go="#/markt?id=${encodeURIComponent(o.mid)}">${esc(o.market)}</button> · ${o.active ? (o.base ? "seit Beginn der Erfassung" : `eingestellt ${ago(o.age)}`) : `${o.base ? "seit Beginn" : fD(o.start)} bis ${fD(o.end)}, nicht mehr da`}</div><h1>${esc(nm)} ${favBtn(o.no, nm)}</h1><div class="kd2">${esc(a ? a.kind : o.product_description || "")}${a ? ` · ${esc(ausOf(a))}` : ""}</div>
-        <div class="bigpr">${pr(o.price)}</div><div>regulär ${eur(o.orig)}${o.disc != null ? ` · <span class="dn">−${o.disc} %</span>` : ""}${a && Math.abs(a.price - (o.orig || 0)) > 0.01 ? ` · heute im Sortiment ${eur(a.price)}` : ""}</div>${intlHint(a)}
+        ${o.active ? staleNote([o.mid]) : ""}<div class="bigpr">${pr(o.price)}</div><div>regulär ${eur(o.orig)}${o.disc != null ? ` · <span class="dn">−${o.disc} %</span>` : ""}${a && Math.abs(a.price - (o.orig || 0)) > 0.01 ? ` · heute im Sortiment ${eur(a.price)}` : ""}</div>${intlHint(a)}
         <dl class="kv"><dt>Markt</dt><dd><button class="lnk" data-go="#/markt?id=${encodeURIComponent(o.mid)}">${esc(o.market)}</button>${isMine(o.mid) ? " · einer deiner Märkte" : ""}</dd><dt>Zustand</dt><dd>${esc(o.condition || "–")}${o.condition_description ? `<div class="kd">${esc(o.condition_description)}</div>` : ""}</dd><dt>Grund</dt><dd>${esc(o.reason_discount || "–")}</dd>${o.offer_description ? `<dt>Beschreibung</dt><dd>${esc(o.offer_description)}</dd>` : ""}${o.additional_info ? `<dt>Hinweis</dt><dd>${esc(o.additional_info)}</dd>` : ""}<dt>Artikel</dt><dd>${fNo(o.no)}${!a ? ` · <span class="kd">${S.kat?.failed ? "Sortiment nicht geladen" : "in den Sortimentsdaten noch nicht erfasst"}</span>` : a.gone ? " · <span class='up'>ausgelistet</span>" : ""}</dd><dt>Angebot</dt><dd class="tn">${esc(o.offer_number || "")}</dd></dl>${a ? `<h2 style="margin-top:18px">Zum Artikel</h2>${coreFacts(a)}` : ""}
         <div class="btns">${a ? `<button class="btn pri" data-go="#/artikel?id=${encodeURIComponent(a.id)}">Artikel im Sortiment</button>` : ""}${o.link ? `<a class="btn" href="${esc(o.link)}" target="_blank" rel="noopener">Bei IKEA ansehen ↗</a>` : ""}</div></div></div>
       <div class="sec"><div class="h"><h2>Dieser Artikel in der Fundgrube</h2><span class="kd">${all.length + 1} Angebote · ${new Set([o, ...all].map((x) => x.mid)).size} Märkte${S.repo.archive ? "" : " · Archiv lädt"}</span>${all.length ? sortCtl("art-off", "fund") + vsw("art") : ""}</div>${timeline(a, [o, ...all])}${all.length ? offList(ssort(all, "art-off", "fund"), "art", false) : ""}</div>`;
@@ -1465,7 +1468,7 @@
         <div class="sec"><div class="h"><h2>Gibt es hier, aber kaum anderswo</h2><span class="kd">${nf(rare.length)} Artikel · höchstens 3 Märkte</span>${sortCtl("mk-rare", "sort", "verb")}${vsw("markt")}</div>${rare.length ? artList(ssort(rare, "mk-rare", "sort").slice(0, S.more["mk-rare"] ? 60 : 12), "markt") + (rare.length > 12 ? `<button class="lnk" data-more="mk-rare">${S.more["mk-rare"] ? "weniger" : `mehr zeigen (${nf(Math.min(60, rare.length))})`}</button>` : "") : `<p class="kd">Nichts.</p>`}</div></div>
         <div class="sec"><div class="h"><h2>Vergleich mit <select id="cmp" data-cmp style="font:inherit;font-weight:700;border:0;border-bottom:2px solid var(--blue);color:var(--blue);background:none">${R.st.filter((x) => x.id !== id).sort((a, b) => a.name.localeCompare(b.name, "de")).map((x) => `<option value="${esc(x.id)}" ${x.id === cmp ? "selected" : ""}>${esc(x.name)}</option>`).join("")}</select></h2><span class="kd">${nf(onlyHere.length)} nur hier · ${nf(onlyThere.length)} nur dort</span>${sortCtl("mk-cmp", "sort", "name")}${vsw("markt")}</div><div class="two"><div><p class="sub">nur in ${esc(name)}</p>${onlyHere.length ? (VK("markt") ? tiles(ssort(onlyHere, "mk-cmp", "sort").slice(0, 40), false) : mini(ssort(onlyHere, "mk-cmp", "sort").slice(0, 40))) : "<p class='kd'>–</p>"}</div><div><p class="sub">nur in ${esc(nameOf(cmp))}</p>${onlyThere.length ? (VK("markt") ? tiles(ssort(onlyThere, "mk-cmp", "sort").slice(0, 40), false) : mini(ssort(onlyThere, "mk-cmp", "sort").slice(0, 40))) : "<p class='kd'>–</p>"}</div></div></div>`;
     } else top = `<p class="kd">Sortiment dieses Markts noch nicht gemessen.</p>${fh()}`;
-    return `<button class="back" data-back>← zurück</button><div class="crumb">Markt</div><h1 style="margin:2px 0 14px">${esc(name)}${isMine(id) ? `<small>einer deiner Märkte</small>` : ""}</h1>${top}
+    return `<button class="back" data-back>← zurück</button><div class="crumb">Markt</div><h1 style="margin:2px 0 14px">${esc(name)}${isMine(id) ? `<small>einer deiner Märkte</small>` : ""}</h1>${staleNote([id])}${top}
       <div class="sec"><div class="h"><h2>Fundgrube hier</h2><button data-go="#/fundgrube" data-pre="markt:${esc(id)}">alle mit Filter öffnen</button>${sortCtl("mk-fund", "fund", "neu")}${vsw("markt")}</div>${offList(groupsOf(ssort(fa, "mk-fund", "fund", "neu")).slice(0, S.more["mk-fund"] ? 60 : 12).flat(), "markt")}${groupsOf(fa).length > 12 ? `<button class="lnk" data-more="mk-fund">${S.more["mk-fund"] ? "weniger" : `mehr zeigen (${nf(Math.min(60, groupsOf(fa).length))})`}</button>` : ""}</div>`;
   }
   // Designer-Netzwerk: Personen als Punkte, Linie = gemeinsame Artikel (dicker = mehr). Anordnung einmal berechnet (Kräfte-Simulation).

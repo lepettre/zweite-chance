@@ -77,7 +77,7 @@ def revive_from_sitemap(db: dict, in_map: dict[str, str], day: str, limit: int =
     n = 0
     for i in [i for i, o in db.items() if o["status"] == "gone" and i in in_map][:limit]:
         try:
-            price = pruef.json_price(i)
+            price = pruef.live_price(i)
         except api.Blocked:
             break
         except Exception:
@@ -86,7 +86,7 @@ def revive_from_sitemap(db: dict, in_map: dict[str, str], day: str, limit: int =
             o = db[i]
             o["status"], o["missing"], o["last_seen"] = "active", 0, day
             o["log"].append([day, "back"])
-            if o["price"] != float(price):
+            if price >= 0 and o["price"] != float(price):
                 o["ph"].append([day, float(price)])
                 o["price"] = float(price)
             n += 1
@@ -142,6 +142,7 @@ def main(argv=None) -> int:
     ap.add_argument("--limit", type=int, default=0, help="nur die ersten N Kategorien (Probelauf)")
     ap.add_argument("--sitemap", action="store_true", help="Luecken gegen die Produkt-Sitemaps ermitteln")
     ap.add_argument("--fill", type=int, default=0, help="so viele Luecken-Artikel nachladen")
+    ap.add_argument("--viele-auslisten", action="store_true", help="angehaltene, ungewoehnlich viele Auslistungen freigeben")
     ap.add_argument("--workers", type=int, default=3)
     a = ap.parse_args(argv)
     t0, ts = time.time(), now()
@@ -158,8 +159,8 @@ def main(argv=None) -> int:
     active_before = sum(1 for o in db.values() if o["status"] == "active" and o.get("cat"))
     uniq = {i["id"] for i in items}
     complete = (not failed and not a.limit and not blocked and (active_before == 0 or len(uniq) >= MIN_SHARE * active_before))
-    kept, hold = [], set()
-    if complete:                                    # Gegenprobe: vor dem Auslisten die eigene Produktseite fragen
+    kept, hold, stopped = [], set(), []
+    if complete:                                    # Gegenprobe: vor dem Auslisten Produkt-JSON, Suche und Produktseite fragen
         risk, checked = pruef.at_risk(db, uniq), []
         try:
             kept = pruef.verify_before_gone(db, items, uniq, checked=checked)
@@ -168,7 +169,15 @@ def main(argv=None) -> int:
         except Exception as ex:
             print(f"[katalog] Gegenprobe fehlgeschlagen: {ex}")
         hold = set(risk) - set(checked)             # ohne Gegenprobe in diesem Lauf: nicht auslisten
+        stopped = [] if a.viele_auslisten else pruef.suspicious_gone(risk, checked, kept)
+        if stopped:                                 # ungewoehnlich viele auf einmal: erst ansehen, dann (von Hand) freigeben
+            hold |= set(stopped)
+            print(f"[katalog] {len(stopped)} Auslistungen auf einmal - angehalten")
     stats = model.merge(db, items, day, complete, only_listed=True, hold=hold)
+    revived = [] if blocked or a.limit else pruef.revive(db, day, workers=a.workers)
+    if revived:
+        stats["back"] += len(revived)
+        print(f"[katalog] {len(revived)} ausgelistete Artikel gibt es bei IKEA noch: wieder aktiv")
     if len(db) < before:
         raise SystemExit(f"Abbruch: Bestand waere von {before} auf {len(db)} geschrumpft.")
     gap = meta.get("gaps")
@@ -188,21 +197,26 @@ def main(argv=None) -> int:
         saved = store.read_bin("gaps.bin", {}) or {}
         in_map = saved.get("map") or None
     if in_map is not None:
-        gap = {**gaps(db, in_map), "day": day}
+        real = {k: v for k, v in (meta.get("gaps") or {}).items() if k in ("sitemap", "only_list", "only_list_ids")} if not a.sitemap else {}   # gespeicherte Lueckenliste ist nicht die ganze Sitemap
+        gap = {**gaps(db, in_map), **real, "day": day}
         if a.fill:
             todo = [i for i in sorted(in_map, key=lambda x: (x.startswith("s"), x)) if i not in db]
             try:
                 gap["filled"] = fill(db, todo, in_map, day, a.fill, a.workers)
             except api.Blocked as ex:
                 print(f"[katalog] Nachladen gesperrt: {ex}")
-            gap = {**gaps(db, in_map), "day": day, "filled": gap.get("filled", 0)}
+            gap = {**gaps(db, in_map), **real, "day": day, "filled": gap.get("filled", 0)}
     version = store.save_db(db)
     if not blocked:                                 # Prüfung: Tagesabdruck, Stichprobe, Fotos sichern
         try:
             pruef.write_snapshot(db, day)
             n, bad = pruef.sample_check(db)
             gis = sorted(i for i, o in db.items() if o["status"] == "gone" and in_map and i in in_map) if a.sitemap else []
-            pruef.log_run(day, n, bad, kept, gis)
+            pruef.log_run(day, n, bad, kept, gis, stopped=stopped, revived=revived)
+            text = pruef.alarm(n, bad, stopped, revived)
+            if text:
+                from tracker import problem
+                problem.report(text)
             print(f"[katalog] Stichprobe: {n} geprüft, {len(bad)} Abweichungen; ausgelistet aber in der Sitemap: {len(gis)}")
         except Exception as ex:
             print(f"[katalog] Prüfung fehlgeschlagen: {ex}")

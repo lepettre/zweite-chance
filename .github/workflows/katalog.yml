@@ -16,6 +16,11 @@ on:
         description: "Nur die ersten N Kategorien (Probelauf, 0 = alle)"
         default: "0"
 
+      viele_auslisten:
+        description: "Angehaltene, ungewöhnlich viele Auslistungen freigeben"
+        type: boolean
+        default: false
+
 permissions:
   contents: write
 
@@ -36,6 +41,7 @@ jobs:
       SITEMAP: ${{ inputs.sitemap }}
       FILL: ${{ inputs.fill }}
       LIMIT: ${{ inputs.limit }}
+      VIELE: ${{ inputs.viele_auslisten }}
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -46,7 +52,7 @@ jobs:
       - name: Passwort vorhanden?
         run: '[ -n "$ZC_PASSWORD" ] || { echo "::error::Secret ZC_PASSWORD fehlt."; exit 1; }'
       - name: Tests
-        run: python -m unittest tests.test_katalog -q
+        run: python -m unittest tests.test_katalog tests.test_pruef -q
       - name: Letzten Stand holen
         run: bash scripts/fetch_site.sh
       - name: Katalog abrufen
@@ -56,6 +62,7 @@ jobs:
           [ "${LIMIT:-0}" != "0" ] && [ -n "${LIMIT}" ] && ARGS="$ARGS --limit $LIMIT"
           F="${FILL:-0}"; { [ -z "$F" ] || [ "$F" = "0" ]; } && F=3000        # täglich: Lücken aus der gespeicherten Liste nachladen
           if [ "$SITEMAP" = "true" ] || [ "$(date -u +%u)" = "7" ]; then ARGS="$ARGS --sitemap"; fi   # Sonntags: Sitemap neu einlesen
+          [ "$VIELE" = "true" ] && ARGS="$ARGS --viele-auslisten"
           ARGS="$ARGS --fill $F"
           echo "Argumente:$ARGS"
           set +e; python -m katalog.run $ARGS; rc=$?; set -e

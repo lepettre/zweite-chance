@@ -10,6 +10,7 @@ import urllib.request
 
 BASE = "https://www.ikea.com"
 PLP = "https://sik.search.blue.cdtapps.com/de/de/product-list-page"
+SEARCH = "https://sik.search.blue.cdtapps.com/de/de/search-result-page"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) "
       "Chrome/124.0.0.0 Safari/537.36")
 HEADERS = {"user-agent": UA, "accept-language": "de-DE,de;q=0.9", "accept-encoding": "gzip",
@@ -115,6 +116,33 @@ def parse_sitemap(text: str) -> dict[str, str]:
     for m in re.finditer(r"<loc>https://www\.ikea\.com/de/de/p/([^<]+?-(s?\d{8}))/?</loc>", text):
         out[m.group(2)] = m.group(1)
     return out
+
+
+def search_article(art: str) -> dict | None:
+    """Artikel in IKEAs Suche (genaue Nummer); None = die Suche kennt ihn nicht."""
+    no = art.lstrip("s")
+    d = get_json(f"{SEARCH}?types=PRODUCT&size=10&q={no}", retries=1, timeout=30)
+    main = ((d.get("searchResultPage") or {}).get("products") or {}).get("main")
+    if not isinstance(main, dict) or not isinstance(main.get("items"), list):
+        raise RuntimeError("Suche: unerwartete Antwort")          # geaenderter Aufbau darf nie als "gibt es nicht" zaehlen
+    for it in main["items"]:
+        p = it.get("product") or {}
+        for v in [p, *((p.get("gprDescription") or {}).get("variants") or [])]:
+            if no in (str(v.get("id", "")).lstrip("s"), str(v.get("itemNo", "")), str(v.get("itemNoGlobal", ""))):
+                return v
+    return None
+
+
+def page_exists(art: str) -> bool:
+    """Produktseite: IKEA leitet verschwundene Artikel auf eine Uebersicht um; nur die echte Seite nennt die Nummer."""
+    no = art.lstrip("s")
+    try:
+        html = get(f"{BASE}/de/de/p/x-{art}/", retries=1, timeout=30).decode("utf-8", "replace")
+    except FileNotFoundError:
+        return False
+    if "ikea" not in html.lower() or len(html) < 5000:
+        raise RuntimeError("Produktseite: unerwartete Antwort")
+    return f"{no[:3]}.{no[3:6]}.{no[6:]}" in html
 
 
 def fetch_product_json(art: str) -> dict:

@@ -674,3 +674,4 @@ details.eb>summary b{font-size:17px;font-weight:700}
 .alrow .ala{display:flex;justify-content:flex-end;align-items:center;gap:12px}
 .imgs>.alt2{padding:12px 12px 8px;min-height:0;align-self:start;box-sizing:border-box}.alt2 .n,.alt2 .k,.alt2 .f{white-space:normal}.alt2 .ala{flex-wrap:wrap}
 h1 small{font-size:.4em;font-weight:500;color:var(--mut);letter-spacing:0}
+.stale{background:var(--mark);padding:8px 12px;margin:8px 0;font-size:13.5px;line-height:1.4;max-width:78ch}

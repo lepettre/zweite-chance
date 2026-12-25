@@ -55,6 +55,56 @@ class TestPruefFotos(unittest.TestCase):
         pack = self.store.read_bin("img-2026-11.bin")
         self.assertLess(len(pack["b.jpg"]), 20000)
 
+    def test_weg_nur_wenn_suche_und_seite_ihn_nicht_kennen(self):
+        a = self.pruef.api; old = (a.fetch_product_json, a.search_article, a.page_exists)
+        def fehlt(i): raise FileNotFoundError(i)
+        def kaputt(i): raise RuntimeError("unerwartete Antwort")
+        try:
+            a.fetch_product_json, a.search_article, a.page_exists = fehlt, lambda i: {"salesPrice": {"numeral": 219.0}}, kaputt
+            self.assertEqual(self.pruef.live_price("40639489"), 219.0, "JSON fehlt, Suche kennt ihn (KIVIK-Fall vom 24.12.)")
+            a.search_article, a.page_exists = lambda i: None, lambda i: True
+            self.assertEqual(self.pruef.live_price("1"), self.pruef.NO_PRICE)
+            a.fetch_product_json, a.page_exists = lambda i: {"priceNumeral": 729}, lambda i: False
+            self.assertIsNone(self.pruef.live_price("s79401429"), "nur die JSON ist stehen geblieben")
+            for quelle in ("search_article", "page_exists"):
+                a.search_article, a.page_exists = lambda i: None, lambda i: False
+                setattr(a, quelle, kaputt)
+                self.assertRaises(RuntimeError, self.pruef.live_price, "1")
+                checked = []; self.pruef.verify_before_gone(self.db, [{"id": "3", "price": 1.0}], {"3"}, checked=checked)
+                self.assertEqual(checked, [], "Fehler heißt ungeprüft, nicht weg")
+        finally:
+            a.fetch_product_json, a.search_article, a.page_exists = old
+
+    def test_suche_und_seite_mit_unerwartetem_aufbau(self):
+        a = self.pruef.api; old = (a.get_json, a.get)
+        try:
+            a.get_json = lambda *x, **k: {"anders": 1}
+            self.assertRaises(RuntimeError, a.search_article, "40639489")
+            a.get_json = lambda *x, **k: {"searchResultPage": {"products": {"main": {"items": [{"product": {"id": "1", "gprDescription": {"variants": [{"id": "s40639489"}]}}}]}}}}
+            self.assertEqual(a.search_article("40639489")["id"], "s40639489"); self.assertIsNone(a.search_article("99999999"))
+            a.get = lambda *x, **k: b"kurz"
+            self.assertRaises(RuntimeError, a.page_exists, "40639489")
+            a.get = lambda *x, **k: ("IKEA 406.394.89" + "x" * 6000).encode()
+            self.assertTrue(a.page_exists("s40639489")); self.assertFalse(a.page_exists("40639488"))
+        finally:
+            a.get_json, a.get = old
+
+    def test_wiederherstellen_behaelt_verlauf(self):
+        self.db["4"].update(log=[["2026-12-24", "gone"]], ph=[["2026-11-24", 5.0]])
+        self.db["6"] = {**self.db["4"], "id": "6", "log": [["2026-12-24", "gone"]], "ph": []}
+        n = len(self.db)
+        self.assertEqual(self.pruef.revive(self.db, "2026-12-25", fetch=lambda i: 6.0 if i == "4" else None), ["4"])
+        o = self.db["4"]
+        self.assertEqual((o["status"], o["price"], len(self.db)), ("active", 6.0, n))
+        self.assertEqual(o["log"], [["2026-12-24", "gone"], ["2026-12-25", "back"]]); self.assertEqual(o["ph"], [["2026-11-24", 5.0], ["2026-12-25", 6.0]])
+        self.assertEqual(self.db["6"]["status"], "gone")
+
+    def test_bremse_und_meldung(self):
+        ids = [str(i) for i in range(150)]
+        self.assertEqual(len(self.pruef.suspicious_gone(ids, ids, ids[:20])), 130); self.assertEqual(self.pruef.suspicious_gone(ids, ids, ids[:60]), [])
+        self.assertEqual(self.pruef.alarm(100, [1] * 4, [], []), "")
+        self.assertIn("7 von 100", self.pruef.alarm(100, [1] * 7, [], [])); self.assertIn("130 Artikel", self.pruef.alarm(100, [], [1] * 130, [])); self.assertIn("nur 10", self.pruef.alarm(10, [], [], []))
+
 
 if __name__ == "__main__":
     unittest.main()
