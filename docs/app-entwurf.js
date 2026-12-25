@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.87";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.87.1";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1492,7 +1492,40 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       ${ab.length ? `<section class="sec"><div class="h"><h2>Im Ausland</h2><span class="kd">${nf(ab.length)} Produkte ohne deutsche Artikelnummer im Online-Sortiment · 42 Länder</span>${vsw("sx")}</div>${fpView(ab.slice().sort((x, y) => CLS_RANK[x.cls] - CLS_RANK[y.cls] || y.w.length - x.w.length).slice(0, S.more.sx ? 120 : 24), "sx")}${ab.length > 24 ? `<button class="lnk" data-more="sx">${S.more.sx ? "weniger" : `mehr zeigen (${nf(Math.min(120, ab.length))})`}</button>` : ""}</section>` : ""}`;
   }
   function pageSearch() { return `<div id="sres">${searchBody(S.gq || "")}</div>`; }
-  function pageFund() { return ovPage("fund"); }
+  // Fundgrube: Märkte, Merkmale, Kategorien, Sortierung in je einer Reihe; Zahlen = Produkte, die nach dem Antippen übrig bleiben
+  function pageFund() {
+    const mine = MINE(); let f = (S.f.fund ||= {});
+    if (!S.fmInit) { S.fmInit = true; if (mine.length && !on(f.markt)) f = S.f.fund = { ...f, markt: [...mine] }; }
+    const mineOn = !!mine.length && sameSet(f.markt || [], mine), one = !mineOn && f.markt?.length === 1 ? f.markt[0] : "";
+    const l = apply("fund", f).sort(SORTS.fund[S.sort.fund] || SORTS.fund.neu); if (S.rev.fund) l.reverse();
+    const rep = (g) => g.reduce((x, y) => (y.price < x.price ? y : x), g[0]), so = S.sort.fund, gs = groupsOf(l);
+    if (so === "preis" || so === "teuer" || so === "rabatt") gs.sort((x, y) => SORTS.fund[so](rep(x), rep(y)) * (S.rev.fund ? -1 : 1));   // nach dem Angebot, das die Kachel zeigt
+    const num = (k, get) => { const m = new Map(); for (const o of apply("fund", f, k)) for (const v of get(o)) (m.get(v) || m.set(v, new Set()).get(v)).add(bk(o)); return (v) => m.get(v)?.size || 0; };
+    const nM = num("markt", (o) => (mine.includes(o.mid) ? [o.mid, "mine", "all"] : [o.mid, "all"])), nH = num("hfb", (o) => [hfbO(o), "all"]), nT = num("tech", techOfOffer), nZ = num("zust", (o) => [o.condition || "ohne Angabe"]);
+    const nS = num("seit", (o) => (!o.base && o.age < 3 ? ["3"] : [])), nR = num("rabatt", (o) => ((o.disc ?? 0) >= 50 ? ["50"] : [])), nG = num("regulaer", (o) => (o.art?.gone ? ["weg"] : []));
+    const b = (at, cur, t, n) => `<button ${at} aria-pressed="${!!cur}">${esc(t)} <small>${nf(n)}</small></button>`, has = (k, v) => (Array.isArray(f[k]) ? f[k].includes(v) : f[k] === v);
+    const pill = (k, v, t, n) => (n || has(k, v) ? b(`data-uf="fund|${k}|${esc(v)}"`, has(k, v), t, n) : ""), mk = (x) => b(`data-uf="fund|markt|${esc(x)}"`, one === x, nameOf(x), nM(x)), sep = `<i class="sep"></i>`;
+    const rest = storeList().map((x) => x.id).filter((x) => !mine.includes(x) && (nM(x) || one === x)).sort((x, y) => nameOf(x).localeCompare(nameOf(y), "de"));
+    const wo = `${mine.length ? b(`data-mkt="mine"`, mineOn, "Meine Märkte", nM("mine")) : ""}${b(`data-mkt="all"`, !on(f.markt), "Alle Märkte", nM("all"))}${mine.length > 1 || (mine.length && !mineOn) ? mine.map(mk).join("") : ""}${sep}${rest.map(mk).join("")}`;
+    const was = [pill("seit", "3", "Neu", nS("3")) + pill("rabatt", "50", "Ab 50 % Rabatt", nR("50")) + pill("regulaer", "weg", "Ausgelistet", nG("weg")), TK.map((t) => pill("tech", t, t === "LED/Licht" ? "Licht" : t, nT(t))).join(""), [...new Set(FA().map((o) => o.condition || "ohne Angabe"))].sort((x, y) => nZ(y) - nZ(x)).map((z) => pill("zust", z, z === "ohne Angabe" ? "Zustand unbekannt" : z, nZ(z))).join("")].filter(Boolean).join(sep);
+    const cats = b(`data-uf="fund|hfb|"`, !on(f.hfb), "Alle Kategorien", nH("all")) + ovCats().map((h) => pill("hfb", h, hfbLbl(h), nH(h))).join("");
+    const T = (g) => { const o = rep(g), a = o.art, ms = [...new Set(g.map((x) => x.mid))].sort((x, y) => isMine(y) - isMine(x)), many = new Set(g.map((x) => x.no)).size > 1;
+      return { o, a, name: a ? a.name : o.title, go: g.length === 1 ? `#/angebot?id=${encodeURIComponent(o.id)}` : many && a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${encodeURIComponent(o.no)}`, ab: g.some((x) => x.price !== o.price),
+        fact: `${g.length > 1 ? `<b>${g.length} Angebote</b> · ` : ""}${esc(ms.slice(0, 2).map(nameOf).join(", "))}${ms.length > 2 ? ` und ${ms.length - 2} weitere` : ""}`, det: g.length === 1 ? [o.condition, o.base ? "" : ago(o.age)].filter(Boolean).join(" · ") : "" }; };
+    const cost = (t) => `${t.ab ? `<span class="kd">ab</span> ` : ""}${pr(t.o.price)}`, old = (o) => `${o.orig > o.price ? `<s class="kd">${eur(o.orig)}</s>` : ""}${o.disc != null ? ` <span class="dn tn">−${o.disc} %</span>` : ""}`;
+    const tile = (g) => { const t = T(g); return `<div data-go="${esc(t.go)}">${favBtn(t.o.no, t.name)}${img(bigT(t.o.thumb))}<div class="n">${nv(t.o)}${esc(t.name)}</div><div class="k">${esc(shortKind(t.o))}</div><div class="p">${cost(t)}${old(t.o)}</div><div class="f">${t.fact}</div></div>`; };
+    const line = (g) => { const t = T(g); return `<tr data-go="${esc(t.go)}"><td class="im">${img(t.o.thumb)}</td><td><div class="nm">${nv(t.o)}${esc(t.name)} <span style="font-weight:400">${esc(shortKind(t.o))}</span></div><div class="kd f">${t.fact}${t.det ? ` · ${esc(t.det)}` : ""}</div></td><td class="r tn">${cost(t)}<div class="kd">${old(t.o)}</div></td><td class="r">${favBtn(t.o.no, t.name)}</td></tr>`; };
+    const part = gs.slice(0, S.shown), eig = Object.keys(f).some((k) => !["markt", "zeit"].includes(k) && on(f[k]));
+    const save = S.editRule ? `<div class="hint">Gespeicherte Suche wird bearbeitet. <button class="btn pri" data-saveedit>Änderungen speichern</button> <button class="lnk" data-canceledit>abbrechen</button></div>` : eig ? `<p class="fus"><button class="lnk" data-savesearch>als Suche merken</button> <span class="kd">Telegram meldet neue Treffer</span></p>` : "";
+    const skip = ["tech", "hfb", "zust", ...(mineOn || one ? ["markt"] : []), ...(f.seit === "3" ? ["seit"] : []), ...(f.rabatt === "50" ? ["rabatt"] : []), ...(f.regulaer === "weg" ? ["regulaer"] : [])];
+    return `<h1 class="ovh">Fundgrube <small>${nf(gs.length)} ${gs.length === 1 ? "Produkt" : "Produkte"}, ${nf(l.length)} ${l.length === 1 ? "Angebot" : "Angebote"}</small></h1>${staleNote(f.markt)}
+      <div class="ov mk2"><div class="chips1 ovq" role="group" aria-label="Markt">${wo}</div>
+      <div class="ov fu"><aside><div class="chips1 ovc" role="group" aria-label="Kategorie">${cats}</div></aside><div class="ovr">
+      <div class="chips1" role="group" aria-label="Merkmale">${was}</div>
+      <div class="mks"><span role="group" aria-label="Sortieren">${[["neu", "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["rabatt", "Rabatt"], ["nah", "Nähe"]].map(([v, t]) => `<button data-srtpick="${v}" aria-pressed="${(S.sort.fund || "neu") === v}">${t}</button>`).join("")}</span>${vsw("fund")}</div>
+      ${extraToks("fund", f, skip)}${save}
+      <div class="mainlist">${part.length ? (VK("fund") ? `<div class="imgs ovi">${part.map(tile).join("")}</div>` : `<div class="tw ltab"><table class="mkl"><tbody>${part.map(line).join("")}</tbody></table></div>`) : `<div class="empty">Dazu gibt es gerade nichts. Entferne eine Auswahl.</div>`}</div>${moreBtn(gs.length)}</div></div></div>`;
+  }
   const landSel = (cur) => { const cs = S.intl?.countries || []; return cs.length ? `<select class="lsel" data-landsel aria-label="Land"><option value="">Deutschland</option>${cs.slice().sort((x, y) => CN(x.cc).localeCompare(CN(y.cc), "de")).map((c) => `<option value="${c.cc}" ${c.cc === cur ? "selected" : ""}>${esc(CN(c.cc))}</option>`).join("")}</select>` : ""; };
   /* ================= Übersicht: Deutschland, Ausland, Fundgrube und einzelne Länder in genau einer Form =================
      Überall gleich: oben die Merkmale, daneben (mobil darunter) die Kategorien, dann Sortierung. Eine Kachel = ein Produkt, ein Preis, eine Zeile. */
