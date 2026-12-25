@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.86";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.86.1";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -1298,45 +1298,42 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
       const price = a && !a.gone ? a.price : es.length ? Math.min(...es) : a ? a.price : null;
       return { n, a, id, x, ab, st, mk, lv, isNew, price, name: a ? a.name : latin(x[0]) || (rule.get(n)?.name || "").replace(/\s*\d{3}\.\d{3}\.\d{2}\s*$/, "").trim() || fNo(n), kind: a ? a.kind : x[8] || latin(x[1]) || "", img: a ? a.thumb : x[2] ? `${x[2]}?f=xs` : "", go: a && !a.gone ? `#/artikel?id=${encodeURIComponent(a.id)}` : (() => { const tw = !a && i != null ? deTwinItem(I.ids[i]) : null; return tw ? `#/artikel?id=${encodeURIComponent(tw.id)}` : a ? `#/artikel?id=${encodeURIComponent(a.id)}` : i != null ? `#/ausland?id=${encodeURIComponent(id)}` : `#/produkt?art=${n}`; })(), fg: (fundNow().get(n) || []).length, t: t36(rule.get(n)) };
     });
-    const F = S.mkF || "", C = S.mkC || "", T = S.mkT || "", so = S.mkS || "neu", MK = S.mkM || "", R = S.rng;
+    const F = S.mkF === "alarm" ? "" : S.mkF || "", W = S.mkW || "", C = W[0] === "c" ? W.slice(2) : "", T = S.mkT || "", so = S.mkS || "neu", MK = W[0] === "m" ? W.slice(2) : "", R = S.rng;
     const inMk = (r, sid) => { const ri = R?.idx.get(r.id); return ri != null && carries({ ri }, sid) === true; };
     const okM = (r) => !MK || (MK === "mine" ? MINE().some((m) => inMk(r, m)) : inMk(r, MK));
     const okF = (r) => (F === "de" ? r.st === "de" : F === "ausl" ? r.st === "ausl" : F === "weg" ? r.st === "weg" : F === "neu" ? r.isNew : F === "fg" ? r.fg > 0 : true);
     const okC = (r) => !C || (C === "de" ? r.st === "de" : r.ab.some((y) => y.cc === C));
     const l0 = rows.filter((r) => okF(r) && okC(r) && okM(r) && flagOk(r.id, T));
     // gemerkte Namen, die es noch nirgends gibt (Alarme): eine Reihe über der Liste
-    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), fg: FA().filter((o) => qok(o, r.alarm.v)).length, since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length + y.fg > 0) - (x.f.de.length + x.f.ab.length + x.fg > 0)), alShow = als.filter(() => (!F || F === "alarm") && !C && !MK && !T);
+    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), fg: FA().filter((o) => qok(o, r.alarm.v)).length, since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length + y.fg > 0) - (x.f.de.length + x.f.ab.length + x.fg > 0)), alShow = als;
     const alHit = (x) => x.f.de.length + x.f.ab.length + x.fg > 0;
     const alTxt = (x) => (alHit(x) ? `gefunden: ${[x.f.de.length && `${nf(x.f.de.length)} im deutschen Sortiment`, x.f.ab.length && `${nf(x.f.ab.length)} im Ausland`, x.fg && `${nf(x.fg)} in der Fundgrube`].filter(Boolean).join(", ")}` : `noch nicht vorhanden, wartet seit ${fD(x.since || TODAY)}`);
     // eine schmale Reihe zum Durchscrollen: roter Punkt = gefunden und anklickbar, schwarzer Punkt = gibt es noch nicht
     const alChip = (x) => `<span class="al1 ${alHit(x) ? "hit" : ""}" title="${esc(alTxt(x))}">${alHit(x) ? `<button class="aln" data-go="#/suche" data-set2="gq|${esc(x.name)}" aria-label="${esc(`${x.name}, ${alTxt(x)}`)}"><i></i>${esc(x.name)}</button>` : `<span class="aln"><i></i>${esc(x.name)}<span class="sronly"> ${esc(alTxt(x))}</span></span>`}<button class="alx2" data-delrule="${esc(x.r.id)}" aria-label="Alarm ${esc(x.name)} entfernen" title="Alarm entfernen">×</button></span>`;
     const alRow = alShow.length ? `<div class="chips1 al1r" role="group" aria-label="Alarme"><span class="chl">Alarme</span>${alShow.map(alChip).join("")}</div>` : "";
     const l = so === "preis" ? l0.sort((x, y) => (x.price ?? 1e9) - (y.price ?? 1e9)) : so === "teuer" ? l0.sort((x, y) => (y.price ?? -1) - (x.price ?? -1)) : so === "name" ? l0.sort((x, y) => x.name.localeCompare(y.name, "de")) : so === "fg" ? l0.sort((x, y) => y.fg - x.fg || (x.price ?? 1e9) - (y.price ?? 1e9)) : l0.sort((x, y) => y.t - x.t);
-    const mkCnt = (sid) => rows.filter((r) => okF(r) && okC(r) && (sid === "mine" ? MINE().some((m) => inMk(r, m)) : inMk(r, sid))).length;
-    const mkIds = R ? [...MINE().filter((m) => R.byId[m]), ...R.st.map((x) => x.id).filter((id) => !MINE().includes(id)).sort((x, y) => nameOf(x).localeCompare(nameOf(y), "de"))] : [];
-    const mkChips = R ? `<div class="chips1 sm" role="group" aria-label="Markt"><span class="chl">Markt</span><button data-set="mkM|" aria-pressed="${!MK}">alle</button>${MINE().length ? `<button data-set="mkM|mine" aria-pressed="${MK === "mine"}">meine Märkte <span>${nf(mkCnt("mine"))}</span></button>` : ""}${mkIds.map((sid) => { const n = mkCnt(sid); return n || MK === sid ? `<button data-set="mkM|${esc(sid)}" aria-pressed="${MK === sid}">${esc(nameOf(sid))} <span>${nf(n)}</span></button>` : ""; }).join("")}</div>` : "";
     const ccCnt = new Map(); for (const r of rows.filter(okF)) for (const y of r.ab) ccCnt.set(y.cc, (ccCnt.get(y.cc) || 0) + 1);
-    const deN = rows.filter(okF).filter((r) => r.st === "de").length;
-    const stTxt = (r) => (r.st === "de" ? (r.a && !r.a.gone ? `in Deutschland ${eur(r.a.price)}` : r.lv ? "in Deutschland als andere Länder-Ausführung" : `in Deutschland nur im Markt (${r.mk} Märkte)`) : r.st === "ausl" ? `${r.ab.length === 1 ? "nur in" : `in ${r.ab.length} Ländern:`} ${ccs(r.ab.map((y) => y.cc))}` : r.a?.gone ? `ausgelistet am ${fD(day(r.a.gone))}` : "");
     const cc1 = (r) => (C && C !== "de" ? r.ab.find((y) => y.cc === C) : null);
     const pr = (r) => { const y = cc1(r); return y?.e != null ? `${eur(y.e)} <span class="kd">in ${esc(C.toUpperCase())}</span>` : r.price != null ? `${!(r.a && !r.a.gone) && r.ab.length > 1 ? "ab " : ""}${eur(r.price)}` : "–"; };
-    const abSpan = (r) => { const e = r.ab.map((y) => y.e).filter((v) => v != null); return e.length ? `${r.st === "ausl" ? "" : "Ausland "}${Math.min(...e) === Math.max(...e) ? eur(e[0]) : `${eur(Math.min(...e))} – ${eur(Math.max(...e))}`}${r.st === "de" ? ` · ${ccs(r.ab.map((y) => y.cc))}` : ""}` : ""; };
-    const tag = (r) => `<div class="ikt">${r.st === "ausl" ? `<span class="nd">nicht in DE</span>` : r.st === "weg" ? `<span class="nd">nicht mehr erhältlich</span>` : ""}${r.isNew ? "<span>neu</span>" : ""}${r.fg ? `<span class="ok">${r.fg} in der Fundgrube</span>` : ""}</div>`;
-    const tile = (r) => `<div data-go="${esc(r.go)}">${favBtn(r.n, r.name)}${img(bigT(r.img))}<div class="n">${esc(r.name)}</div><div class="k">${esc(r.kind)}</div><div class="p">${pr(r)}</div><div class="f mkf">${[stTxt(r), abSpan(r)].filter(Boolean).map((t) => `<div>${esc(t)}</div>`).join("")}</div>${tag(r)}</div>`;
-    const line = (r) => `<tr data-go="${esc(r.go)}"><td class="im">${img(r.img)}</td><td><div class="nm">${esc(r.name)} <span style="font-weight:400">${esc(r.kind)}</span></div><div class="kd">${esc([stTxt(r), abSpan(r)].filter(Boolean).join(" · "))}</div>${tag(r)}</td><td class="r tn nw">${pr(r)}</td><td class="r">${favBtn(r.n, r.name)}</td></tr>`;
-    const cnt = (f) => rows.filter((r) => (f === "de" ? r.st === "de" : f === "ausl" ? r.st === "ausl" : f === "weg" ? r.st === "weg" : f === "neu" ? r.isNew : f === "fg" ? r.fg > 0 : true)).length;
-    const searches = searchRules();
-    return `<div class="crumb" style="margin-top:14px">Merkliste</div><h1 style="margin:2px 0 10px">${nf(rows.length)} gemerkte Artikel${als.length ? ` <small>· ${nf(als.length)} ${als.length === 1 ? "Alarm" : "Alarme"}</small>` : ""}</h1>
-            <div class="alfrow">${alarmForm()}</div>
-      <div class="bar2">${segB("data-set", "mkF|" + F, [["mkF|", `alle ${nf(rows.length)}`], ["mkF|de", `in DE erhältlich ${nf(cnt("de"))}`], ["mkF|ausl", `nicht in DE erhältlich ${nf(cnt("ausl"))}`], ["mkF|weg", `nicht mehr erhältlich ${nf(cnt("weg"))}`], ["mkF|neu", `neu ${nf(cnt("neu"))}`], ["mkF|alarm", `Alarme (Name noch nicht im Sortiment) ${nf(als.length)}`], ["mkF|fg", `in der Fundgrube ${nf(cnt("fg"))}`]])}</div>
-      ${flagChips("mkT", T, rows.filter((r) => okF(r)).map((r) => r.id))}
-      <div class="chips1" role="group" aria-label="Land"><span class="chl">Land</span><button data-set="mkC|" aria-pressed="${!C}">alle</button><button data-set="mkC|de" aria-pressed="${C === "de"}">Deutschland <span>${nf(deN)}</span></button>${[...ccCnt].sort((x, y) => CN(x[0]).localeCompare(CN(y[0]), "de")).map(([cc, n]) => `<button data-set="mkC|${cc}" aria-pressed="${C === cc}">${esc(CN(cc))} <span>${nf(n)}</span></button>`).join("")}</div>
-
-      ${mkChips}
-      <div class="bar2 sortbar">${segB("data-set", "mkS|" + so, [["mkS|neu", "zuletzt gemerkt"], ["mkS|preis", "Preis ↑"], ["mkS|teuer", "Preis ↓"], ["mkS|name", "Name"], ["mkS|fg", "Fundgrube"]])}<span class="kd">${l.length < rows.length ? `${nf(l.length)} von ${nf(rows.length)}` : ""}</span>${vsw("merk")}</div>
-      ${alRow}
-      ${!rows.length && !als.length ? `<div class="empty">Noch nichts gemerkt. Das Herz an jedem Artikel, auch aus anderen Ländern, merkt ihn hier; ein Alarm merkt einen Namen, den es noch nirgends gibt.</div>` : F === "alarm" ? (alShow.length ? "" : `<div class="empty">Nichts passt.</div>`) : !l.length ? (alShow.length && !rows.length ? "" : `<div class="empty">Nichts passt.</div>`) : VK("merk") ? `<div class="imgs">${l.map(tile).join("")}</div>` : `<div class="tw ltab"><table><tbody>${l.map(line).join("")}</tbody></table></div>`}
-      <p class="kd" style="margin-top:14px">${nf(searches.length)} gemerkte Suchen in der Fundgrube · <button class="lnk" data-go="#/einstellungen">Merkliste und Suchen verwalten</button></p>`;
+    const pill = (key, v, cur, l, n) => `<button data-set="${key}|${esc(cur === v ? "" : v)}" aria-pressed="${cur === v}">${esc(l)} <small>${nf(n)}</small></button>`;
+    const cnt = (f) => rows.filter((r) => (f === "de" || f === "ausl" || f === "weg" ? r.st === f : f === "neu" ? r.isNew : f === "fg" ? r.fg > 0 : true)).length, bs = rows.filter(okF);
+    const tabs = [["", "Alle"], ["de", "In Deutschland"], ["ausl", "Nur im Ausland"], ["fg", "Fundgrube"], ["neu", "Neu"], ["weg", "Nicht mehr erhältlich"]].map(([v, l]) => [v, l, cnt(v)]).filter(([v, , n]) => !v || n || F === v);
+    const tech = [["elektro", "Elektro"], ...FLAGS].map(([k, l]) => [k, l, bs.filter((r) => flagOk(r.id, k)).length]).filter(([k, , n]) => n || T === k);
+    // Wo: erst die eigenen Märkte, dann Länder, dann die übrigen Märkte, in einer Reihe
+    const mN = (sid) => bs.filter((r) => (sid === "mine" ? MINE().some((x) => inMk(r, x)) : inMk(r, sid))).length, mP = (sid) => [`m:${sid}`, sid === "mine" ? "Meine Märkte" : nameOf(sid), mN(sid)];
+    const wo = [...(R && MINE().length ? [mP("mine"), ...MINE().filter((x) => R.byId[x]).map(mP)] : []), null, ...[...ccCnt].filter(([cc]) => cc !== "de").sort((x, y) => CN(x[0]).localeCompare(CN(y[0]), "de")).map(([cc, n]) => [`c:${cc}`, CN(cc), n]), null, ...(R ? R.st.map((x) => x.id).filter((id) => !MINE().includes(id)).sort((x, y) => nameOf(x).localeCompare(nameOf(y), "de")).map(mP) : [])].filter((x) => !x || x[2] || x[0] === W);
+    const info = (r) => { const e = r.ab.map((y) => y.e).filter((v) => v != null), lo = Math.min(...e), hi = Math.max(...e);
+      return r.st === "de" ? (!r.a || r.a.gone ? (r.lv ? "in DE als andere Ausführung" : `in DE nur in ${r.mk} ${r.mk === 1 ? "Markt" : "Märkten"}`) : e.length ? `Ausland ${eur(lo)}${lo === hi ? "" : ` bis ${eur(hi)}`}` : "") : r.st === "ausl" ? (r.ab.length === 1 ? `nur in ${CN(r.ab[0].cc)}` : `nicht in DE, in ${r.ab.length} Ländern`) : "nicht mehr erhältlich"; };
+    const f2 = (r) => `<div class="f">${r.fg ? `<b class="dn">${nf(r.fg)} in der Fundgrube</b>` : ""}${r.fg && info(r) ? "<br>" : ""}${esc(info(r))}</div>`;
+    const tile = (r) => `<div data-go="${esc(r.go)}">${favBtn(r.n, r.name)}${img(bigT(r.img))}<div class="n">${esc(r.name)}${r.isNew ? ` <span class="chip">neu</span>` : ""}</div><div class="k">${esc(r.kind)}</div><div class="p">${pr(r)}</div>${f2(r)}</div>`;
+    const line = (r) => `<tr data-go="${esc(r.go)}"><td class="im">${img(r.img)}</td><td><div class="nm">${esc(r.name)} <span style="font-weight:400">${esc(r.kind)}</span>${r.isNew ? ` <span class="chip">neu</span>` : ""}</div><div class="kd">${f2(r)}</div></td><td class="r tn nw">${pr(r)}</td><td class="r">${favBtn(r.n, r.name)}</td></tr>`;
+    return `<h1 class="ovh">Merkliste <small>${l.length < rows.length ? `${nf(l.length)} von ` : ""}${nf(rows.length)} Artikel</small></h1><div class="ov mk2">
+      <div class="chips1 al1r" role="group" aria-label="Alarme"><form class="al1 aln2" data-alarmform><input type="text" name="n" placeholder="Neuer Alarm" title="Produktname, den es noch nicht gibt" autocomplete="off" enterkeyhint="done" aria-label="Produktname für einen neuen Alarm"><button type="submit" aria-label="Alarm anlegen">+</button></form>${als.map(alChip).join("")}</div>
+      <div class="chips1 ovq" role="group" aria-label="Erhältlich">${tabs.map(([v, t, n]) => `<button data-set="mkF|${v}" aria-pressed="${F === v}">${t} <small>${nf(n)}</small></button>`).join("")}</div>
+      ${tech.length || wo.some(Boolean) ? `<div class="chips1" role="group" aria-label="Merkmal, Markt oder Land">${tech.map(([k, t, n]) => pill("mkT", k, T, t, n)).join("")}${tech.length && wo.some(Boolean) ? `<span class="sep"></span>` : ""}${wo.map((x, i) => (x ? pill("mkW", x[0], W, x[1], x[2]) : wo.slice(0, i).some(Boolean) && wo[i + 1] ? `<span class="sep"></span>` : "")).join("")}</div>` : ""}
+      <div class="mks"><span role="group" aria-label="Sortieren">${[["neu", "Zuletzt"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"]].map(([v, t]) => `<button data-set="mkS|${v}" aria-pressed="${so === v}">${t}</button>`).join("")}</span>${vsw("merk")}</div>
+      ${!rows.length ? `<div class="empty">Noch nichts gemerkt. Das Herz an einem Artikel merkt ihn hier.</div>` : !l.length ? `<div class="empty">Nichts passt. <button class="lnk" data-mkreset>Auswahl aufheben</button></div>` : VK("merk") ? `<div class="imgs ovi">${l.map(tile).join("")}</div>` : `<div class="tw ltab"><table class="mkl"><tbody>${l.map(line).join("")}</tbody></table></div>`}
+      <p class="kd" style="margin-top:18px"><button class="lnk" data-go="#/einstellungen">Merkliste und Suchen verwalten</button></p></div>`;
   }
   /* ================= Benachrichtigungen: was Telegram gemeldet hat und was beim Ausfall des Hilfsdienstes fehlte ================= */
   const NOTE_BELL = '<svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20.4a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"/></svg>';
@@ -2187,6 +2184,7 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
     }
     if (d.set !== undefined) { const j = d.set.indexOf("|"), k = d.set.slice(0, j); S[k] = d.set.slice(j + 1); if (k === "ppSel" && S.ppSel) S.ppScroll = !t.closest("#ppw"); return rerender(); }
     if (d.alarm) return addAlarm(d.alarm);
+    if (d.mkreset !== undefined) { S.mkF = S.mkT = S.mkW = ""; return rerender(); }
     if (d.src) { const [k, cc] = d.src.split("|"); S.src = k; S.sortCc = cc || null; S.shown = ovN(); return rerender(); }
     if (d.uf) { const [tb, k, v] = d.uf.split("|"), D = DEF[tb]?.find((x) => x.k === k), cur = (S.f[tb] ||= {})[k]; setF(tb, k, ["hfb", "tech"].includes(k) || D?.t === "multi" ? (cur?.length === 1 && cur[0] === v || !v ? null : [v]) : cur === v || !v ? null : v); S.shown = ovN(); return rerender(); }
     if (d.techset) { const [tb, lb] = d.techset.split("|"), c0 = (S.f[tb].tech || [])[0]; setF(tb, "tech", c0 === lb ? null : [lb]); S.shown = innerWidth < 700 ? 40 : 150; return rerender(); }
