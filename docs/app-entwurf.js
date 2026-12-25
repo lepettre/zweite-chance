@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.85.1";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.85.2";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -334,7 +334,6 @@
     if (await persistRules()) toast(`Alarm für „${esc(name)}“ angelegt. Er meldet sich auf der Startseite, sobald es dazu irgendwo ein Produkt gibt.`);
     memo.clear(); rerender();
   }
-  const BELL_SVG = '<svg viewBox="0 0 24 24" width="30" height="30" aria-hidden="true"><path d="M6 16V11a6 6 0 0 1 12 0v5l1.5 2h-15zM10 20a2 2 0 0 0 4 0" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"/></svg>';
   const alarmRow = (r) => { const f = alarmFind(r.alarm.v), hit = f.de.length + f.ab.length > 0, sf = (x) => x.length;
     const txt = hit ? `<b class="up">ausgelöst</b>: ${f.de.length ? `${nf(f.de.length)} ${f.de.length === 1 ? "Produkt" : "Produkte"} im deutschen Sortiment` : ""}${f.de.length && f.ab.length ? ", " : ""}${f.ab.length ? `${nf(f.ab.length)} ${f.ab.length === 1 ? "Produkt" : "Produkte"} nur im Ausland` : ""}` : `wartet · seit ${fD(r.alarm.since || TODAY)} noch nichts gefunden`;
     return `<div class="alr ${hit ? "hit" : ""}"><div class="alt"><b>${esc(r.alarm.v)}</b><div class="kd">${txt}</div></div><span class="ala">${hit ? `<button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}">ansehen</button>` : ""}<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(r.alarm.v)}">Fundgrube</button><button class="alx" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span></div>`; };
@@ -1305,12 +1304,13 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
     const okF = (r) => (F === "de" ? r.st === "de" : F === "ausl" ? r.st === "ausl" : F === "weg" ? r.st === "weg" : F === "neu" ? r.isNew : F === "fg" ? r.fg > 0 : true);
     const okC = (r) => !C || (C === "de" ? r.st === "de" : r.ab.some((y) => y.cc === C));
     const l0 = rows.filter((r) => okF(r) && okC(r) && okM(r) && flagOk(r.id, T));
-    // gemerkte Namen, die es noch nirgends gibt (Alarme): stehen zuerst in der Liste, mit Status und einzelner Suche
-    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length > 0) - (x.f.de.length + x.f.ab.length > 0)), alShow = als.filter(() => (!F || F === "alarm") && !C && !MK && !T);
-    const alTxt = (x) => (x.f.de.length + x.f.ab.length ? `<b class="up">ausgelöst</b>: ${x.f.de.length ? `${nf(x.f.de.length)} im deutschen Sortiment` : ""}${x.f.de.length && x.f.ab.length ? ", " : ""}${x.f.ab.length ? `${nf(x.f.ab.length)} nur im Ausland` : ""}` : `wartet seit ${fD(x.since || TODAY)}: noch nirgends gefunden`);
-    const alBtns = (x) => `<span class="ala"><button class="lnk" data-go="#/suche" data-set2="gq|${esc(x.name)}">Suchen</button><button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(x.name)}">Fundgrube</button><button class="alx" data-delrule="${esc(x.r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span>`;
-    const alTile = (x) => `<div class="alt2 ${x.f.de.length + x.f.ab.length ? "hit" : ""}"><div class="alico" aria-hidden="true">${BELL_SVG}</div><div class="n">${esc(x.name)}</div><div class="k">Alarm für einen Namen</div><div class="f">${alTxt(x)}</div>${alBtns(x)}</div>`;
-    const alLine = (x) => `<tr class="alrow"><td class="im"><span class="alico">${BELL_SVG}</span></td><td><div class="nm">${esc(x.name)} <span style="font-weight:400">Alarm</span></div><div class="kd">${alTxt(x)}</div></td><td class="r" colspan="2">${alBtns(x)}</td></tr>`;
+    // gemerkte Namen, die es noch nirgends gibt (Alarme): eine Reihe über der Liste
+    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), fg: FA().filter((o) => qok(o, r.alarm.v)).length, since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length + y.fg > 0) - (x.f.de.length + x.f.ab.length + x.fg > 0)), alShow = als.filter(() => (!F || F === "alarm") && !C && !MK && !T);
+    const alHit = (x) => x.f.de.length + x.f.ab.length + x.fg > 0;
+    const alTxt = (x) => (alHit(x) ? `gefunden: ${[x.f.de.length && `${nf(x.f.de.length)} im deutschen Sortiment`, x.f.ab.length && `${nf(x.f.ab.length)} im Ausland`, x.fg && `${nf(x.fg)} in der Fundgrube`].filter(Boolean).join(", ")}` : `noch nicht vorhanden, wartet seit ${fD(x.since || TODAY)}`);
+    // eine schmale Reihe zum Durchscrollen: roter Punkt = gefunden und anklickbar, schwarzer Punkt = gibt es noch nicht
+    const alChip = (x) => `<span class="al1 ${alHit(x) ? "hit" : ""}" title="${esc(alTxt(x))}">${alHit(x) ? `<button class="aln" data-go="#/suche" data-set2="gq|${esc(x.name)}" aria-label="${esc(`${x.name}, ${alTxt(x)}`)}"><i></i>${esc(x.name)}</button>` : `<span class="aln"><i></i>${esc(x.name)}<span class="sronly"> ${esc(alTxt(x))}</span></span>`}<button class="alx2" data-delrule="${esc(x.r.id)}" aria-label="Alarm ${esc(x.name)} entfernen" title="Alarm entfernen">×</button></span>`;
+    const alRow = alShow.length ? `<div class="chips1 al1r" role="group" aria-label="Alarme"><span class="chl">Alarme</span>${alShow.map(alChip).join("")}</div>` : "";
     const l = so === "preis" ? l0.sort((x, y) => (x.price ?? 1e9) - (y.price ?? 1e9)) : so === "teuer" ? l0.sort((x, y) => (y.price ?? -1) - (x.price ?? -1)) : so === "name" ? l0.sort((x, y) => x.name.localeCompare(y.name, "de")) : so === "fg" ? l0.sort((x, y) => y.fg - x.fg || (x.price ?? 1e9) - (y.price ?? 1e9)) : l0.sort((x, y) => y.t - x.t);
     const mkCnt = (sid) => rows.filter((r) => okF(r) && okC(r) && (sid === "mine" ? MINE().some((m) => inMk(r, m)) : inMk(r, sid))).length;
     const mkIds = R ? [...MINE().filter((m) => R.byId[m]), ...R.st.map((x) => x.id).filter((id) => !MINE().includes(id)).sort((x, y) => nameOf(x).localeCompare(nameOf(y), "de"))] : [];
@@ -1334,7 +1334,8 @@ const NICHT = new Set(["serie", "einzel", "art"]);      // nur das zählt als �
 
       ${mkChips}
       <div class="bar2 sortbar">${segB("data-set", "mkS|" + so, [["mkS|neu", "zuletzt gemerkt"], ["mkS|preis", "Preis ↑"], ["mkS|teuer", "Preis ↓"], ["mkS|name", "Name"], ["mkS|fg", "Fundgrube"]])}<span class="kd">${l.length < rows.length ? `${nf(l.length)} von ${nf(rows.length)}` : ""}</span>${vsw("merk")}</div>
-      ${!rows.length && !als.length ? `<div class="empty">Noch nichts gemerkt. Das Herz an jedem Artikel, auch aus anderen Ländern, merkt ihn hier; ein Alarm merkt einen Namen, den es noch nirgends gibt.</div>` : !l.length && !alShow.length ? `<div class="empty">Nichts passt.</div>` : VK("merk") ? `<div class="imgs">${alShow.map(alTile).join("")}${F === "alarm" ? "" : l.map(tile).join("")}</div>` : `<div class="tw ltab"><table><tbody>${alShow.map(alLine).join("")}${F === "alarm" ? "" : l.map(line).join("")}</tbody></table></div>`}
+      ${alRow}
+      ${!rows.length && !als.length ? `<div class="empty">Noch nichts gemerkt. Das Herz an jedem Artikel, auch aus anderen Ländern, merkt ihn hier; ein Alarm merkt einen Namen, den es noch nirgends gibt.</div>` : F === "alarm" ? (alShow.length ? "" : `<div class="empty">Nichts passt.</div>`) : !l.length ? (alShow.length && !rows.length ? "" : `<div class="empty">Nichts passt.</div>`) : VK("merk") ? `<div class="imgs">${l.map(tile).join("")}</div>` : `<div class="tw ltab"><table><tbody>${l.map(line).join("")}</tbody></table></div>`}
       <p class="kd" style="margin-top:14px">${nf(searches.length)} gemerkte Suchen in der Fundgrube · <button class="lnk" data-go="#/einstellungen">Merkliste und Suchen verwalten</button></p>`;
   }
   function pageStart() {
