@@ -54,6 +54,7 @@ def parse_item(it: dict) -> dict | None:
         "pa": (it.get("businessStructure") or {}).get("productAreaName", ""),
         "nvar": int((it.get("gprDescription") or {}).get("numberOfVariants") or 0),
         "vars": ",".join(str(v.get("id")) for v in ((it.get("gprDescription") or {}).get("variants") or []) if v.get("id")),
+        "chk": "",                                 # Tag der letzten Einzelpruefung (pruef.check_rest)
     }
 
 
@@ -100,7 +101,7 @@ def merge(db: dict, items: list[dict], day: str, complete: bool, only_listed: bo
 
 # ---- kompaktes Speicherformat (Zeilen + gemeinsame Zeichenketten-Tabelle), im Browser: docs/app.js (unpackK) ----
 STR = ["id", "no", "type", "name", "kind", "measure", "slug", "img", "cat", "vfrom", "vto", "tag",
-       "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars"]
+       "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars", "chk"]
 NUM = ["price", "prev", "last", "online", "missing", "rating", "rcount", "nvar"]
 
 

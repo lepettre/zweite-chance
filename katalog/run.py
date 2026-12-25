@@ -178,6 +178,12 @@ def main(argv=None) -> int:
     if revived:
         stats["back"] += len(revived)
         print(f"[katalog] {len(revived)} ausgelistete Artikel gibt es bei IKEA noch: wieder aktiv")
+    rest = {} if blocked or a.limit else pruef.check_rest(db, day, workers=a.workers, limit=-1 if a.viele_auslisten else pruef.GONE_MAX)
+    if rest:
+        stats["gone"] += len(rest["gone"])
+        stats["price_change"] += rest["prices"]
+        stopped = stopped + rest.pop("stopped")
+        print(f"[katalog] Ohne Kategorie: {rest['n']} geprueft, {len(rest['miss'])} nicht gefunden, {len(rest['gone'])} ausgelistet, {rest['prices']} Preise berichtigt")
     if len(db) < before:
         raise SystemExit(f"Abbruch: Bestand waere von {before} auf {len(db)} geschrumpft.")
     gap = meta.get("gaps")
@@ -212,7 +218,7 @@ def main(argv=None) -> int:
             pruef.write_snapshot(db, day)
             n, bad = pruef.sample_check(db)
             gis = sorted(i for i, o in db.items() if o["status"] == "gone" and in_map and i in in_map) if a.sitemap else []
-            pruef.log_run(day, n, bad, kept, gis, stopped=stopped, revived=revived)
+            pruef.log_run(day, n, bad, kept, gis, stopped=stopped, revived=revived, rest=rest)
             text = pruef.alarm(n, bad, stopped, revived)
             if text:
                 from tracker import problem

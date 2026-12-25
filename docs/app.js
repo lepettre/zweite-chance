@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.84.1";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.85";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -165,7 +165,7 @@
       // Anlernphase: alles, was bis zum Schließen der Sitemap-Lücken erfasst wurde, ist Startbestand (nie "neu")
       o.base = !meta?.baseline_until || o.first_seen <= S.stableDay;
       o.first = o.base ? null : o.first_seen;
-      o.gone = o.status === "gone" ? o.last_seen : null;
+      o.gone = o.status === "gone" ? (!o.cat && (o.log || []).filter((l) => l[1] === "gone").pop()?.[0]) || o.last_seen : null;   // ohne Kategorie nur reihum geprüft: Tag der Feststellung
       o.stub = o.status === "stub";
     }
     S.kat = { meta, items, first, byId: new Map(items.map((o) => [o.id, o])), byNo: new Map(items.filter((o) => !o.stub).map((o) => [o.no, o])) };
@@ -1704,6 +1704,7 @@
     return `<div class="sec"><div class="h"><h2>Prüfung</h2><span class="kd">täglich nach dem Sortimentslauf</span></div>
       ${last ? `<dl class="dl2"><dt>Preise geprüft</dt><dd>${fD(last.day)}: ${nf(last.sample)} zufällige Artikel mit IKEA verglichen · ${pc(last.mismatch.length, last.sample)}${last.mismatch.length ? `<details class="fx"><summary>anzeigen</summary>${last.mismatch.map(([id, ours, theirs]) => `${nm(id)} <span class="kd">(hier ${eur(ours)}, bei IKEA ${theirs == null ? "nicht gefunden" : eur(theirs)})</span>`).join("<br>")}</details>` : ""}</dd>
         <dt>Nicht ausgelistet</dt><dd>${nf(runs.reduce((n, r) => n + (r.kept || []).length, 0))} Artikel fehlten in den Listen, gibt es bei IKEA aber noch${last.kept?.length ? `<details class="fx"><summary>anzeigen</summary>${list(last.kept)}</details>` : ""}</dd>
+        ${last.rest ? `<dt>Ohne Kategorie, reihum geprüft</dt><dd>${fD(last.day)}: ${nf(last.rest.n)} Artikel · ${nf(last.rest.miss.length)} bei IKEA nicht gefunden, davon ${nf(last.rest.gone.length)} ausgelistet (erst nach drei Tagen)${last.rest.miss.length ? `<details class="fx"><summary>anzeigen</summary>${list(last.rest.miss)}</details>` : ""}</dd>` : ""}
         <dt>Ausgelistet, aber in der Sitemap</dt><dd>${(last.gone_in_sitemap || []).length ? `${nf(last.gone_in_sitemap.length)}<details class="fx"><summary>anzeigen</summary>${list(last.gone_in_sitemap)}</details>` : "keine (geprüft sonntags)"}</dd>
         <dt>Time Machine geprüft</dt><dd>${tm.length ? `${tm.length} ${tm.length === 1 ? "Tag" : "Tage"} mit gespeichertem Stand verglichen · ${pc(tmErr, tmAll)}<details class="fx"><summary>je Tag</summary>${stab("tm-pruef", [{ k: "d", l: "Tag", fmt: (v) => fD(v) }, { k: "n", l: "Artikel", num: 1, fmt: nf }, { k: "missing", l: "fehlen", num: 1, fmt: nf }, { k: "price", l: "falscher Preis", num: 1, fmt: nf }, { k: "extra", l: "zu viel", num: 1, fmt: nf }], tm, { def: "d" })}</details>` : "ab dem nächsten Sortimentslauf"}</dd>
         <dt>Verschwunden und wieder da</dt><dd>${back.length ? `${nf(back.length)}<details class="fx"><summary>anzeigen</summary>${list(back)}</details>` : "keine"}</dd>

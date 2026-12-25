@@ -7,6 +7,7 @@ Die App vergleicht ihre zurückgerechneten Stände (Time Machine) mit den Tagesa
 """
 from __future__ import annotations
 
+import hashlib
 import random
 import threading
 from concurrent.futures import ThreadPoolExecutor
@@ -16,6 +17,7 @@ from . import api, model, store
 SAMPLE = 100          # Zufallsstichprobe je Lauf
 VERIFY_MAX = 400      # höchstens so viele Gegenproben vor dem Auslisten je Lauf
 GONE_MAX = 100        # mehr Auslistungen in einem Lauf gelten als verdächtig: nichts auslisten, melden
+REST_DAY = 1000       # so viele Artikel ohne Kategorie je Tag reihum pruefen (rund 18.000, also alle etwa 18 Tage)
 SAMPLE_BAD = 5        # ab so vielen Abweichungen in der Stichprobe melden
 NO_PRICE = -1.0       # Artikel gibt es, sein Preis ist nicht lesbar
 
@@ -70,6 +72,50 @@ def revive(db: dict, day: str, fetch=live_price, workers: int = 3) -> list[str]:
             o.setdefault("ph", []).append([day, p])
             o["price"] = p
     return sorted(found)
+
+
+def check_rest(db: dict, day: str, fetch=live_price, n: int = REST_DAY, workers: int = 3, limit: int = GONE_MAX) -> dict:
+    """Artikel ohne Kategorie stehen nie in den Listen und fielen deshalb nie auf, wenn IKEA sie streicht. Reihum prüfen:
+    zuerst die, die zuletzt fehlten, dann die am längsten ungeprüften (Feld chk). Ausgelistet wird erst, wenn ein Artikel an
+    GONE_AFTER verschiedenen Tagen fehlt, und nie mehr als limit auf einmal (limit < 0: von Hand freigegeben)."""
+    todo = [i for i, o in db.items() if o["status"] == "active" and not o.get("cat") and (o.get("chk") or "") < day]
+    todo.sort(key=lambda i: (0 if db[i].get("missing") else 1, db[i].get("chk") or "", hashlib.md5(i.encode()).hexdigest()))   # gemischt, sonst fallen ganze Serien auf einen Tag
+    found, stop = {}, threading.Event()
+
+    def one(i: str) -> None:
+        if stop.is_set():
+            return
+        try:
+            found[i] = fetch(i)
+        except api.Blocked:
+            stop.set()
+        except Exception:
+            pass                                      # ungeprüft: bleibt vorn in der Reihe
+        api.pause()
+
+    with ThreadPoolExecutor(max_workers=workers) as ex:
+        list(ex.map(one, todo[:n]))
+    gone = sorted(i for i, p in found.items() if p is None and (db[i].get("missing") or 0) + 1 >= model.GONE_AFTER)
+    stopped = gone if 0 <= limit < len(gone) else []
+    prices = 0
+    for i, p in sorted(found.items()):
+        o = db[i]
+        o["chk"] = day
+        if p is None:
+            if i in stopped:
+                continue
+            o["missing"] = (o.get("missing") or 0) + 1
+            if i in gone:
+                o["status"] = "gone"
+                o.setdefault("log", []).append([day, "gone"])
+            continue
+        o["missing"] = 0
+        if p >= 0 and abs(p - float(o.get("price") or 0)) > 0.011:
+            o.setdefault("ph", []).append([day, p])
+            o["price"] = p
+            prices += 1
+    return {"n": len(found), "miss": sorted(i for i, p in found.items() if p is None), "gone": [] if stopped else gone,
+            "prices": prices, "stopped": stopped}
 
 
 def suspicious_gone(risk: list[str], checked: list[str], kept: list[str], limit: int = GONE_MAX) -> list[str]:

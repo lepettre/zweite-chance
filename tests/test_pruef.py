@@ -99,6 +99,22 @@ class TestPruefFotos(unittest.TestCase):
         self.assertEqual(o["log"], [["2026-12-24", "gone"], ["2026-12-25", "back"]]); self.assertEqual(o["ph"], [["2026-11-24", 5.0], ["2026-12-25", 6.0]])
         self.assertEqual(self.db["6"]["status"], "gone")
 
+    def test_ohne_kategorie_reihum(self):
+        db = {i: {"id": i, "status": "active", "missing": 0, "price": 1.0, "ph": [["2026-11-24", 1.0]], "log": []} for i in "abcd"}
+        db["z"] = {**db["a"], "id": "z", "cat": "A"}; seen = []
+        def lauf(tag, weg="", **k):
+            seen.clear(); return self.pruef.check_rest(db, tag, fetch=lambda i: (seen.append(i), None if i in weg else 1.0)[1], workers=1, **k)
+        lauf("2026-12-25", n=9); self.assertEqual(sorted(seen), list("abcd"), "z hat eine Kategorie")
+        self.assertEqual(lauf("2026-12-26", "a", n=9)["miss"], ["a"])
+        self.assertEqual(lauf("2026-12-26", "a", n=9)["n"], 0, "am selben Tag nicht doppelt gezählt"); self.assertEqual(db["a"]["missing"], 1)
+        lauf("2026-12-27", "a", n=2); self.assertEqual((seen[0], len(seen)), ("a", 2), "fehlende zuerst"); self.assertEqual(db["a"]["status"], "active")
+        self.assertEqual(lauf("2026-12-28", "a", n=1, limit=0)["stopped"], ["a"], "Bremse"); self.assertEqual(db["a"]["status"], "active")
+        self.assertEqual(lauf("2026-12-29", "a", n=1)["gone"], ["a"]); self.assertEqual(db["a"]["log"], [["2026-12-29", "gone"]])
+        self.assertNotIn("chk", db["z"]); self.assertEqual(len(db), 5)
+        def fehler(i): raise RuntimeError("Netz")
+        self.assertEqual(self.pruef.check_rest(db, "2026-12-30", fetch=fehler)["n"], 0); self.assertEqual(db["b"]["missing"], 0)
+        self.pruef.check_rest(db, "2026-12-31", fetch=lambda i: 2.5); self.assertEqual(db["b"]["ph"][-1], ["2026-12-31", 2.5])
+
     def test_bremse_und_meldung(self):
         ids = [str(i) for i in range(150)]
         self.assertEqual(len(self.pruef.suspicious_gone(ids, ids, ids[:20])), 130); self.assertEqual(self.pruef.suspicious_gone(ids, ids, ids[:60]), [])
