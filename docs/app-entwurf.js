@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.86.1";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.87";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -337,7 +337,6 @@
   const alarmRow = (r) => { const f = alarmFind(r.alarm.v), hit = f.de.length + f.ab.length > 0, sf = (x) => x.length;
     const txt = hit ? `<b class="up">ausgelöst</b>: ${f.de.length ? `${nf(f.de.length)} ${f.de.length === 1 ? "Produkt" : "Produkte"} im deutschen Sortiment` : ""}${f.de.length && f.ab.length ? ", " : ""}${f.ab.length ? `${nf(f.ab.length)} ${f.ab.length === 1 ? "Produkt" : "Produkte"} nur im Ausland` : ""}` : `wartet · seit ${fD(r.alarm.since || TODAY)} noch nichts gefunden`;
     return `<div class="alr ${hit ? "hit" : ""}"><div class="alt"><b>${esc(r.alarm.v)}</b><div class="kd">${txt}</div></div><span class="ala">${hit ? `<button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}">ansehen</button>` : ""}<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(r.alarm.v)}">Fundgrube</button><button class="alx" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span></div>`; };
-  const alarmForm = () => `<form class="alf" data-alarmform><input type="text" name="n" placeholder="Alarm für Produktname, z. B. BLÅHAJ Plüsch" autocomplete="off" aria-label="Produktname für Alarm"><button class="btn" type="submit">Alarm anlegen</button></form>`;
   const SUBL = { des: "Designer", serie: "Serie", koll: "Kollektion" };
   const subLabel = (sub) => `${SUBL[sub.k] || ""} ${sub.v}`;
   const subItem = (sub, a) => (sub.k === "des" ? (S.facets?.ppl.get(a.id) || []).includes(sub.v) : a.name === sub.v);
