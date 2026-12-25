@@ -105,6 +105,13 @@ class TestPruefFotos(unittest.TestCase):
         self.assertEqual(self.pruef.alarm(100, [1] * 4, [], []), "")
         self.assertIn("7 von 100", self.pruef.alarm(100, [1] * 7, [], [])); self.assertIn("130 Artikel", self.pruef.alarm(100, [], [1] * 130, [])); self.assertIn("nur 10", self.pruef.alarm(10, [], [], []))
 
+    def test_tests_kennen_keine_echten_zugaenge(self):
+        import subprocess, sys
+        env = {**os.environ, "TELEGRAM_BOT_TOKEN": "x", "TELEGRAM_CHAT_ID": "x", "WORKER_URL": "https://x.invalid"}
+        code = "import tests, os; print([k for k in ('TELEGRAM_BOT_TOKEN', 'TELEGRAM_CHAT_ID', 'WORKER_URL') if k in os.environ])"
+        out = subprocess.run([sys.executable, "-c", code], env=env, capture_output=True, text=True, cwd=os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+        self.assertEqual(out.stdout.strip(), "[]", out.stderr)
+
 
 if __name__ == "__main__":
     unittest.main()
