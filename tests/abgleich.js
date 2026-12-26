@@ -1,0 +1,55 @@
+// Abgleich alt gegen neu, Artikel für Artikel: ZC_PASSWORD=... node tests/abgleich.js <Ordner mit veröffentlichtem Stand>
+// Liest, was die bisherige App tatsächlich berechnet, und vergleicht es mit den Modulen des Neubaus. Der echte Hilfsdienst wird nie angesprochen.
+const http = require("http"), fs = require("fs"), path = require("path"), { chromium } = require("playwright");
+const dir = path.resolve(process.argv[2] || "docs"), regeln = process.argv[3] ? [JSON.parse(fs.readFileSync(process.argv[3]))].map((x) => x.rules || x)[0] : [];
+const TYP = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
+const srv = http.createServer((q, r) => { const f = path.join(dir, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(dir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": TYP[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
+const bad = [], ok = [];
+const vergleiche = (was, alt, neu) => { const A = Object.entries(alt), ab = A.filter(([k, v]) => JSON.stringify(neu[k]) !== JSON.stringify(v)), mehr = Object.keys(neu).filter((k) => !(k in alt)); (ab.length || mehr.length || !A.length ? bad : ok).push(`${was}: ${A.length} verglichen, ${ab.length} abweichend, ${mehr.length} nur neu${ab.length ? ` · z. B. ${ab.slice(0, 4).map(([k, v]) => `${k}: alt ${JSON.stringify(v)} neu ${JSON.stringify(neu[k])}`).join(" | ").slice(0, 600)}` : ""}${mehr.length ? ` · nur neu: ${mehr.slice(0, 5)}` : ""}`); };
+(async () => {
+  await new Promise((r) => srv.listen(0, r)); const wo = `http://localhost:${srv.address().port}`, b = await chromium.launch();
+  const auf = async (seite) => { const c = await b.newContext({ viewport: { width: 1330, height: 900 }, serviceWorkers: "block" }); await c.addInitScript(() => localStorage.setItem("zc.mymarkets", JSON.stringify(["146", "324", "325"]))); const p = await c.newPage(); p.on("pageerror", (e) => bad.push(`${seite}: ${e.message}`));
+    await p.route("**/*workers.dev/**", (r) => r.fulfill({ status: 200, headers: { "access-control-allow-origin": "*", "access-control-allow-headers": "*" }, contentType: "application/json", body: JSON.stringify(r.request().url().includes("history") ? [] : { rules: regeln, groups: {} }) })); await p.route(/ikea\.com/, (r) => r.abort());
+    await p.goto(`${wo}/${seite}`); await p.fill("input[type=password]", process.env.ZC_PASSWORD); await p.click("form button"); return p; };
+  const [alt, neu] = await Promise.all([auf("index.html"), auf("neubau.html")]); await Promise.all([alt.waitForSelector("main .sec", { timeout: 40000 }), neu.waitForSelector("article", { timeout: 40000 })]);
+  const gehe = async (h, warte = 900) => { await alt.evaluate((x) => { location.hash = x; }, h); await alt.waitForTimeout(warte); };
+  await gehe("#/sortiment"); await gehe("#/analyse?b=exklusiv", 2500);
+  const M = (f, a) => neu.evaluate(`(async()=>{const t=await import("/n/daten.js"),w=await import("/n/waren.js");return (${f})(t,w,${JSON.stringify(a ?? null)})})()`);
+  const KL = { serie: "serie", einzel: "einzel", art: "artikel", vfg: "farbe", var: "ausfuehrung" };
+  const fa = await alt.evaluate(() => Object.fromEntries(ZCApp.state._fp.l.map((p) => [p.k.replace(/\|(var|vfg)$/, "") + "|" + p.cls, [p.ids.slice().sort(), p.w.slice().sort(), p.hfb, p.unk, Math.round(Math.min(...p.eur) * 100)]]))), kl = (k) => k.replace(/\|([a-z]+)$/, (_, x) => `|${KL[x]}`);
+  vergleiche("Nur im Ausland", Object.fromEntries(Object.entries(fa).map(([k, v]) => [kl(k), v])), await M((t, w) => Object.fromEntries(w.auslandsprodukte().map((p) => [p.k.replace(/\|(ausfuehrung|farbe)$/, "") + "|" + p.klasse, [p.ids.slice().sort(), p.laender.slice().sort(), p.kat, p.ungeprueft, Math.round(Math.min(...p.euro) * 100)]]))));
+  vergleiche("Sortiment", await alt.evaluate(() => Object.fromEntries(ZCApp.state.kat.items.map((a) => [a.id, [a.no, a.name, a.price, a.prev, !!a.gone, a.gone ? String(a.gone).slice(0, 10) : "", a.first ? String(a.first).slice(0, 10) : "", a.pk, a.type, a.sers, a.colls.slice().sort(), a.nMk ?? null, a.col, a.ph.length]]))),
+    await M((t) => Object.fromEntries([...t.D.artikel.values()].map((a) => [a.id, [a.no, a.name, a.price, a.prev, a.weg, a.weg ? String(t.wegSeit(a)).slice(0, 10) : "", a.neuAm || "", a.produkt, a.type, a.serien, a.kollektionen.slice().sort(), t.inMaerkten(a.id), a.col, t.verlauf(a).length]]))));
+  vergleiche("Fundgrube", await alt.evaluate(() => Object.fromEntries(ZCApp.state.repo.current.filter((o) => o.active).map((o) => [o.id, [o.no, o.mid, o.price, o.disc, o.base ? null : o.age, o.art?.id || "", o.art?.pk || o.no || o.id]]))), await M((t) => Object.fromEntries(t.D.angebote.map((o) => [o.id, [o.no, o.markt, o.preis, o.rabatt, o.alter, o.a?.id || "", o.produkt]]))));
+  // Merkliste: jede Zahl an jeder Auswahl, Reihenfolge je Sortierung, Suchaufträge, Nachrichten
+  const nr = (t) => +String(t).replace(/\D/g, ""), chips = (p, sel) => p.locator(sel).evaluateAll((l) => Object.fromEntries(l.map((b) => [b.firstChild.textContent.trim(), +(b.querySelector("small,span")?.textContent.replace(/\D/g, "") || 0)])));
+  const geheNeu = async (h, warte = 600) => { await neu.evaluate((x) => { location.hash = x; }, h); await neu.waitForTimeout(warte); };
+  await gehe("#/merkliste"); await geheNeu("#/merkliste");
+  const UM = { Alle: null, Fundgrube: "In der Fundgrube", "LED/Licht": "Licht" }, ca = await chips(alt, ".mk2 [data-set^='mk']:not([data-set^='mkS'])"), cn = await chips(neu, "[data-teil=wahl] button, [data-teil=ort] button");
+  vergleiche("Merkliste, Zahlen", Object.fromEntries(Object.entries(ca).map(([k, v]) => [k in UM ? UM[k] : k, v]).filter(([k]) => k && k !== "null")), Object.fromEntries(Object.entries(cn).filter(([k]) => k !== "Überall")));
+  for (const [a, n] of [["neu", "zuletzt"], ["preis", "preis"], ["teuer", "teuer"], ["name", "name"]]) {
+    await alt.click(`[data-set="mkS|${a}"]`); await alt.waitForTimeout(500); await geheNeu(`#/merkliste?sort=${n}`);
+    const L = (p, s) => p.locator(s).evaluateAll((l) => Object.fromEntries(l.map((x) => ["Nr. " + (x.querySelector("[data-fav],.herz").dataset.fav || x.querySelector(".herz").dataset.wert), [(x.querySelector(".n")?.firstChild || x.querySelector(".name").lastChild).textContent.trim(), +x.querySelector(".p,.preis")?.textContent.replace("ab ", "").replace(/[^\d,–]/g, "").replace(",–", "").replace(",", ".")]])));
+    const A = await L(alt, ".ovi > div"), N = await L(neu, "article"); vergleiche(`Merkliste nach ${n}`, A, N); if (["zuletzt", "name"].includes(n) && Object.keys(A).join() !== Object.keys(N).join()) { const x = Object.values(A).map(String), y = Object.values(N).map(String); if (x.join() !== y.join()) bad.push(`Merkliste nach ${n}: andere Reihenfolge`); }
+  }
+  await gehe("#/einstellungen", 1500);
+  vergleiche("Suchaufträge", await alt.evaluate(() => Object.fromEntries([...document.querySelectorAll(".rb")].map((r) => [r.querySelector("[data-notify]").dataset.notify, [r.querySelector("[data-notify]").getAttribute("aria-checked") === "true", +(r.querySelector(".kd b")?.textContent.replace(/\D/g, "") || 0)]]))), await M(async (t) => { const a = await import("/n/auftraege.js"); return Object.fromEntries(t.D.regeln.filter((r) => !r.alarm).map((r) => [r.id, [a.meldet(r), a.treffer(r).length]])); }));
+  await gehe("#/benachrichtigungen", 3000); await alt.waitForFunction(() => !/Archiv lädt/.test(document.body.innerText), null, { timeout: 30000 });
+  await geheNeu("#/merkliste?teil=nachrichten", 1500);
+  vergleiche("Nachrichten", await chips(alt, "[data-set^='ntR|']:not([data-set='ntR|'])"), Object.fromEntries(Object.entries(await chips(neu, "[data-teil=kat] button")).filter(([k]) => k !== "Alle Einträge")));
+  vergleiche("Nachrichten, Stand", await alt.evaluate(() => Object.fromEntries([...document.querySelectorAll("[data-set^='ntF|']")].map((b) => [b.dataset.set.split("|")[1], +b.textContent.replace(/\D/g, "")]))), Object.fromEntries(Object.entries(await neu.locator("[data-teil=wahl] button").evaluateAll((l) => Object.fromEntries(l.map((b) => [{ "": "", da: "da", gesendet: "sent", fehlte: "miss" }[b.dataset.wert], +b.querySelector("small").textContent.replace(/\D/g, "")]))))));
+  // Sortiment: Zahl der Artikelnummern je Auswahl, für Deutschland, zwei Länder und jeden früheren Tag
+  const nummern = async (h) => { await geheNeu(h, 350); return nr((await neu.locator("[data-teil=summe]").textContent()).split(",")[1]); }, stueck = async (sel) => { const t = await alt.locator(sel).first().textContent(); return nr(t.match(/[\d.]+ Artikel/)?.[0]); };
+  await gehe("#/sortiment"); const DA = {}, DN = {};
+  for (const [a, n] of [["", ""], ["neu", "neu"], ["letzte", "letzte"], ["weg", "weg"]]) { await alt.click(`[data-st="${a}"]`); await alt.waitForTimeout(500); DA[n] = await stueck(".cnt.c2"); DN[n] = await nummern(`#/sortiment?stand=${n}`); }
+  for (const [a, n] of [["d30", "gesenkt"], ["u30", "erhoeht"], ["red", "reduziert"]]) { DA[n] = await alt.evaluate((k) => { const S = ZCApp.state, d = new Date(Date.now() - 30 * 864e5).toISOString().slice(0, 10); return S.kat.items.filter((o) => { if (o.stub || o.gone || o.type === "SPR") return false; if (k === "red") return !!o.prev; if (o.ph.length < 2) return false; const [x, y] = o.ph.slice(-2); return String(y[0]).slice(0, 10) >= d && (k === "d30" ? y[1] < x[1] : y[1] > x[1]); }).length; }, a); DN[n] = await nummern(`#/sortiment?stand=${n}`); }
+  vergleiche("Sortiment Deutschland", DA, DN);
+  const LA = {}, LN = {};
+  for (const cc of ["jp", "at", "us"]) { await gehe("#/sortiment"); await alt.selectOption("[data-landsel]", cc); await alt.waitForFunction(() => document.querySelector(".cnt.c2 span") && !/lädt/.test(document.querySelector(".landhd")?.innerText || "lädt"), null, { timeout: 20000 });
+    for (const [a, n] of [["", ""], ["neu", "neu"], ["nurdort", "nurdort"], ["auchde", "auchde"]]) { await alt.click(`[data-set="slSt|${a}"]`); await alt.waitForTimeout(400); LA[`${cc} ${n}`] = await stueck(".cnt.c2"); LN[`${cc} ${n}`] = await nummern(`#/sortiment?ort=${cc}&stand=${n}`); }
+    await alt.click("[data-landgo]"); await alt.waitForTimeout(300); }
+  vergleiche("Sortiment andere Länder", LA, LN);
+  await gehe("#/timemachine", 1500); const TA = {}, TN = {}; for (const t of await alt.locator("[data-tmday]").evaluateAll((l) => l.map((x) => [x.dataset.tmday, x.querySelector(".tmc").textContent]))) { const g = (r) => +(t[1].match(r)?.[1] || 0); TA[t[0]] = [g(/(\d+) neu/), g(/(\d+) Var/), g(/(\d+) Preise/), g(/(\d+) weg/)]; }
+  for (const t of Object.keys(TA)) { TN[t] = await M(async (d, w, tag) => (await import("/n/sortiment.js")).amTag(tag), t); } vergleiche("Frühere Tage", TA, TN);
+  await b.close(); srv.close(); console.log(ok.map((x) => `gleich · ${x}`).join("\n")); console.log(bad.length ? bad.map((x) => `ABWEICHUNG · ${x}`).join("\n") : "Abgleich: alles gleich"); process.exit(bad.length ? 1 : 0);
+})().catch((e) => { console.error(e); process.exit(1); });

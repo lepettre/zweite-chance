@@ -11,18 +11,18 @@ const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="
 
 /** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
 export const ALT = (pfad) => `index.html#/${pfad}`;
-const BEREICHE = [["start", "Start", ALT("start")], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", ALT("merkliste")], ["sortiment", "Sortiment", ALT("sortiment")], ["analyse", "Analyse", ALT("analyse")]];
+const BEREICHE = [["start", "Start", ALT("start")], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["analyse", "Analyse", ALT("analyse")]];
 export function kopf(aktiv, version, neu = 0) {
   return `<div class="kopf"><a class="marke" href="${ALT("start")}"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
     <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
-    <div class="dienste"><a href="${ALT("benachrichtigungen")}" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="${ALT("einstellungen")}" aria-label="Einstellungen">${RAD}</a></div></div>`;
+    <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="${ALT("einstellungen")}" aria-label="Einstellungen">${RAD}</a></div></div>`;
 }
 
 export const suchfeld = (wert, text) => `<label class="suche">${LUPE}<input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
 
 /** Auswahl: gruppen = [[{ wert, text, n, an }]]. Einträge ohne Treffer fehlen, außer sie sind gewählt. */
 export const reihe = (name, titel, gruppen, art = "") => `<div class="reihe ${art}" role="group" aria-label="${esc(titel)}">${gruppen
-  .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => `<button data-tu="${name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)} <small>${zahl(x.n)}</small></button>`).join("")).filter(Boolean).join("<i></i>")}</div>`;
+  .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => `<button data-tu="${name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)}${x.n == null ? "" : ` <small>${zahl(x.n)}</small>`}</button>`).join("")).filter(Boolean).join("<i></i>")}</div>`;
 export const reiter = (name, titel, werte, aktiv) => `<div class="reiter" role="group" aria-label="${esc(titel)}">${werte.map(([w, t]) => `<button data-tu="${name}" data-wert="${w}" aria-pressed="${w === aktiv}">${t}</button>`).join("")}</div>`;
 export const hinweis = (html) => `<p class="hinweis">${html}</p>`;
 export const leer = (text) => `<p class="leer">${esc(text)}</p>`;
@@ -39,6 +39,14 @@ const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="fo
 export const liste = (produkte, gemerkt, alsKacheln) => `<div class="${alsKacheln ? "kacheln" : "zeilen"}">${produkte.map((p) => (alsKacheln ? kachel : zeile)(p, gemerkt)).join("")}</div>`;
 export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button class="mehr" data-tu="mehr">${zahl(Math.min(schritt, gesamt - gezeigt))} weitere zeigen</button><p class="still">${zahl(gezeigt)} von ${zahl(gesamt)} gezeigt</p>` : "");
 
+/** Eintrag mit Schalter: e = { bild, ziel, name, unter (HTML), knoepfe (HTML), id, an, formular (HTML) } */
+export const eintrag = (e) => { const auf = e.ziel ? `a href="${esc(e.ziel)}"` : "div", zu = e.ziel ? "a" : "div";
+  return `<div class="eintrag"><${auf} class="foto">${foto(e, "xs")}</${zu}><div><${auf} class="name">${esc(e.name)}</${zu}><p class="fakten">${e.unter}</p><p class="knoepfe">${e.knoepfe}</p></div><button class="schalter" role="switch" aria-checked="${e.an}" data-tu="melden" data-wert="${esc(e.id)}" aria-label="Nachricht per Telegram zu ${esc(e.name)}"></button>${e.formular || ""}</div>`; };
+export const knopf = (tu, wert, text) => `<button data-tu="${tu}" data-wert="${esc(wert)}">${esc(text)}</button>`;
+/** Alarme in einer schmalen Reihe: roter Punkt = gefunden, antippen zeigt es; schwarz = gibt es noch nicht */
+export const alarmreihe = (alarme) => `<div class="reihe alarme" role="group" aria-label="Alarme"><form data-form="alarm"><input name="name" placeholder="Neuer Alarm" aria-label="Produktname, den es noch nicht gibt" autocomplete="off" enterkeyhint="done" required minlength="3"><button aria-label="Alarm anlegen">+</button></form>${alarme.map((x) => `<span class="${x.da ? "da" : ""}">${x.da ? `<a href="${esc(x.ziel)}" title="${esc(x.text)}">${esc(x.name)}</a>` : `<b title="${esc(x.text)}">${esc(x.name)}</b>`}<button data-tu="entfernen" data-wert="${esc(x.id)}" aria-label="Alarm ${esc(x.name)} entfernen">×</button></span>`).join("")}</div>`;
+export const zwischentitel = (text) => `<h2>${esc(text)}</h2>`;
+
 /** Liste oder Kacheln: je Übersicht gemerkt, gemeinsam mit der bisherigen App */
 export const alsKacheln = (seite) => (lies(LS.view, {})[seite] || "kacheln") === "kacheln";
 export const darstellung = (seite) => reiter("ansicht", "Darstellung", [["liste", `${ZEILEN}<span>Liste</span>`], ["kacheln", `${KACHELN}<span>Kacheln</span>`]], alsKacheln(seite) ? "kacheln" : "liste");
@@ -50,9 +58,9 @@ export function zeichne(wurzel, teile) {
   for (const [k, html] of Object.entries(teile)) {
     const el = $(`[data-teil="${k}"]`, wurzel);
     if (!el || el._html === html) continue;
-    const r = $(".reihe", el), links = r?.scrollLeft;
+    const links = [...el.querySelectorAll(".reihe")].map((r) => r.scrollLeft);
     el.innerHTML = el._html = html;
-    if (links) $(".reihe", el).scrollLeft = links;
+    el.querySelectorAll(".reihe").forEach((r, i) => { if (links[i]) r.scrollLeft = links[i]; });
   }
   if (merkmal && !wurzel.contains(document.activeElement)) $(merkmal, wurzel)?.focus({ preventScroll: true });
 }

@@ -3,26 +3,28 @@ import { $, ZC, LS, esc, merke, lies, melde, doppeltBestaetigt } from "./basis.j
 import { D, FalschesPasswort, anmelden, schonAngemeldet, ladeAlles, gibtNeues, ladeProtokoll, neueNachrichten, herzRegeln, speichereRegeln, neueId, gesichertesFoto } from "./daten.js";
 import { kopf, zeichne } from "./bausteine.js";
 import * as fundgrube from "./fundgrube.js";
+import * as merkliste from "./merkliste.js";
+import * as sortiment from "./sortiment.js";
 
-export const VERSION = "2.89";
-const SEITEN = { fundgrube }, STAND = "zc.n.stand";
-let seite = null;
+export const VERSION = "2.90";
+const SEITEN = { fundgrube, merkliste, sortiment }, STAND = "zc.n.stand";
+let seite = null, bereich = "", vorwaerts = false;
 
-const zeigeKopf = () => { const h = kopf("fundgrube", VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
+const zeigeKopf = () => { const h = kopf(bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
 const zeige = () => zeichne($("#seite"), seite.teile());
+const staende = () => { try { return JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { return {}; } };
+const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ ...staende(), [seite.adresse()]: { y: scrollY, gezeigt: seite.lage() } })); } catch { /* privater Modus */ } };
 function oeffne(zurueck) {
   const [name, frage] = location.hash.replace(/^#\/?/, "").split("?");
-  seite = SEITEN[name] || fundgrube;
-  let alt = {}; try { alt = JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { /* ohne Merker von oben */ }
-  const hier = zurueck && alt.adresse === location.hash;
-  seite.oeffne(new URLSearchParams(frage || ""), hier ? alt.gezeigt : 0);
+  bereich = SEITEN[name] ? name : "fundgrube"; seite = SEITEN[bereich];
+  const hier = zurueck && staende()[location.hash];
+  seite.oeffne(new URLSearchParams(frage || ""), hier ? hier.gezeigt : 0);
   $("#seite").innerHTML = seite.geruest(); zeigeKopf(); zeige();
-  document.title = `${seite.titel} · Överblick`;
+  document.title = `${seite.titel} · Überblick`;
   history.replaceState(null, "", seite.adresse());
-  scrollTo(0, hier ? alt.y : 0);
+  scrollTo(0, hier ? hier.y : 0);
   for (const b of document.querySelectorAll('.reihe [aria-pressed="true"]')) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - 16; }   // Gewähltes sichtbar
 }
-const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ adresse: seite.adresse(), y: scrollY, gezeigt: seite.lage() })); } catch { /* privater Modus */ } };
 
 async function herz(no, name) {
   const alt = herzRegeln(no);
@@ -32,11 +34,18 @@ async function herz(no, name) {
 }
 
 document.addEventListener("click", async (e) => {
+  if (e.target.closest('a[href^="#/"]')) { vorwaerts = true; setTimeout(() => { vorwaerts = false; }, 500); }
   const b = e.target.closest("[data-tu]"); if (!b || !seite) return;
   const { tu, wert, name } = b.dataset;
   try { await (tu === "herz" ? herz(wert, name) : seite.tu[tu]?.(wert)); } catch (f) { melde(`<b>Nicht gespeichert.</b> ${esc(f.message)}`, 8000); }
   history.replaceState(null, "", seite.adresse()); zeige();
 });
+document.addEventListener("submit", async (e) => {
+  const f = e.target.closest("[data-form]"); if (!f) return; e.preventDefault();
+  try { await seite.tu[f.dataset.form](f.dataset.wert, new FormData(f)); } catch (x) { melde(`<b>Nicht gespeichert.</b> ${esc(x.message)}`, 8000); return; }
+  f.reset(); zeige();
+});
+document.addEventListener("nachgeladen", () => { if (seite) { zeigeKopf(); zeige(); } });      // eine Seite hat Daten nachgeladen
 let warte;
 document.addEventListener("input", (e) => { if (!e.target.matches("[data-suche]")) return; clearTimeout(warte); warte = setTimeout(() => { seite.suche(e.target.value); history.replaceState(null, "", seite.adresse()); zeige(); }, 120); });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) e.target.blur(); });
@@ -44,7 +53,7 @@ document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht 
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;
   im.dataset.ersatz = "1"; const b = await gesichertesFoto(im.src).catch(() => null); if (b) im.src = b; else im.hidden = true;
 }, true);
-addEventListener("hashchange", () => oeffne(false));
+addEventListener("hashchange", () => { merkeStand(); oeffne(!vorwaerts); });
 addEventListener("pagehide", merkeStand);
 
 function anmeldung() {
@@ -58,7 +67,7 @@ function anmeldung() {
     catch (x) { $("p", f).textContent = x instanceof FalschesPasswort ? "Passwort stimmt nicht." : `Fehler: ${x.message}`; $("button", f).disabled = false; feld.select(); }
   }; });
 }
-async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles(); fundgrube.neuGeladen(); zeige(); melde("Neue Daten geladen."); }
+async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles(); for (const s of Object.values(SEITEN)) s.neuGeladen(); zeige(); melde("Neue Daten geladen."); }
 
 (async () => {
   history.scrollRestoration = "manual";
