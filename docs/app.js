@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.87.2";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.88";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -334,9 +334,15 @@
     if (await persistRules()) toast(`Alarm für „${esc(name)}“ angelegt. Er meldet sich auf der Startseite, sobald es dazu irgendwo ein Produkt gibt.`);
     memo.clear(); rerender();
   }
-  const alarmRow = (r) => { const f = alarmFind(r.alarm.v), hit = f.de.length + f.ab.length > 0, sf = (x) => x.length;
-    const txt = hit ? `<b class="up">ausgelöst</b>: ${f.de.length ? `${nf(f.de.length)} ${f.de.length === 1 ? "Produkt" : "Produkte"} im deutschen Sortiment` : ""}${f.de.length && f.ab.length ? ", " : ""}${f.ab.length ? `${nf(f.ab.length)} ${f.ab.length === 1 ? "Produkt" : "Produkte"} nur im Ausland` : ""}` : `wartet · seit ${fD(r.alarm.since || TODAY)} noch nichts gefunden`;
-    return `<div class="alr ${hit ? "hit" : ""}"><div class="alt"><b>${esc(r.alarm.v)}</b><div class="kd">${txt}</div></div><span class="ala">${hit ? `<button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}">ansehen</button>` : ""}<button class="lnk" data-go="#/fundgrube" data-pre="q:${esc(r.alarm.v)}">Fundgrube</button><button class="alx" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span></div>`; };
+  // eine schmale Reihe zum Durchscrollen, überall gleich: Start, Merkliste, Einstellungen
+  function alarmBar() {
+    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), fg: FA().filter((o) => qok(o, r.alarm.v)).length, since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length + y.fg > 0) - (x.f.de.length + x.f.ab.length + x.fg > 0));
+    const alHit = (x) => x.f.de.length + x.f.ab.length + x.fg > 0;
+    const alTxt = (x) => (alHit(x) ? `gefunden: ${[x.f.de.length && `${nf(x.f.de.length)} im deutschen Sortiment`, x.f.ab.length && `${nf(x.f.ab.length)} im Ausland`, x.fg && `${nf(x.fg)} in der Fundgrube`].filter(Boolean).join(", ")}` : `noch nicht vorhanden, wartet seit ${fD(x.since || TODAY)}`);
+    // eine schmale Reihe zum Durchscrollen: roter Punkt = gefunden und anklickbar, schwarzer Punkt = gibt es noch nicht
+    const alChip = (x) => `<span class="al1 ${alHit(x) ? "hit" : ""}" title="${esc(alTxt(x))}">${alHit(x) ? `<button class="aln" data-go="#/suche" data-set2="gq|${esc(x.name)}" aria-label="${esc(`${x.name}, ${alTxt(x)}`)}"><i></i>${esc(x.name)}</button>` : `<span class="aln"><i></i>${esc(x.name)}<span class="sronly"> ${esc(alTxt(x))}</span></span>`}<button class="alx2" data-delrule="${esc(x.r.id)}" aria-label="Alarm ${esc(x.name)} entfernen" title="Alarm entfernen">×</button></span>`;
+    return `<div class="chips1 al1r" role="group" aria-label="Alarme"><form class="al1 aln2" data-alarmform><input type="text" name="n" placeholder="Neuer Alarm" title="Produktname, den es noch nicht gibt" autocomplete="off" enterkeyhint="done" aria-label="Produktname für einen neuen Alarm"><button type="submit" aria-label="Alarm anlegen">+</button></form>${als.map(alChip).join("")}</div>`;
+  }
   const SUBL = { des: "Designer", serie: "Serie", koll: "Kollektion" };
   const subLabel = (sub) => `${SUBL[sub.k] || ""} ${sub.v}`;
   const subItem = (sub, a) => (sub.k === "des" ? (S.facets?.ppl.get(a.id) || []).includes(sub.v) : a.name === sub.v);
@@ -364,6 +370,11 @@
     memo.clear(); rerender();       // an Ort und Stelle bleiben
   }
   const ruleFields = (f0) => { const f = JSON.parse(JSON.stringify(f0)); return { name: sentence("fund", f).replace(/^Zeige aktuelle /, "").slice(0, 120), ui: f, keywords: f.q ? [f.q] : [], stores: f.markt || [], conditions: f.zust || [], min_price: f.preis?.min ? +f.preis.min : null, max_price: f.preis?.max ? +f.preis.max : null, min_discount_pct: f.rabatt ? +f.rabatt : null }; };
+  async function saveRule(form) {
+    const r = S.rules.find((x) => x.id === form.dataset.ruleform), d = new FormData(form), name = String(d.get("name") || "").trim(), word = d.get("word"); if (!r || !name || (word !== null && !String(word).trim())) return;
+    r.name = name; if (word !== null) r.keywords = [String(word).trim(), ...r.keywords.slice(1)]; r.stores = d.getAll("st"); S.re = "";
+    if (await persistRules()) toast("Geändert. Der frühere Stand bleibt wiederherstellbar."); memo.clear(); rerender();
+  }
   // Glocke: Nachricht per Telegram, sobald der Artikel in einer Fundgrube auftaucht (Herz = nur merken)
   const BELLON = (no) => favRules().some((r) => ZC.normArticle(r.article_numbers[0]) === ZC.normArticle(no) && r.notify !== false && r.enabled !== false);
   const bellBtn = (no, label) => `<button class="bell ${BELLON(no) ? "on" : ""}" data-bell="${esc(no)}" data-label="${esc(label)}" aria-pressed="${BELLON(no)}" title="${BELLON(no) ? "Benachrichtigung an" : "benachrichtigen, wenn in der Fundgrube"}" aria-label="Benachrichtigung"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><circle cx="12" cy="12" r="11" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M12 6.5a3.6 3.6 0 0 0-3.6 3.6v2.6L7.2 15h9.6l-1.2-2.3v-2.6A3.6 3.6 0 0 0 12 6.5zM10.6 16.3a1.4 1.4 0 0 0 2.8 0" fill="${BELLON(no) ? "currentColor" : "none"}" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></svg></button>`;
@@ -1168,12 +1179,6 @@
     const okC = (r) => !C || (C === "de" ? r.st === "de" : r.ab.some((y) => y.cc === C));
     const l0 = rows.filter((r) => okF(r) && okC(r) && okM(r) && flagOk(r.id, T));
     // gemerkte Namen, die es noch nirgends gibt (Alarme): eine Reihe über der Liste
-    const als = alarmRules().map((r) => ({ r, name: r.alarm.v, f: alarmFind(r.alarm.v), fg: FA().filter((o) => qok(o, r.alarm.v)).length, since: r.alarm.since })).sort((x, y) => (y.f.de.length + y.f.ab.length + y.fg > 0) - (x.f.de.length + x.f.ab.length + x.fg > 0)), alShow = als;
-    const alHit = (x) => x.f.de.length + x.f.ab.length + x.fg > 0;
-    const alTxt = (x) => (alHit(x) ? `gefunden: ${[x.f.de.length && `${nf(x.f.de.length)} im deutschen Sortiment`, x.f.ab.length && `${nf(x.f.ab.length)} im Ausland`, x.fg && `${nf(x.fg)} in der Fundgrube`].filter(Boolean).join(", ")}` : `noch nicht vorhanden, wartet seit ${fD(x.since || TODAY)}`);
-    // eine schmale Reihe zum Durchscrollen: roter Punkt = gefunden und anklickbar, schwarzer Punkt = gibt es noch nicht
-    const alChip = (x) => `<span class="al1 ${alHit(x) ? "hit" : ""}" title="${esc(alTxt(x))}">${alHit(x) ? `<button class="aln" data-go="#/suche" data-set2="gq|${esc(x.name)}" aria-label="${esc(`${x.name}, ${alTxt(x)}`)}"><i></i>${esc(x.name)}</button>` : `<span class="aln"><i></i>${esc(x.name)}<span class="sronly"> ${esc(alTxt(x))}</span></span>`}<button class="alx2" data-delrule="${esc(x.r.id)}" aria-label="Alarm ${esc(x.name)} entfernen" title="Alarm entfernen">×</button></span>`;
-    const alRow = alShow.length ? `<div class="chips1 al1r" role="group" aria-label="Alarme"><span class="chl">Alarme</span>${alShow.map(alChip).join("")}</div>` : "";
     const l = so === "preis" ? l0.sort((x, y) => (x.price ?? 1e9) - (y.price ?? 1e9)) : so === "teuer" ? l0.sort((x, y) => (y.price ?? -1) - (x.price ?? -1)) : so === "name" ? l0.sort((x, y) => x.name.localeCompare(y.name, "de")) : so === "fg" ? l0.sort((x, y) => y.fg - x.fg || (x.price ?? 1e9) - (y.price ?? 1e9)) : l0.sort((x, y) => y.t - x.t);
     const ccCnt = new Map(); for (const r of rows.filter(okF)) for (const y of r.ab) ccCnt.set(y.cc, (ccCnt.get(y.cc) || 0) + 1);
     const cc1 = (r) => (C && C !== "de" ? r.ab.find((y) => y.cc === C) : null);
@@ -1191,7 +1196,7 @@
     const tile = (r) => `<div data-go="${esc(r.go)}">${favBtn(r.n, r.name)}${img(bigT(r.img))}<div class="n">${esc(r.name)}${r.isNew ? ` <span class="chip">neu</span>` : ""}</div><div class="k">${esc(r.kind)}</div><div class="p">${pr(r)}</div>${f2(r)}</div>`;
     const line = (r) => `<tr data-go="${esc(r.go)}"><td class="im">${img(r.img)}</td><td><div class="nm">${esc(r.name)} <span style="font-weight:400">${esc(r.kind)}</span>${r.isNew ? ` <span class="chip">neu</span>` : ""}</div><div class="kd">${f2(r)}</div></td><td class="r tn nw">${pr(r)}</td><td class="r">${favBtn(r.n, r.name)}</td></tr>`;
     return `<h1 class="ovh">Merkliste <small>${l.length < rows.length ? `${nf(l.length)} von ` : ""}${nf(rows.length)} Artikel</small></h1><div class="ov mk2">
-      <div class="chips1 al1r" role="group" aria-label="Alarme"><form class="al1 aln2" data-alarmform><input type="text" name="n" placeholder="Neuer Alarm" title="Produktname, den es noch nicht gibt" autocomplete="off" enterkeyhint="done" aria-label="Produktname für einen neuen Alarm"><button type="submit" aria-label="Alarm anlegen">+</button></form>${als.map(alChip).join("")}</div>
+      ${alarmBar()}
       <div class="chips1 ovq" role="group" aria-label="Erhältlich">${tabs.map(([v, t, n]) => `<button data-set="mkF|${v}" aria-pressed="${F === v}">${t} <small>${nf(n)}</small></button>`).join("")}</div>
       ${tech.length || wo.some(Boolean) ? `<div class="chips1" role="group" aria-label="Merkmal, Markt oder Land">${tech.map(([k, t, n]) => pill("mkT", k, T, t, n)).join("")}${tech.length && wo.some(Boolean) ? `<span class="sep"></span>` : ""}${wo.map((x, i) => (x ? pill("mkW", x[0], W, x[1], x[2]) : wo.slice(0, i).some(Boolean) && wo[i + 1] ? `<span class="sep"></span>` : "")).join("")}</div>` : ""}
       <div class="mks"><span role="group" aria-label="Sortieren">${[["neu", "Zuletzt"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"]].map(([v, t]) => `<button data-set="mkS|${v}" aria-pressed="${so === v}">${t}</button>`).join("")}</span>${vsw("merk")}</div>
@@ -1227,10 +1232,11 @@
     const all = noteList(), F = S.ntF || "", R = S.ntR || "", alive = (x) => x.os.some((o) => o.active), since = S.ntSince ||= lsGet(LS.notes, null) || "9999";
     const okF = (x) => (F === "da" ? alive(x) : F === "miss" ? x.missed : F === "sent" ? !x.missed : true), okR = (x) => !R || x.rule === R, l = all.filter((x) => okF(x) && okR(x));
     const rn = new Map(); for (const x of all.filter(okF)) if (x.rule) rn.set(x.rule, (rn.get(x.rule) || 0) + 1); if (R && !rn.has(R)) rn.set(R, 0);
+    const word = new Map(allRules().map((r) => [r.name, ruleWord(r)])), warum = (k) => (word.get(k) && fold(word.get(k)) !== fold(k) ? `, Suchwort „${esc(word.get(k))}“` : "");
     const row = (x) => { const o = x.os.find((y) => y.active) || x.os[0], act = x.os.filter((y) => y.active).length, nm = o ? offerName(o) : esc(x.name || x.text), mk = [...new Set(x.os.map((y) => y.market))];
       const go = !o ? "" : x.os.length > 1 && o.art ? `data-go="#/artikel?id=${encodeURIComponent(o.art.id)}"` : `data-go="#/angebot?id=${encodeURIComponent(o.id)}"`;
       const st = !o ? "" : act ? `<span class="dn">noch da${x.os.length > 1 ? `: ${act} von ${x.os.length}` : ""}</span>` : `<span class="kd">weg seit ${fS(x.os.map((y) => y.end).filter(Boolean).sort().pop())}</span>`;
-      return `<tr ${go}><td class="im">${img(o?.thumb || "")}</td><td><div class="nm">${nm}${x.ts > since && !x.missed ? ` <span class="chip">ungelesen</span>` : ""}</div><div class="kd">${[mk.slice(0, 3).map(esc).join(", ") + (mk.length > 3 ? ` und ${mk.length - 3} weitere` : ""), x.rule ? `für „${esc(x.rule)}“` : ""].filter(Boolean).join(" · ")}</div></td><td class="ntk"><div>${x.price != null ? `${x.many ? `<span class="kd">ab</span> ` : ""}<b class="tn">${eur(x.price)}</b>` : ""}</div><div class="${x.missed ? "up" : "kd"}">${esc(x.kind)}</div><div>${st}</div></td></tr>`; };
+      return `<tr ${go}><td class="im">${img(o?.thumb || "")}</td><td><div class="nm">${nm}${x.ts > since && !x.missed ? ` <span class="chip">ungelesen</span>` : ""}</div><div class="kd">${[mk.slice(0, 3).map(esc).join(", ") + (mk.length > 3 ? ` und ${mk.length - 3} weitere` : ""), x.rule ? `für „${esc(x.rule)}“${warum(x.rule)}` : ""].filter(Boolean).join(" · ")}</div></td><td class="ntk"><div>${x.price != null ? `${x.many ? `<span class="kd">ab</span> ` : ""}<b class="tn">${eur(x.price)}</b>` : ""}</div><div class="${x.missed ? "up" : "kd"}">${esc(x.kind)}</div><div>${st}</div></td></tr>`; };
     const days = new Map(); for (const x of l.slice(0, S.shown)) { const d = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(x.ts)); if (!days.has(d)) days.set(d, []); days.get(d).push(x); }
     const n = (f) => all.filter(f).length, last = (S.state?.sent || []).at(-1);
     if (S.state) lsSet(LS.notes, last?.ts || new Date().toISOString());
@@ -1296,9 +1302,7 @@
     const euCell = (e) => `<div class="t" ${ausGo(e.id)}>${favBtn(e.id.replace(/^s/, ""), latin(e.x[0]))}${img(e.x[2] ? `${e.x[2]}?f=s` : "")}<div class="n">${esc(latin(e.x[0]))}</div><div class="k">${esc(e.x[8] || latin(e.x[1]) || hfbLbl(e.x[6]))}</div><div class="f">neu in ${esc(ccs([...e.w]))}</div>${flagTags(e.id, true)}</div>`;
     const bEu = euNew.length ? band("Neu in Europa, noch nicht in Deutschland", `${nf(euNew.length)} Produkte · von IKEA als neu markiert oder erstmals erfasst in den letzten 30 Tagen`, euNew.map(euCell), `data-go="#/analyse?b=exklusiv" data-set2="exV|neu"`) : "";
     const myChg = chgL.filter((x) => FAVS().has(x.no)), genChg = chgL.filter((x) => !FAVS().has(x.no));
-    const als = alarmRules().sort((x, y) => { const h = (r) => { const f = alarmFind(r.alarm.v); return f.de.length + f.ab.length > 0 ? 0 : 1; }; return h(x) - h(y); });
-    const hitOf = (r) => { const f = alarmFind(r.alarm.v); return f.de.length + f.ab.length > 0; };
-    const bAl = als.length ? `<div class="full"><section class="alchip"><span class="chl">Alarme</span>${als.map((r) => `<span class="alc ${hitOf(r) ? "hit" : ""}"><button class="lnk" data-go="#/suche" data-set2="gq|${esc(r.alarm.v)}" title="${hitOf(r) ? "ausgelöst: es gibt dazu ein Produkt" : "wartet, noch nichts gefunden"}">${esc(r.alarm.v)} <i>${hitOf(r) ? "ausgelöst" : "wartet"}</i></button><button class="alx2" data-delrule="${esc(r.id)}" aria-label="Alarm entfernen" title="Alarm entfernen">×</button></span>`).join("")}<button class="lnk" data-go="#/merkliste">neuer Alarm</button></section></div>` : "";
+    const bAl = alarmRules().length ? `<div class="full"><div class="ov mk2">${alarmBar()}</div></div>` : "";
     // Preise und Auslaufendes in einer Reihe mit direkt wählbarer Auswahl statt drei untereinander
     const lcL = onePer(act.filter((a) => a.last && a.type !== "SPR").sort((x, y) => (FAVS().has(y.no) - FAVS().has(x.no)) || x.price - y.price));
     const pcN = myChg.length + genChg.length, tabsP = [["pc", "Preisänderungen", pcN], ["tm", "befristete Aktionen", tempL.length], ["lc", "letzte Chance", lcL.length]].filter((x) => x[2]);
@@ -1808,19 +1812,33 @@
         <p class="kd" style="margin-top:12px">Alle Daten liegen verschlüsselt und werden erst in diesem Browser geöffnet. Nichts wird automatisch gelöscht. IKEA liefert kein Einstelldatum; alle Zeitangaben sind Beobachtungen der Abrufe. Die alte Ansicht bleibt unter <a class="lnk" href="alt.html">alt.html</a> erreichbar.</p></div>`;
   }
   const PRIO = [["1", "dringend"], ["2", "bald"], ["3", "irgendwann"]];
+  // Worauf ein Eintrag wirklich achtet: Suchwort, Märkte und was es dazu gerade gibt
+  const ruleWord = (r) => (r.sub || r.ui || r.alarm ? "" : (r.keywords || []).join(", "));
+  const stName = (x) => { const n = nameOf(String(x)); return n && n !== String(x) ? n : String(x); };
+  function ruleInfo(r) {
+    const hits = (r.sub ? FA().filter((o) => subHit(r.sub, o) && (!(r.stores || []).length || r.stores.map(String).includes(String(o.mid)))) : ruleHits({ ...r, enabled: true })), w = ruleWord(r), no = r.article_numbers?.[0];
+    const a = hits[0]?.art || (no && S.kat.byNo.get(ZC.normArticle(no))) || (w && S.kat.items.find((x) => !x.stub && !x.gone && qok(x, w))) || (r.sub && S.kat.items.find((x) => !x.stub && (r.sub.k === "des" ? (r.sub.raw || [r.sub.v]).includes(S.facets?.by.get(x.id)) : x.name === r.sub.v))) || null;
+    const i = no ? S.intl?.x?.[ZC.normArticle(no)] : null;
+    return { n: hits.length, thumb: hits[0]?.thumb || a?.thumb || (i?.[2] ? `${i[2]}?f=xs` : ""), a, i };
+  }
   function ruleBox(r) {
-    const own = S.rules.some((x) => x.id === r.id), fav = isFavRule(r), a = fav ? S.kat.byNo.get(ZC.normArticle(r.article_numbers[0])) : null;
-    return `<div class="rulebox"><div class="s" style="font-size:14px">${fav ? `<button class="lnk" ${a ? `data-go="#/artikel?id=${encodeURIComponent(a.id)}"` : ""}><b>${esc(a?.name || r.name)}</b></button> <span class="kd">${esc(a?.kind || "")} ${fNo(r.article_numbers[0])}</span>${own ? `<div class="prio">${PRIO.map(([v, l]) => `<button data-prio="${esc(r.id)}|${v}" aria-pressed="${String(r.prio || "3") === v}">${l}</button>`).join("")}</div>` : ""}` : esc(ruleText(r))}</div>
-      <span style="display:flex;gap:10px;align-items:center"><button class="sw" role="switch" aria-checked="${r.notify !== false && r.enabled !== false}" data-notify="${esc(r.id)}" aria-label="${fav ? "Glocke: Nachricht per Telegram" : "Benachrichtigung"}" title="${fav ? "Glocke: Nachricht per Telegram" : "Benachrichtigung"}"></button>${r.ui && own ? `<button class="lnk" style="font-size:12.5px" data-editrule="${esc(r.id)}">bearbeiten</button>` : ""}${own ? `<button class="lnk" style="font-size:12.5px;color:var(--red)" data-delrule="${esc(r.id)}">entfernen</button>` : ""}</span></div>`;
+    const own = S.rules.some((x) => x.id === r.id), fav = isFavRule(r), { n, thumb, a, i } = ruleInfo(r), w = ruleWord(r), st = r.ui ? [] : (r.stores || []), no = r.article_numbers?.[0];
+    const onn = r.notify !== false && r.enabled !== false, ed = S.re === r.id, nm = fav ? a?.name || latin(i?.[0]) || r.name.replace(/\s*\d{3}\.\d{3}\.\d{2}\s*$/, "") : r.sub || r.ui ? ruleText(r) : r.name || "Suche";
+    const sub = [fav ? esc(a?.kind || i?.[8] || "") : w ? `sucht „${esc(w)}“` : no ? `${esc(a?.name || "Artikel")} ${fNo(no)}` : "", fav || r.ui ? "" : st.length ? esc(st.length > 2 ? `${st.length} Märkte` : st.map(stName).join(", ")) : "alle Märkte", n ? `<b>${nf(n)} ${n === 1 ? "Angebot" : "Angebote"} da</b>` : "gerade kein Angebot"].filter(Boolean).join(" · ");
+    const go = fav ? (a ? `#/artikel?id=${encodeURIComponent(a.id)}` : `#/produkt?art=${ZC.normArticle(no)}`) : "", opts = ed ? [...new Set([...MINE(), ...st.map(String)])] : [];
+    return `<div class="rb"><div class="rbi" ${go ? `data-go="${esc(go)}"` : ""}>${img(thumb)}</div><div class="rbt"><div class="nm" ${go ? `data-go="${esc(go)}"` : ""}>${esc(nm)}</div><div class="kd">${sub}</div>
+      ${own ? `<div class="rba">${fav ? `<span class="prio">${PRIO.map(([v, l]) => `<button data-prio="${esc(r.id)}|${v}" aria-pressed="${String(r.prio || "3") === v}">${l}</button>`).join("")}</span>` : r.sub ? "" : `<button class="lnk" ${r.ui ? `data-editrule="${esc(r.id)}"` : `data-ruleed="${esc(r.id)}" aria-expanded="${ed}"`}>bearbeiten</button>`}<button class="lnk rbx" data-delrule="${esc(r.id)}">entfernen</button></div>` : ""}</div>
+      <button class="sw" role="switch" aria-checked="${onn}" data-notify="${esc(r.id)}" aria-label="Nachricht per Telegram zu ${esc(nm)}" title="Nachricht per Telegram"></button>
+      ${ed ? `<form class="rbf" data-ruleform="${esc(r.id)}"><label>Name<input class="inp" name="name" value="${esc(r.name || "")}" required></label>${(r.keywords || []).length ? `<label>Suchwort<input class="inp" name="word" value="${esc(r.keywords[0])}" required></label>` : ""}<div class="rbm">${opts.map((x) => `<label class="opt"><input type="checkbox" name="st" value="${esc(x)}" ${st.map(String).includes(x) ? "checked" : ""}><span>${esc(stName(x))}</span></label>`).join("")}<span class="kd">Ohne Haken gelten alle Märkte.</span></div><span class="btns"><button class="btn pri" type="submit">Speichern</button><button class="lnk" type="button" data-ruleed="">abbrechen</button></span></form>` : ""}</div>`;
   }
   async function pageEinst() {
     let status = "";
-    if (worker.url && AUTH.pw) { try { const st = await worker.call("GET", null, { path: "/api/status" }); const miss = Object.entries(st.config || {}).filter(([, v]) => !v).map(([k]) => k); status = miss.length ? `<span class="up">Im Hilfsdienst fehlen: ${esc(miss.join(", "))}</span>` : `<span class="ok">Hilfsdienst verbunden</span>${st.telegram?.ts ? ` · Telegram zuletzt ${rel(st.telegram.ts)}` : ""}`; } catch (e) { status = `<span class="up">${workerErrText(e.message)}</span>`; } }
+    if (worker.url && AUTH.pw) { try { const st = await worker.call("GET", null, { path: "/api/status" }); const miss = Object.entries(st.config || {}).filter(([, v]) => !v).map(([k]) => k); const mt = miss.filter((k) => !["TG_SECRET", "TELEGRAM_CHAT_ID"].includes(k)); status = mt.length ? `<span class="up">Im Hilfsdienst fehlen: ${esc(mt.join(", "))}</span>` : miss.length ? `<span class="ok">Hilfsdienst verbunden</span> · Nachrichten kommen an` : `<span class="ok">Hilfsdienst verbunden</span>${st.telegram?.ts ? ` · Telegram zuletzt ${rel(st.telegram.ts)}` : ""}`; } catch (e) { status = `<span class="up">${workerErrText(e.message)}</span>`; } }
     else status = `<span class="up">Kein Hilfsdienst eingetragen</span>`;
     if (S.server.ok && !S.hist) S.hist = await worker.call("GET", null, { path: "/api/history" }).catch(() => []);
     const rs = allRules(), sq = S.sq.mk || "";
-    const favs = rs.filter(isFavRule), sear = rs.filter((r) => !isFavRule(r)), offC = lsGet(LS.intlOff, []);
-    const det = (title, hint, body, open) => `<details class="eb" ${open ? "open" : ""}><summary><b>${title}</b> <span class="kd">${hint}</span></summary><div class="ebb">${body}</div></details>`;
+    const favs = rs.filter(isFavRule), sear = rs.filter((r) => !isFavRule(r) && !isAlarm(r)), offC = lsGet(LS.intlOff, []);
+    const det = (title, hint, body, open) => `<details class="eb" data-eb="${esc(title)}" ${(S.eb?.[title] ?? open) ? "open" : ""}><summary><b>${title}</b> <span class="kd">${hint}</span></summary><div class="ebb">${body}</div></details>`;
     return `${einstTabs("#/einstellungen")}<div class="einst2"><div class="ecol">
       <section class="eb"><h2>Meine Märkte</h2><p class="sub">bestimmen Start, Fundgrube und die Hervorhebungen</p>
         <div class="mkc">${MINE().map((m) => `<button class="tokb" data-minedel="${esc(m)}" title="entfernen">${esc(nameOf(m))} <span aria-hidden="true">×</span></button>`).join("") || `<span class="kd">noch keiner gewählt</span>`}</div>
@@ -1833,8 +1851,9 @@
     </div><div class="ecol">
       <section class="eb"><h2>Benachrichtigungen per Telegram</h2><p class="sub">${status} <button class="lnk" data-go="#/benachrichtigungen">bisherige ansehen</button></p><p class="kd" style="margin:0 0 8px">Gemeldet wird, wenn ein Angebot zu einem Eintrag neu erscheint, wieder auftaucht oder billiger wird.</p>
         <form id="wurl"><label class="kd" for="wurl-i">Adresse des Hilfsdienstes (nur nötig, wenn sie nicht automatisch ankommt)</label><input class="inp" id="wurl-i" name="u" placeholder="https://…workers.dev" value="${esc(lsGet(LS.workerUrl, "") || "")}"></form></section>
-      ${det("Merkliste", `${favs.length} Artikel · Herz = gemerkt · Glocke = Nachricht, sobald in einer Fundgrube`, favs.map(ruleBox).join("") || "<p class='kd'>Noch nichts gemerkt.</p>", favs.length <= 6)}
-      ${det("Suchaufträge für die Fundgrube", `${sear.length} Einträge · Telegram meldet neue Treffer`, sear.map(ruleBox).join("") || "<p class='kd'>Noch keine Suche gemerkt: in der Fundgrube „als Suche merken“.</p>", sear.length <= 6)}
+      ${det("Merkliste", `${favs.length} Artikel · Schalter an = Telegram meldet, sobald in einer Fundgrube`, favs.map(ruleBox).join("") || "<p class='kd'>Noch nichts gemerkt.</p>", favs.length <= 6)}
+      <section class="eb"><h2>Alarme</h2><p class="sub">für Produktnamen, die es noch nicht gibt</p><div class="ov mk2">${alarmBar()}</div></section>
+      ${det("Suchaufträge für die Fundgrube", `${sear.length} Einträge · Schalter an = Telegram meldet neue Treffer`, sear.map(ruleBox).join("") || "<p class='kd'>Noch keine Suche gemerkt: in der Fundgrube „als Suche merken“.</p>", sear.length <= 6)}
     </div></div>`;
   }
 
@@ -1941,7 +1960,7 @@
       const katNow = await loadKatalog();
       if (katNow.failed) { S.kat = katNow; for (const o of FALL()) linkOffer(o); } else if (S.kat?.failed) S.kat = katNow;
       const detailPage = ["artikel", "angebot", "produkt"].includes(name);
-      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe", "benachrichtigungen"].includes(name) || detailPage;
+      const needR = ["sortiment", "timemachine", "markt", "analyse", "start", "gruppe", "suche", "fundgrube", "land", "ausland", "merkliste"].includes(name) || detailPage, needF = ["sortiment", "timemachine", "analyse", "start", "daten", "bausteine", "gruppe", "benachrichtigungen", "einstellungen"].includes(name) || detailPage;
       const needI = ["sortiment", "artikel", "angebot", "produkt", "einstellungen", "land", "start", "daten", "ausland", "merkliste", "suche"].includes(name) || (name === "analyse" && ["laender", "exklusiv", "neuwelt", "regionen", "spannen", "kaufkraft"].includes(p.get("b")));
       await Promise.all([loadColl(), needR ? loadRange() : null, needF ? loadFacets() : null, detailPage ? loadDetails() : null, needI ? loadIntl().then(() => (name === "land" ? loadCountry(p.get("cc")) : name === "sortiment" && S.sortCc ? loadCountry(S.sortCc) : null)) : null]);
       const needArch = (name === "fundgrube" && S.f.fund.zeit) || ["artikel", "produkt", "angebot", "benachrichtigungen"].includes(name) || (name === "analyse" && p.get("b") === "fundgrube") || (name === "start" && !S.repo.archive);
@@ -2074,6 +2093,7 @@
     if (d.srtpick && t.tagName === "BUTTON") { const tk = tabKey(); S.sort[tk] = d.srtpick; S.rev[tk] = false; return rerender(); }
     if (d.minedel) { lsSet(LS.mine, MINE().filter((x) => x !== d.minedel)); memo.clear(); return rerender(); }
     if (d.mineadd) { lsSet(LS.mine, [...new Set([...MINE(), d.mineadd])]); S.sq.mk = ""; memo.clear(); return rerender(); }
+    if (d.ruleed !== undefined) { S.re = S.re === d.ruleed ? "" : d.ruleed; return rerender(); }
     if (d.prio) { const [id, v] = d.prio.split("|"), r = S.rules.find((x) => x.id === id); if (r) { r.prio = +v; await persistRules(); memo.clear(); } return rerender(); }
     if (d.msgs !== undefined) { S.msgOpen = !S.msgOpen; return rerender(); }
     if (d.sidetg !== undefined) { S.view.sideSort = S.view.sideSort === "an" ? "" : "an"; lsSet(LS.view, S.view); return rerender(); }
@@ -2128,8 +2148,8 @@
     if (d.intloff) { const off = lsGet(LS.intlOff, []); lsSet(LS.intlOff, t.checked ? off.filter((x) => x !== d.intloff) : [...new Set([...off, d.intloff])]); memo.clear(); return rerender(); }
     if (d.minepick) { const m = MINE(); lsSet(LS.mine, t.checked ? [...new Set([...m, d.minepick])] : m.filter((x) => x !== d.minepick)); memo.clear(); return rerender(); }
   });
-  document.addEventListener("toggle", (e) => { const d = e.target.dataset; if (d && d.fd) S.fo[d.fd] = e.target.open; }, true);
-  document.addEventListener("submit", (e) => { if (e.target.dataset?.alarmform !== undefined) { e.preventDefault(); const i = e.target.elements.n; addAlarm(i.value); return; } if (e.target.id === "wurl") { e.preventDefault(); lsSet(LS.workerUrl, new FormData(e.target).get("u").trim()); toast("Gespeichert, lade neu …"); setTimeout(() => location.reload(), 600); } });
+  document.addEventListener("toggle", (e) => { const d = e.target.dataset; if (d && d.fd) S.fo[d.fd] = e.target.open; if (d && d.eb) (S.eb ||= {})[d.eb] = e.target.open; }, true);
+  document.addEventListener("submit", (e) => { if (e.target.dataset?.alarmform !== undefined) { e.preventDefault(); const i = e.target.elements.n; addAlarm(i.value); return; } if (e.target.dataset?.ruleform) { e.preventDefault(); saveRule(e.target); return; } if (e.target.id === "wurl") { e.preventDefault(); lsSet(LS.workerUrl, new FormData(e.target).get("u").trim()); toast("Gespeichert, lade neu …"); setTimeout(() => location.reload(), 600); } });
   let qt;
   document.addEventListener("input", (e) => {
     const d = e.target.dataset, id = e.target.id;

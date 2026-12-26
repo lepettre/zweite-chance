@@ -192,10 +192,6 @@ svg .lab{fill:var(--ink);font-weight:600}
 .sw{position:relative;display:inline-block;width:34px;height:20px;background:var(--rule);border-radius:10px;vertical-align:middle;flex:none}
 .sw::after{content:"";position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:left .15s}
 .sw[aria-checked="true"]{background:var(--ink)}.sw[aria-checked="true"]::after{left:16px}
-.rulebox{padding:6px 0;border-bottom:1px solid var(--rule);display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 14px;align-items:center}
-.rulebox .s{font-size:15px;line-height:1.4}
-.rulebox .s b{font-weight:600}
-.rulebox .m{font-size:12.5px;color:var(--mut)}
 
 /* App-Rahmen */
 html{-webkit-text-size-adjust:100%}
@@ -634,7 +630,7 @@ html,body{overflow-x:hidden}
 /* Einstellungen: zwei gleich laufende Spalten, lange Listen einklappbar, jede Gruppe nur mit einer Linie oben */
 .einst2{display:grid;gap:0 48px;grid-template-columns:minmax(0,1fr);align-items:start;margin-top:6px}
 @media(min-width:1000px){.einst2{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}}
-.ecol{display:grid;gap:0;min-width:0}
+.ecol{display:grid;grid-template-columns:minmax(0,1fr);gap:0;min-width:0}
 .eb{border-top:1px solid var(--ink);padding:10px 0 14px;margin:0}.ecol>.eb:first-child{margin-top:14px}
 .eb h2{margin:0 0 2px}.eb .sub{margin:0 0 8px}
 details.eb>summary{cursor:pointer;list-style:none;display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 10px;padding:2px 0}
@@ -661,9 +657,6 @@ details.eb>summary b{font-size:17px;font-weight:700}
 .start2>*{min-width:0}.start2>.sec,.start2>.bandsec{margin-top:22px}
 @media(min-width:1100px){.start2{grid-template-columns:repeat(2,minmax(0,1fr))}.start2>.full{grid-column:1/-1}.start2 .band{grid-auto-columns:128px;gap:14px}.start2 .t .n{font-size:13px}}
 .bandsec .sh,.start2 .sh{flex-wrap:wrap;gap:2px 12px}.bandsec .sh .kd{flex:1 1 100%;order:3;margin-top:-2px}.bandsec .sh .alle{order:2}
-.alchip{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:14px 0 0}
-.alc{display:inline-flex;align-items:center;border:1px solid var(--rule);border-left:3px solid var(--mut);padding:0 0 0 8px}.alc.hit{border-left-color:var(--red);background:var(--wash)}
-.alc .lnk{padding:5px 4px;font-weight:600}.alc .lnk i{font-style:normal;font-weight:400;color:var(--mut);font-size:12px;margin-left:4px}.alc.hit .lnk i{color:var(--red)}
 .alx2{border:0;background:none;color:var(--mut);font-size:17px;width:28px;height:30px;cursor:pointer}.alx2:hover{color:var(--red)}
 @media(max-width:699px){.start2 .band{grid-auto-columns:128px}}
 /* Alarme in der Merkliste */
@@ -697,3 +690,10 @@ h1 small{font-size:.4em;font-weight:500;color:var(--mut);letter-spacing:0}
 .mk2 .imgs.ovi{margin-top:10px}
 .mkl{table-layout:fixed;width:100%;max-width:860px}.mkl td.im{width:56px}.mkl td:nth-child(3){width:92px}.mkl td:nth-child(4){width:40px}.mkl .nm,.mkl .f{white-space:normal}@media(max-width:699px){.mkl td{padding:5px 0}.mkl td.im{width:50px}.mkl td:nth-child(3){width:84px}.mkl td:nth-child(4){width:34px}}
 .mk2 .chips1 small{font-size:12px;font-weight:400;opacity:.65;margin-left:3px}
+/* Einträge in den Einstellungen: Bild, Name, worauf geachtet wird */
+.rb{display:grid;grid-template-columns:48px minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:8px 0;border-bottom:1px solid var(--rule)}.rbi img,.rbi .noimg{display:block;width:48px;height:48px;object-fit:contain;background:none;mix-blend-mode:multiply}.rb [data-go]{cursor:pointer}
+.rbt .nm{font-weight:600}.rbt .kd b{color:var(--ink);font-weight:600}.rba{display:flex;align-items:center;gap:14px;margin-top:3px}.rba .lnk{font-size:12.5px}.rba .prio{margin:0}.rba .rbx{color:var(--mut)}.rba .rbx:hover{color:var(--red)}
+.rbf{grid-column:1/-1;display:grid;gap:8px;padding:10px 12px 12px;background:var(--wash)}.rbf label:not(.opt){display:grid;font-size:12.5px;color:var(--mut)}.rbf .inp{font-size:16px;width:100%;box-sizing:border-box}.rbm{display:flex;flex-wrap:wrap;gap:4px 14px;align-items:center}
+.start2>*{min-width:0}
+.chips1,.al1{position:relative}
+.start2 .ov.mk2{padding-top:14px}.start2 .ov.mk2 .al1r{margin-top:0}
