@@ -1,0 +1,58 @@
+// Neubau, Bausteine: Jede Aufgabe hat genau ein Aussehen, und alle Seiten benutzen dieselben.
+//   reihe()   Auswahl zum Antippen, immer mit Trefferzahl      reiter()  Sortierung und Darstellung
+//   liste()   Produkte als Kacheln oder Zeilen                 hinweis() Meldung auf der Seite
+import { $, LS, esc, zahl, euro, preis, lies, merke } from "./basis.js";
+
+const HERZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3 14.8 3 9.2C3 6.4 5.1 4.5 7.6 4.5c1.9 0 3.5 1.1 4.4 2.7.9-1.6 2.5-2.7 4.4-2.7 2.5 0 4.6 1.9 4.6 4.7 0 5.6-9 11.1-9 11.1z"/></svg>';
+const GLOCKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a5 5 0 0 0-5 5v3.6L5.4 16h13.2L17 12.6V9a5 5 0 0 0-5-5zM10 18.5a2 2 0 0 0 4 0"/></svg>';
+const RAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
+const ZEILEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', KACHELN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';
+const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
+
+/** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
+export const ALT = (pfad) => `index.html#/${pfad}`;
+const BEREICHE = [["start", "Start", ALT("start")], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", ALT("merkliste")], ["sortiment", "Sortiment", ALT("sortiment")], ["analyse", "Analyse", ALT("analyse")]];
+export function kopf(aktiv, version, neu = 0) {
+  return `<div class="kopf"><a class="marke" href="${ALT("start")}"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
+    <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
+    <div class="dienste"><a href="${ALT("benachrichtigungen")}" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="${ALT("einstellungen")}" aria-label="Einstellungen">${RAD}</a></div></div>`;
+}
+
+export const suchfeld = (wert, text) => `<label class="suche">${LUPE}<input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
+
+/** Auswahl: gruppen = [[{ wert, text, n, an }]]. Einträge ohne Treffer fehlen, außer sie sind gewählt. */
+export const reihe = (name, titel, gruppen, art = "") => `<div class="reihe ${art}" role="group" aria-label="${esc(titel)}">${gruppen
+  .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => `<button data-tu="${name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)} <small>${zahl(x.n)}</small></button>`).join("")).filter(Boolean).join("<i></i>")}</div>`;
+export const reiter = (name, titel, werte, aktiv) => `<div class="reiter" role="group" aria-label="${esc(titel)}">${werte.map(([w, t]) => `<button data-tu="${name}" data-wert="${w}" aria-pressed="${w === aktiv}">${t}</button>`).join("")}</div>`;
+export const hinweis = (html) => `<p class="hinweis">${html}</p>`;
+export const leer = (text) => `<p class="leer">${esc(text)}</p>`;
+
+export const herz = (no, name, an) => (no ? `<button class="herz" data-tu="herz" data-wert="${esc(no)}" data-name="${esc(name)}" aria-pressed="${an}" aria-label="${esc(name)} ${an ? "ist gemerkt" : "merken"}">${HERZ}</button>` : "");
+
+/** Produkt p = { ziel, bild, name, art, preis, ab, vorher, rabatt, fakten (HTML), no, neu } */
+const kosten = (p) => `${p.ab ? "<small>ab</small> " : ""}${preis(p.preis)}`;
+const nachlass = (p) => `${p.vorher > p.preis ? `<s>${euro(p.vorher)}</s>` : ""}${p.rabatt ? ` <b class="gut">−${p.rabatt} %</b>` : ""}`;
+const foto = (p, groesse) => (p.bild ? `<img src="${esc(p.bild)}?f=${groesse}" alt="" loading="lazy" decoding="async">` : "");
+const punkt = (p) => (p.neu ? '<i class="neu" title="neu seit deinem letzten Besuch"></i>' : "");
+const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(p.art)}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.fakten}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(p.art)}</span><span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+export const liste = (produkte, gemerkt, alsKacheln) => `<div class="${alsKacheln ? "kacheln" : "zeilen"}">${produkte.map((p) => (alsKacheln ? kachel : zeile)(p, gemerkt)).join("")}</div>`;
+export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button class="mehr" data-tu="mehr">${zahl(Math.min(schritt, gesamt - gezeigt))} weitere zeigen</button><p class="still">${zahl(gezeigt)} von ${zahl(gesamt)} gezeigt</p>` : "");
+
+/** Liste oder Kacheln: je Übersicht gemerkt, gemeinsam mit der bisherigen App */
+export const alsKacheln = (seite) => (lies(LS.view, {})[seite] || "kacheln") === "kacheln";
+export const darstellung = (seite) => reiter("ansicht", "Darstellung", [["liste", `${ZEILEN}<span>Liste</span>`], ["kacheln", `${KACHELN}<span>Kacheln</span>`]], alsKacheln(seite) ? "kacheln" : "liste");
+export const setzeDarstellung = (seite, wert) => merke(LS.view, { ...lies(LS.view, {}), [seite]: wert });
+
+/** Nur Teile neu zeichnen, die sich geändert haben: kein Sprung, Reihen bleiben an ihrer Stelle, der Fokus bleibt. */
+export function zeichne(wurzel, teile) {
+  const f = document.activeElement?.closest?.("[data-tu]"), merkmal = f && wurzel.contains(f) ? `[data-tu="${f.dataset.tu}"][data-wert="${CSS.escape(f.dataset.wert || "")}"]` : "";
+  for (const [k, html] of Object.entries(teile)) {
+    const el = $(`[data-teil="${k}"]`, wurzel);
+    if (!el || el._html === html) continue;
+    const r = $(".reihe", el), links = r?.scrollLeft;
+    el.innerHTML = el._html = html;
+    if (links) $(".reihe", el).scrollLeft = links;
+  }
+  if (merkmal && !wurzel.contains(document.activeElement)) $(merkmal, wurzel)?.focus({ preventScroll: true });
+}

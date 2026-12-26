@@ -1,0 +1,64 @@
+/* Neubau: fünf Schriftgrößen, eine Abstandsfolge (4 8 16 24), wenige Bausteine. Schwarz = Inhalt und gewählt, Blau = führt woanders hin, Grün = günstiger. */
+:root{--tinte:#111;--leise:#63666b;--linie:#e2e2e0;--flaeche:#f4f4f2;--blau:#0058a3;--gruen:#0a7d3b;--rot:#c8102e;--gelb:#ffdb00;
+  --s1:12px;--s2:14px;--s3:16px;--s4:20px;--s5:28px;--rand:max(16px,env(safe-area-inset-left,0px));color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:#fff;color:var(--tinte);font:var(--s2)/1.4 "Instrument Sans",Arial,sans-serif;font-variant-numeric:tabular-nums;-webkit-text-size-adjust:100%}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--tinte);z-index:9}
+button,input{font:inherit;color:inherit}button{background:none;border:0;padding:0;cursor:pointer}
+a{color:inherit;text-decoration:none}h1,p{margin:0}small{font-size:var(--s1);font-weight:400}s{color:var(--leise)}
+svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+:focus-visible{outline:2px solid var(--blau);outline-offset:2px}
+.gut{color:var(--gruen);font-weight:600}.still{color:var(--leise);padding:8px 0}
+#kopf,#seite{max-width:1440px;margin:auto;padding-inline:var(--rand)}#kopf{padding-top:env(safe-area-inset-top,0px)}#seite{padding-bottom:72px}
+
+/* Kopf: am Handy zwei Zeilen, alle Bereiche ohne Wischen sichtbar */
+.kopf{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--tinte)}
+.marke{display:flex;align-items:center;gap:8px;font-weight:700;font-size:var(--s3);height:48px;white-space:nowrap}.marke small{color:var(--leise)}
+.kopf nav{grid-column:1/-1;grid-row:2;display:flex;justify-content:space-between;gap:8px}
+.kopf nav a{font-size:var(--s2);font-weight:500;color:var(--leise);padding:8px 0;border-bottom:3px solid transparent;margin-bottom:-1px}.kopf nav a[aria-current]{color:var(--tinte);font-weight:700;border-color:var(--tinte)}
+.dienste{display:flex}.dienste a{position:relative;width:44px;height:44px;display:grid;place-items:center}.dienste a:last-child{margin-right:-11px}
+.dienste i{position:absolute;top:4px;right:2px;background:var(--rot);color:#fff;font:700 var(--s1)/18px inherit;font-family:inherit;min-width:18px;text-align:center;border-radius:9px;padding:0 4px}
+
+.titel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:16px;align-items:center;padding:16px 0 8px}
+h1{font-size:var(--s5);line-height:1.05;letter-spacing:-.03em}.titel p{color:var(--leise);font-size:var(--s1)}
+.suche{display:flex;align-items:center;gap:8px;background:var(--flaeche);border-radius:22px;height:44px;padding:0 16px 0 12px}.suche svg{flex:none;color:var(--leise)}
+.suche:focus-within{outline:2px solid var(--tinte)}.suche input{flex:1;width:100%;border:0;background:none;outline:0;font-size:var(--s3)}
+
+/* Auswahlreihe: überall dieselbe. linie = Märkte, senkrecht = Kategorien am Rechner */
+.reihe{display:flex;gap:8px;overflow-x:auto;scrollbar-width:none;margin-inline:calc(var(--rand)*-1);padding:4px var(--rand)}
+.reihe button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;background:var(--flaeche);white-space:nowrap}.reihe small{color:var(--leise)}
+.reihe button[aria-pressed=true]{background:var(--tinte);color:#fff;font-weight:600}.reihe button[aria-pressed=true] small{color:#d0d0d0}
+.reihe>i{flex:none;width:1px;background:var(--linie);margin:8px 0}
+.reihe.linie{gap:20px;padding-block:0}.reihe.linie button{background:none;border-radius:0;padding:0;min-height:40px;color:var(--leise);border-bottom:2px solid transparent}
+.reihe.linie button[aria-pressed=true]{color:var(--tinte);border-color:var(--tinte)}.reihe.linie button[aria-pressed=true] small{color:var(--leise)}
+.leiste{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--linie);margin-top:4px}
+.reiter{display:flex;gap:14px}.reiter button{min-height:44px;color:var(--leise);white-space:nowrap}.reiter button[aria-pressed=true]{color:var(--tinte);font-weight:700}
+@media(min-width:700px){.reiter svg{display:none}}@media(max-width:699px){.reiter svg+span{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}.reiter button:has(svg){position:relative;width:32px;display:grid;place-items:center}.leiste .reiter:last-child{gap:4px;margin-right:-5px}}
+.merken{color:var(--leise);padding:0 0 12px}.merken button,.merken a,.hinweis a{color:var(--blau);font-weight:600}
+.hinweis{background:#fff6bf;padding:8px 12px;margin:4px 0}.leer{padding:48px 0;color:var(--leise);font-size:var(--s3)}
+.mehr{display:block;width:100%;max-width:360px;margin:24px auto 0;min-height:48px;border:1px solid var(--tinte);border-radius:24px;font-weight:600}.mehr+p{text-align:center}
+
+/* Produkte */
+article{position:relative}article a{display:block}.foto{display:grid;place-items:center;background:var(--flaeche)}.foto img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
+.name{font-weight:700}.preis{font-size:var(--s4);font-weight:700;letter-spacing:-.02em;white-space:nowrap}.preis sup{font-size:.6em;vertical-align:.55em}.preis small{margin-left:1px;font-weight:700}
+.fakten{color:var(--leise)}.fakten b{color:var(--tinte);font-weight:600}.neu{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gelb);box-shadow:0 0 0 1px var(--tinte);margin-right:6px}
+.herz{position:absolute;display:grid;place-items:center;width:44px;height:44px;color:#8b8e92}.herz[aria-pressed=true]{color:var(--rot)}.herz[aria-pressed=true] path{fill:currentColor}
+.kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:24px 12px}
+.kacheln .foto{aspect-ratio:1;padding:12px;margin-bottom:8px}.kacheln :is(.name,.art,.fakten){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kacheln .kosten{display:block;white-space:nowrap}.kacheln .herz{top:0;right:0}
+.zeilen article{border-bottom:1px solid var(--linie);padding-right:40px}.zeilen a{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}
+.zeilen .foto{width:64px;height:64px;padding:4px}.zeilen .text>span{display:block}.zeilen .fakten{font-size:var(--s1)}.zeilen .kosten{text-align:right}.zeilen .kosten span:last-child{display:block;font-size:var(--s1)}.zeilen .kosten .preis{font-size:var(--s3)}
+.zeilen .herz{right:-11px;top:calc(50% - 22px)}
+
+#meldungen{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;justify-items:center;pointer-events:none;z-index:8}#meldungen div{background:var(--tinte);color:#fff;padding:12px 16px;border-radius:8px;max-width:480px}
+.zugang{max-width:320px;margin:20vh auto 0;display:grid;gap:12px}.zugang input{height:48px;border:1px solid var(--tinte);padding:0 12px;font-size:var(--s3)}.zugang button{height:48px;background:var(--tinte);color:#fff;font-weight:600}
+
+@media(hover:hover){article a:hover .name{text-decoration:underline}.reihe button:hover{color:var(--tinte)}.reihe:not(.linie) button:not([aria-pressed=true]):hover{background:var(--linie)}.reiter button:hover{color:var(--tinte)}}
+@media(max-width:699px){.titel{grid-template-columns:minmax(0,auto) minmax(150px,1fr)}.titel p span{display:none}}
+@media(min-width:1000px){
+  .kopf{grid-template-columns:auto 1fr auto;gap:40px}.kopf nav{grid-column:2;grid-row:1;justify-content:flex-start;gap:28px;align-self:stretch}.kopf nav a{font-size:var(--s3);display:grid;align-items:center}.marke{height:56px}
+  .titel{grid-template-columns:1fr 360px;padding-top:24px}.titel p{font-size:var(--s2)}
+  .spalten{display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;margin-top:12px}.spalten>aside{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
+  .reihe.senkrecht{flex-direction:column;gap:0;margin:0;padding:0}.reihe.senkrecht button{display:flex;justify-content:space-between;align-items:center;background:none;border-radius:4px;padding:0 10px;min-height:34px;text-align:left;gap:8px}.reihe.senkrecht button[aria-pressed=true]{background:var(--tinte)}
+  .spalten>div .reihe{flex-wrap:wrap;margin:0;padding:0 0 4px}.reihe.linie{flex-wrap:nowrap;border-bottom:1px solid var(--linie)}
+  .kacheln{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 20px}.zeilen .fakten,.zeilen .kosten span:last-child{font-size:var(--s2)}
+}

@@ -26,14 +26,17 @@ rm -rf out/pub && mkdir -p out/pub
 cp docs/index.html docs/app.js docs/core.js docs/styles.css docs/alt.html docs/app-alt.js docs/styles-alt.css docs/neu.html docs/app-neu.js docs/styles-neu.css docs/entwurf.html docs/app-entwurf.js docs/styles-entwurf.css docs/bookmarklet.src.js out/pub/
 cp docs/manifest.webmanifest docs/sw.js docs/map.json out/pub/
 cp -r docs/icons out/pub/icons
+cp docs/neubau.html out/pub/ && cp -r docs/n out/pub/n          # Neubau, Seite für Seite neben der bisherigen App
 touch out/pub/.nojekyll
 # Jede Veröffentlichung bekommt eine eigene Versionsmarke, damit Browser nie eine alte App aus dem Zwischenspeicher nehmen
 V="$(git rev-parse --short HEAD 2>/dev/null || date +%s)"
-for f in out/pub/index.html out/pub/alt.html out/pub/neu.html out/pub/entwurf.html; do
+for f in out/pub/index.html out/pub/alt.html out/pub/neu.html out/pub/entwurf.html out/pub/neubau.html; do
   sed -i -E "s#(src|href)=\"(app|app-alt|app-neu|app-entwurf|core)\.js\"#\1=\"\2.js?v=$V\"#g; s#href=\"(styles|styles-alt|styles-neu|styles-entwurf)\.css\"#href=\"\1.css?v=$V\"#g" "$f"
+  sed -i -E "s#(src|href)=\"n/(app\.js|stil\.css)\"#\1=\"n/\2?v=$V\"#g" "$f"
   # Icons und Manifest ebenfalls mit Versionsmarke (sonst zeigt der Browser alte Icons)
   sed -i -E "s#href=\"(icons/[^\"?]+|manifest\.webmanifest)\"#href=\"\1?v=$V\"#g" "$f"
 done
+sed -i -E "s#from \"\./([a-z]+)\.js\"#from \"./\1.js?v=$V\"#g" out/pub/n/*.js      # alle Module derselben Version
 sed -i -E "s#\"src\": \"(icons/[^\"?]+)\"#\"src\": \"\1?v=$V\"#g" out/pub/manifest.webmanifest
 [ -d "$fresh/d" ] && cp -r "$fresh/d" out/pub/d
 [ -d "$fresh/k" ] && cp -r "$fresh/k" out/pub/k
@@ -53,7 +56,7 @@ fi
 # Verzeichnis aller Datendateien: Grundlage fuer das Komplett-Backup in der App (nur Dateinamen, Inhalte bleiben verschluesselt)
 ( cd out/pub && find d k -type f -name '*.bin' 2>/dev/null | sort | python3 -c 'import sys,json;print(json.dumps({"files":[l.strip() for l in sys.stdin if l.strip()]}))' > files.json ) || true
 # Schutz: keine Datendatei darf verschwinden, und der Bestand darf nicht einbrechen
-if [ ! -s out/pub/index.html ] || [ ! -s out/pub/app.js ] || [ ! -s out/pub/core.js ] || [ ! -s out/pub/styles.css ]; then echo "::error::Abbruch: App-Dateien unvollständig."; return 3; fi
+if [ ! -s out/pub/index.html ] || [ ! -s out/pub/app.js ] || [ ! -s out/pub/core.js ] || [ ! -s out/pub/styles.css ] || [ ! -s out/pub/neubau.html ] || [ ! -s out/pub/n/app.js ]; then echo "::error::Abbruch: App-Dateien unvollständig."; return 3; fi
 for sub in d k; do
   [ -d "$fresh/$sub" ] || continue
   weg="$(comm -23 <(cd "$fresh/$sub" && ls | sort) <(cd "out/pub/$sub" 2>/dev/null && ls | sort))"

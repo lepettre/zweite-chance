@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.88";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.89";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -416,6 +416,7 @@
       { k: "rabatt", g: "Preis", l: "Rabatt", all: "alle", pre: "mit", t: "single", opts: [["30", "mind. 30 % Rabatt"], ["40", "mind. 40 % Rabatt"], ["50", "mind. 50 % Rabatt"]], test: (o, v) => (o.disc ?? 0) >= +v },
       { k: "seit", g: "Zeit", l: "Eingestellt", all: "jederzeit", pre: "eingestellt", t: "single", opts: [["1", "heute"], ["3", "in den letzten 3 Tagen"], ["7", "in den letzten 7 Tagen"], ["30", "in den letzten 30 Tagen"]], test: (o, v) => !o.base && o.age < +v },
       { k: "des", g: "Was", l: "Designer", pre: "von", need: "F", t: "multi", get: (o) => (o.art ? S.facets.ppl.get(o.art.id) || (S.facets.by.has(o.art.id) ? ["ohne Namen (IKEA of Sweden)"] : ["noch unbekannt"]) : ["noch unbekannt"]), ord: (a, b) => ((a.startsWith("ohne") || a.startsWith("noch")) - (b.startsWith("ohne") || b.startsWith("noch"))) || ZC.sortByLast(a, b), search: true },
+      { k: "hfb", hide: 1, l: "Kategorie", t: "multi", get: (o) => [(o.art?.hfb || (S.intl && o.art && S.intl.pos.has(o.art.id) ? hfbAt(S.intl.pos.get(o.art.id)) : "")) || "ohne"], lab: (h) => (h === "ohne" ? "Ohne Kategorie" : hfbLbl(h)) },   // aus Suchen des Neubaus
       { k: "besuch", g: "Zeit", l: "Neu seit letztem Besuch", t: "toggle", txt: "neu seit meinem letzten Besuch", test: (o) => isNewV(o) },
     ],
     sort: [
