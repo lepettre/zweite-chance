@@ -1,8 +1,8 @@
 // Neubau, Seite Sortiment: Deutschland, jedes andere Land, nur im Ausland, alles zusammen (Suche) und frühere Tage. Eine Liste, dieselben Filter.
 import { HEUTE, esc, zahl, anzahl, euro, fold, melde, tag } from "./basis.js";
 import { D, TECHNIK, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon } from "./daten.js";
-import { worte, ausAdresse, alsAdresse } from "./filter.js";
-import { kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, KLASSEN, RANG, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
+import { worte, jeName, ausAdresse, alsAdresse } from "./filter.js";
+import { EUROPA, kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, KLASSEN, RANG, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
 import { zuArtikel, zielVon, zuAngebot, inLaendern } from "./karten.js";
 import { suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
 
@@ -40,7 +40,7 @@ const alleOrte = () => ["de", "ausland", "alle", ...(D.laender?.countries || [])
 /* ---------- Was an einem Ort zur Wahl steht ---------- */
 const DE = [["", "Im Sortiment"], ["neu", "Neu"], ["gesenkt", "Preis gesenkt"], ["erhoeht", "Preis erhöht"], ["reduziert", "Reduziert"], ["letzte", "Letzte Chance"], ["weg", "Ausgelistet"], ["sets", "Sets"]];
 const TAG = [["", "Alle Änderungen"], ["neu", "Neue Produkte"], ["farbe", "Neue Farben und Größen"], ["gesenkt", "Preis gesenkt"], ["erhoeht", "Preis erhöht"], ["weg", "Ausgelistet"], ["bestand", "Ganzes Sortiment an diesem Tag"]];
-const AUSLAND = [["", "Nicht in Deutschland"], ["neu", "Zuletzt neu"], ...KLASSEN.map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)])];
+const AUSLAND = [["", "Nicht in Deutschland"], ["neu", "Zuletzt neu"], ["europa", "Neu in Europa"], ...KLASSEN.map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)])];
 const LAND = [["", "Alles"], ["neu", "Neu"], ["nurdort", "Nicht in Deutschland"], ["auchde", "Auch in Deutschland"], ["guenstiger", "Günstiger als in DE"], ["teurer", "Teurer als in DE"]];
 const ALLES = [["", "Alles"], ["neu", "Neu"], ["weg", "Nicht mehr erhältlich"]];
 const staendeHeute = (ort) => (ort === "de" ? DE : ort === "ausland" ? AUSLAND : ort === "alle" ? ALLES : LAND), staende = (ort) => (z.tag ? TAG : staendeHeute(ort));
@@ -54,7 +54,7 @@ const neuInDe = (w) => w.de && !!w.a.neuAm && w.a.neuAm >= vor(30);
 function passt(w, ort, s) {
   if (w.set) return ort === "de" && s === "sets" && w.de;
   if (ort === "de") return !w.a || s === "sets" ? false : s === "weg" ? w.a.weg : w.de && (!s || (s === "neu" ? neuInDe(w) : s === "gesenkt" ? kuerzlich(w, -1) : s === "erhoeht" ? kuerzlich(w, 1) : s === "reduziert" ? !!w.a.prev : !!w.a.last));
-  if (ort === "ausland") return !!w.p && !w.p.maerkte && (s === "neu" ? !!w.p.neuAm && w.p.klasse !== "ausfuehrung" : s ? w.p.klasse === s : w.p.klasse !== "ausfuehrung");
+  if (ort === "ausland") return !!w.p && !w.p.maerkte && (s === "neu" || s === "europa" ? !!w.p.neuAm && w.p.klasse !== "ausfuehrung" && (s === "neu" || w.p.neuIn.some((cc) => EUROPA.has(cc))) : s ? w.p.klasse === s : w.p.klasse !== "ausfuehrung");
   if (ort === "alle") return s === "weg" ? !w.de && !w.orte.size && !!w.a?.weg : (w.de || w.orte.size > 0 || !!w.angebot) && (!s || neuInDe(w) || !!w.p?.neuAm);
   if (!w.orte.has(ort)) return false;
   if (!s) return true;
@@ -119,7 +119,7 @@ function produkte(treffer) {
     return { e: es[Math.max(i, 0)], w, n: w.p && !fremd && !w.de && ort !== "de" ? w.p.ids.length : new Set(ws.map((x) => x.id)).size, preis, ab: preise.some((x) => x !== preis), am: ws.map(zeit).sort().pop() || "", v: fremd ? verhaeltnis(w, ort) : null, ausland: preise };
   });
   const S = { preis: (a, b) => (a.preis ?? 1e9) - (b.preis ?? 1e9), teuer: (a, b) => (b.preis ?? -1) - (a.preis ?? -1), name: (a, b) => a.w.name.localeCompare(b.w.name, "de") || a.w.art.localeCompare(b.w.art, "de"), bewertet: (a, b) => (b.w.a?.rcount || 0) - (a.w.a?.rcount || 0),
-    neu: (a, b) => (fremd && ["guenstiger", "teurer"].includes(z.stand) ? (z.stand === "teurer" ? -1 : 1) * ((a.v ?? 1) - (b.v ?? 1)) : 0) || (z.tag ? weite(b.e) - weite(a.e) : 0) || (ort === "ausland" && !z.stand ? RANG[a.w.p.klasse] - RANG[b.w.p.klasse] : 0) || b.am.localeCompare(a.am) || b.w.orte.size - a.w.orte.size };
+    neu: (a, b) => (fremd && ["guenstiger", "teurer"].includes(z.stand) ? (z.stand === "teurer" ? -1 : 1) * ((a.v ?? 1) - (b.v ?? 1)) : 0) || (z.tag ? weite(b.e) - weite(a.e) : 0) || (ort === "ausland" && ["", "neu", "europa"].includes(z.stand) ? RANG[a.w.p.klasse] - RANG[b.w.p.klasse] : 0) || b.am.localeCompare(a.am) || b.w.orte.size - a.w.orte.size };
   return l.sort(S[z.sort] || S.neu);
 }
 const weite = (e) => (e.was === "neu" ? 3 : e.was === "farbe" ? 2 : e.von ? Math.min(1.9, Math.abs(e.preis / e.von - 1)) : 0);
@@ -144,6 +144,11 @@ function karte(x) {
   return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · ") };
 }
 
+/** Dieselbe Auswahl für die Startseite: gleiche Zahl, gleiche Reihenfolge wie nach dem Antippen */
+export function vorschau(auswahl, k) {
+  const vorher = z; z = { ...VORGABE, ...auswahl };
+  try { const l = produkte(alleWaren().filter((w) => passt(w, z.ort, z.stand))); return { n: l.length, karten: jeName(l, (x) => x.w.name, k).map(karte), ziel: adresse() }; } finally { z = vorher; }
+}
 const katFolge = einmal(() => { const m = new Map(); for (const w of alleWaren()) if (w.kat) m.set(w.kat, (m.get(w.kat) || 0) + 1); return [...m].sort((a, b) => b[1] - a[1]).map(([k]) => k); });
 export function teile() {
   const { treffer, Z } = auswerten(), l = produkte(treffer), fremd = z.ort.length === 2 && z.ort !== "de", c = fremd && D.laender.countries.find((x) => x.cc === z.ort);

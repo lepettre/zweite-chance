@@ -1,13 +1,14 @@
 // Neubau, Seite Fundgrube. Alle Filter stehen direkt auf der Seite, jede Zahl sagt vorher, wie viele Produkte übrig bleiben.
 import { LS, esc, anzahl, vorTagen, zeitpunkt, merke, melde } from "./basis.js";
 import { D, meine, marktName, entfernung, standort, veraltet, herzen, speichereRegeln, neueId, TECHNIK } from "./daten.js";
-import { auswerten } from "./filter.js";
+import { auswerten, jeName } from "./filter.js";
 import { KATEGORIE, kategorieName } from "./waren.js";
-import { treffer as trefferZu, nameVon, verstanden } from "./auftraege.js";
+import { treffer as trefferZu, nameVon, verstanden, alleTreffer } from "./auftraege.js";
+import { zuArtikel, zuNummer, zuAngebot } from "./karten.js";
 import { ALT, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Fundgrube";
-const OHNE = "ohne";
+const OHNE = "ohne", ALLE = { alle: true };
 const merkmalTrifft = (o, v) => (v === "neu" ? o.alter !== null && o.alter < 3 : v === "rabatt" ? (o.rabatt ?? 0) >= 50 : o.weg);
 const SORTIERUNG = [["neu", "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["rabatt", "Rabatt"], ["nah", "Nähe"]];
 const SCHRITT = innerWidth < 700 ? 40 : 120;
@@ -30,8 +31,7 @@ export function produkte(treffer, sort) {
 }
 function karte({ os, o }) {
   const eigene = meine(), orte = [...new Set(os.map((x) => x.markt))].sort((x, y) => eigene.includes(y) - eigene.includes(x)), mehrere = new Set(os.map((x) => x.no)).size > 1;
-  const pfad = os.length === 1 ? `angebot?id=${encodeURIComponent(o.id)}` : mehrere && o.a ? `artikel?id=${encodeURIComponent(o.a.id)}` : `produkt?art=${encodeURIComponent(o.no)}`;
-  return { ziel: ALT(pfad), bild: o.bild, name: o.name, art: o.art, preis: o.preis, ab: os.some((x) => x.preis !== o.preis), vorher: o.vorher, rabatt: o.rabatt, no: o.no, neu: os.some((x) => x.neuFuerMich),
+  return { ziel: os.length === 1 ? zuAngebot(o.id) : mehrere && o.a ? zuArtikel(o.a.id) : zuNummer(o.no), bild: o.bild, name: o.name, art: o.art, preis: o.preis, ab: os.some((x) => x.preis !== o.preis), vorher: o.vorher, rabatt: o.rabatt, no: o.no, neu: os.some((x) => x.neuFuerMich),
     fakten: `${os.length > 1 ? `<b>${os.length} Angebote</b> · ` : ""}${esc(orte.slice(0, 2).map(marktName).join(", "))}${orte.length > 2 ? ` und ${orte.length - 2} weitere` : ""}`,
     dazu: os.length === 1 ? [o.zustand, o.alter === null ? "" : vorTagen(o.alter)].filter(Boolean).join(" · ") : "" };
 }
@@ -55,7 +55,7 @@ export const geruest = () => `<div class="titel"><div><h1>Fundgrube</h1><p data-
 
 let katFolge;
 export function teile() {
-  const auftrag = z.auftrag && D.regeln.find((r) => r.id === z.auftrag && verstanden(r)), { treffer, n, werte } = auswerten(auftrag ? trefferZu(auftrag) : D.angebote, z, AUSWAHL, (o) => o.produkt), alle = produkte(treffer, z.sort), eigene = meine();
+  const auftrag = z.auftrag === "alle" ? ALLE : z.auftrag && D.regeln.find((r) => r.id === z.auftrag && verstanden(r)), { treffer, n, werte } = auswerten(auftrag ? (auftrag === ALLE ? alleTreffer() : trefferZu(auftrag)) : D.angebote, z, AUSWAHL, (o) => o.produkt), alle = produkte(treffer, z.sort), eigene = meine();
   if (!auftrag) z.auftrag = "";
   const wahl = (k, wert, text, rest = {}) => ({ wert, text, n: n(k, wert), an: z[k] === wert, ...rest });
   const nachName = (x, y) => marktName(x).localeCompare(marktName(y), "de"), andere = [...new Set((D.meta.stores || []).map((m) => m.id))].filter((id) => !eigene.includes(id)).sort(nachName);
@@ -65,7 +65,7 @@ export function teile() {
   return {
     summe: `${anzahl(alle.length, "Produkt", "Produkte")}<span>, ${anzahl(treffer.length, "Angebot", "Angebote")}</span>`,
     hinweise: [D.dienst.ok ? "" : hinweis(`${esc(D.dienst.fehler)} Herzen und Suchen lassen sich gerade nicht ändern.`), D.luecken.length ? hinweis(`Nicht geladen: ${esc(D.luecken.join(", "))}. Kategorien oder Namen können fehlen.`) : "",
-      ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), auftrag ? `<p class="merken">Suchauftrag „${esc(nameVon(auftrag))}“ <button data-tu="auftrag">aufheben</button></p>` : "", eigene.length ? "" : hinweis(`<a href="${ALT("einstellungen")}">Meine Märkte festlegen</a>`)].join(""),
+      ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), auftrag ? `<p class="merken">${auftrag === ALLE ? "Treffer zu deiner Merkliste" : `Suchauftrag „${esc(nameVon(auftrag))}“`} <button data-tu="auftrag">aufheben</button></p>` : "", eigene.length ? "" : hinweis(`<a href="${ALT("einstellungen")}">Meine Märkte festlegen</a>`)].join(""),
     markt: reihe("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : [])], andere.map((id) => wahl("markt", id, marktName(id)))], "linie"),
     kat: reihe("kat", "Kategorie", [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...katFolge.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], "senkrecht"),
     merkmal: reihe("merkmal", "Merkmale", [
@@ -77,6 +77,12 @@ export function teile() {
     liste: alle.length ? liste(alle.slice(0, gezeigt).map(karte), herzen(), alsKacheln("fund")) : leer("Dazu gibt es gerade nichts. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, alle.length), alle.length, SCHRITT),
   };
+}
+
+/** Dieselbe Auswahl für die Startseite */
+export function vorschau(auswahl, k) {
+  const vorher = z; z = { markt: meine().length ? "meine" : "alle", sort: "neu", ...auswahl };
+  try { const t = auswerten(z.auftrag ? alleTreffer() : D.angebote, z, AUSWAHL, (o) => o.produkt).treffer, l = produkte(t, z.sort); return { n: l.length, treffer: t, karten: jeName(l, (x) => x.o.name, k).map(karte), ziel: adresse() }; } finally { z = vorher; }
 }
 
 /* ---------- Als Suche merken: Telegram kennt nur Suchwort, Markt, Zustand und Rabatt ---------- */

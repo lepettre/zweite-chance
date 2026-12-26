@@ -18,7 +18,7 @@ const zahl = (t) => +String(t).replace(/\D/g, "");
       if (q.method() === "PUT") { const n = q.postDataJSON().rules; if (n.length < echt.length && q.headers()["x-confirm-delete"] !== "2") return r.fulfill({ status: 409, headers: kopf, body: "{}" }); puts++; echt = n; setTimeout(() => { sichtbar = n; }, dauer); return r.fulfill({ status: 200, headers: kopf, contentType: "application/json", body: '{"ok":true}' }); }
       return r.fulfill({ status: 200, headers: kopf, contentType: "application/json", body: JSON.stringify(q.url().includes("history") ? [] : { rules: sichtbar, groups: { Nord: ["146"] } }) }); });
     await p.route(/ikea\.com/, (r) => r.abort());
-    await p.goto(`${wo}/neubau.html`); await p.fill(".zugang input", "falsch"); await p.click(".zugang button"); await p.waitForFunction(() => /stimmt nicht/.test(document.querySelector(".zugang p")?.textContent), null, { timeout: 15000 }).catch(() => say("falsches Passwort nicht gemeldet"));
+    await p.goto(`${wo}/neubau.html#/fundgrube`); await p.fill(".zugang input", "falsch"); await p.click(".zugang button"); await p.waitForFunction(() => /stimmt nicht/.test(document.querySelector(".zugang p")?.textContent), null, { timeout: 15000 }).catch(() => say("falsches Passwort nicht gemeldet"));
     await p.fill(".zugang input", process.env.ZC_PASSWORD); await p.click(".zugang button"); await p.waitForSelector("article", { timeout: 40000 });
     const breite = async (wann) => { const r = await p.evaluate(() => [document.documentElement.scrollWidth, document.body.innerText]); if (r[0] > w) say(`zu breit bei ${wann}: ${r[0]}`); if (/\bundefined\b|\bNaN\b|\[object /.test(r[1])) say(`undefined/NaN bei ${wann}`); };
     const summe = () => p.evaluate(() => document.querySelector("[data-teil=summe]").textContent), tippe = (tu, wert) => p.evaluate(async ([t, v]) => { const a = performance.now(); document.querySelector(`[data-tu="${t}"][data-wert="${CSS.escape(v)}"]`).click(); await new Promise((r) => setTimeout(r)); return performance.now() - a; }, [tu, wert]);
@@ -51,7 +51,7 @@ const zahl = (t) => +String(t).replace(/\D/g, "");
 
     // Zurück aus der bisherigen App
     await tippe("kat", "Decoration"); await tippe("markt", "alle"); await p.click('[data-tu="mehr"]').catch(() => say("mehr fehlt")); const vor = await p.locator("article").count(); await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY);
-    await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate((a) => a.click()); await p.waitForSelector(".back", { timeout: 40000 }); await p.click(".back"); await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
+    await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate((a) => a.click()); await p.waitForSelector(".zurueck", { timeout: 40000 }); await p.click(".zurueck"); await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
     const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=Decoration/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()}`);
 
     // Abgleich mit der bisherigen App: dieselben Angebote, dieselben Produkte

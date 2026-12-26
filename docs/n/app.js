@@ -2,25 +2,27 @@
 import { $, ZC, LS, esc, merke, lies, melde, doppeltBestaetigt } from "./basis.js";
 import { D, FalschesPasswort, anmelden, schonAngemeldet, ladeAlles, gibtNeues, ladeProtokoll, neueNachrichten, herzRegeln, speichereRegeln, neueId, gesichertesFoto } from "./daten.js";
 import { kopf, zeichne } from "./bausteine.js";
+import * as start from "./start.js";
 import * as fundgrube from "./fundgrube.js";
 import * as merkliste from "./merkliste.js";
 import * as sortiment from "./sortiment.js";
+import * as analyse from "./analyse.js";
+import * as artikel from "./artikel.js";
 
-export const VERSION = "2.90";
-const SEITEN = { fundgrube, merkliste, sortiment }, STAND = "zc.n.stand";
+export const VERSION = "2.91";
+const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
-const zeigeKopf = () => { const h = kopf(bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
-const zeige = () => zeichne($("#seite"), seite.teile());
+const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
+const zeige = () => { zeichne($("#seite"), seite.teile()); document.title = `${seite.titel} · Överblick`; };
 const staende = () => { try { return JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { return {}; } };
 const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ ...staende(), [seite.adresse()]: { y: scrollY, gezeigt: seite.lage() } })); } catch { /* privater Modus */ } };
 function oeffne(zurueck) {
   const [name, frage] = location.hash.replace(/^#\/?/, "").split("?");
-  bereich = SEITEN[name] ? name : "fundgrube"; seite = SEITEN[bereich];
+  bereich = SEITEN[name] ? name : "start"; seite = SEITEN[bereich];
   const hier = zurueck && staende()[location.hash];
   seite.oeffne(new URLSearchParams(frage || ""), hier ? hier.gezeigt : 0);
   $("#seite").innerHTML = seite.geruest(); zeigeKopf(); zeige();
-  document.title = `${seite.titel} · Überblick`;
   history.replaceState(null, "", seite.adresse());
   scrollTo(0, hier ? hier.y : 0);
   for (const b of document.querySelectorAll('.reihe [aria-pressed="true"]')) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - 16; }   // Gewähltes sichtbar
@@ -47,7 +49,11 @@ document.addEventListener("submit", async (e) => {
 });
 document.addEventListener("nachgeladen", () => { if (seite) { zeigeKopf(); zeige(); } });      // eine Seite hat Daten nachgeladen
 let warte;
-document.addEventListener("input", (e) => { if (!e.target.matches("[data-suche]")) return; clearTimeout(warte); warte = setTimeout(() => { seite.suche(e.target.value); history.replaceState(null, "", seite.adresse()); zeige(); }, 120); });
+document.addEventListener("input", (e) => { if (!e.target.matches("[data-suche]")) return; clearTimeout(warte); warte = setTimeout(() => {
+  const text = e.target.value, ziel = seite.suche(text);
+  if (!ziel) { history.replaceState(null, "", seite.adresse()); zeige(); return; }
+  merkeStand(); history.pushState(null, "", ziel); oeffne(false); const f = $("[data-suche]"); f.focus(); f.value = text; f.setSelectionRange(text.length, text.length);      // Suche der Startseite geht im Sortiment weiter
+}, 120); });
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) e.target.blur(); });
 document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht mehr da: gesichertes Foto, sonst leere Fläche
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;

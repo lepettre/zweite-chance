@@ -11,9 +11,9 @@ const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="
 
 /** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
 export const ALT = (pfad) => `index.html#/${pfad}`;
-const BEREICHE = [["start", "Start", ALT("start")], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["analyse", "Analyse", ALT("analyse")]];
+const BEREICHE = [["start", "Start", "#/start"], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["analyse", "Analyse", "#/analyse"]];
 export function kopf(aktiv, version, neu = 0) {
-  return `<div class="kopf"><a class="marke" href="${ALT("start")}"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
+  return `<div class="kopf"><a class="marke" href="#/start"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
     <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
     <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="${ALT("einstellungen")}" aria-label="Einstellungen">${RAD}</a></div></div>`;
 }
@@ -52,15 +52,18 @@ export const alsKacheln = (seite) => (lies(LS.view, {})[seite] || "kacheln") ===
 export const darstellung = (seite) => reiter("ansicht", "Darstellung", [["liste", `${ZEILEN}<span>Liste</span>`], ["kacheln", `${KACHELN}<span>Kacheln</span>`]], alsKacheln(seite) ? "kacheln" : "liste");
 export const setzeDarstellung = (seite, wert) => merke(LS.view, { ...lies(LS.view, {}), [seite]: wert });
 
+/** Abschnitt mit Überschrift, Trefferzahl, Verweis auf genau diese Auswahl und einer Reihe Kacheln zum Wischen */
+export const abschnitt = (titel, unter, n, ziel, karten, gemerkt, dazu = "") => `<section class="abschnitt"><a class="titelzeile" href="${esc(ziel)}"><h2>${esc(titel)}</h2><b>${zahl(n)}</b><span>${esc(unter)}</span><em>alle ansehen</em></a>${dazu}${karten.length ? `<div class="band">${liste(karten, gemerkt, true)}</div>` : `<p class="still">Gerade nichts.</p>`}</section>`;
+
 /** Nur Teile neu zeichnen, die sich geändert haben: kein Sprung, Reihen bleiben an ihrer Stelle, der Fokus bleibt. */
 export function zeichne(wurzel, teile) {
   const f = document.activeElement?.closest?.("[data-tu]"), merkmal = f && wurzel.contains(f) ? `[data-tu="${f.dataset.tu}"][data-wert="${CSS.escape(f.dataset.wert || "")}"]` : "";
   for (const [k, html] of Object.entries(teile)) {
     const el = $(`[data-teil="${k}"]`, wurzel);
     if (!el || el._html === html) continue;
-    const links = [...el.querySelectorAll(".reihe")].map((r) => r.scrollLeft);
+    const links = [...el.querySelectorAll(".reihe,.band")].map((r) => r.scrollLeft);
     el.innerHTML = el._html = html;
-    el.querySelectorAll(".reihe").forEach((r, i) => { if (links[i]) r.scrollLeft = links[i]; });
+    el.querySelectorAll(".reihe,.band").forEach((r, i) => { if (links[i]) r.scrollLeft = links[i]; });
   }
   if (merkmal && !wurzel.contains(document.activeElement)) $(merkmal, wurzel)?.focus({ preventScroll: true });
 }

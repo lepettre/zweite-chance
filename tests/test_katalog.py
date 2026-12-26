@@ -312,7 +312,7 @@ class TestLaender(unittest.TestCase):
         self.l.category_ids = lambda cc, lang: ["c1"]
         self.l.fetch_category = lambda cc, lang, key: page
         self.l.ecb_rates = lambda: {"DKK": 7.46}
-        self.l.worldbank = lambda ccs, old: {"de": {"gdp": 70000.0, "ppp": 0.7}}
+        self.addCleanup(setattr, self.l, "worldbank", self.l.worldbank); self.l.worldbank = lambda ccs, old: {"de": {"gdp": 70000.0, "ppp": 0.7}}
         self.l.api.pause = lambda: None
 
     def tearDown(self):

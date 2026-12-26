@@ -3,7 +3,7 @@ import { ZC, HEUTE, esc, zahl, anzahl, fold, melde, zeitpunkt, tag, LS, lies, me
 import { D, TECHNIK, meine, marktName, herzen, herzRegeln, speichereRegeln, neueId, fuehrt, ladeArchiv, ladeProtokoll, fruehereStaende, frueherenStand } from "./daten.js";
 import { auswerten, ausAdresse, alsAdresse } from "./filter.js";
 import { ware, kategorieName, land, bildVon } from "./waren.js";
-import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, gefunden, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
+import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, alarme, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
 import { warenKarte, zielVon, zuAngebot, zuArtikel } from "./karten.js";
 import { suchfeld, reihe, reiter, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
 
@@ -44,7 +44,7 @@ function artikelTeile() {
   const markt = (id) => wahl("ort", `m:${id}`, id === "meine" ? "Meine Märkte" : marktName(id)), kats = [...new Set(alle.map((w) => w.kat))].filter(Boolean).sort((a, b) => kategorieName(a).localeCompare(kategorieName(b), "de"));
   return {
     summe: l.length < alle.length ? `${zahl(l.length)} von ${anzahl(alle.length, "Artikel", "Artikeln")}` : anzahl(alle.length, "Artikel", "Artikel"),
-    alarme: alarme(),
+    alarme: alarmreihe(alarme()),
     ort: reihe("ort", "Markt oder Land", [[wahl("ort", "", "Überall", { immer: true, n: n("wo", z.wo) }), ...(eigene.length > 1 ? [markt("meine")] : []), ...eigene.map(markt)], orte.filter((o) => o.startsWith("c:")).map((o) => wahl("ort", o, land(o.slice(2)))).sort(nach), orte.filter((o) => o.startsWith("m:") && o !== "m:meine" && !eigene.includes(o.slice(2))).map((o) => markt(o.slice(2))).sort(nach)], "linie"),
     kat: reihe("kat", "Kategorie", [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...kats.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], "senkrecht"),
     wahl: reihe("wahl", "Merkmale", [[["de", "In Deutschland"], ["ausland", "Nur im Ausland"], ["fund", "In der Fundgrube"], ["neu", "Neu"], ["weg", "Nicht mehr erhältlich"]].map(([w, t]) => ({ ...wahl("wo", w, t), wert: `wo|${w}` })), TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }))]),
@@ -53,8 +53,6 @@ function artikelTeile() {
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
   };
 }
-const alarme = () => alarmreihe(D.regeln.filter((r) => r.alarm).map((r) => { const g = gefunden(r.alarm.v), da = g.de + g.ausland + g.fund > 0;
-  return { id: r.id, name: r.alarm.v, da, ziel: `#/sortiment?ort=alle&q=${encodeURIComponent(r.alarm.v)}`, text: da ? `gefunden: ${[g.de && `${zahl(g.de)} im deutschen Sortiment`, g.ausland && `${zahl(g.ausland)} im Ausland`, g.fund && anzahl(g.fund, "Angebot in der Fundgrube", "Angebote in der Fundgrube")].filter(Boolean).join(", ")}` : `gibt es noch nicht, wartet seit ${datum(r.alarm.since || HEUTE)}` }; }).sort((a, b) => b.da - a.da));
 const datum = (t) => tag(t).split("-").reverse().join(".");
 
 /* ---------- Suchaufträge ---------- */

@@ -14,6 +14,8 @@ export function auswerten(liste, z, auswahl, schluessel) {
   }
   return { treffer, n: (k, v) => zahlen[k].get(v)?.size || 0, werte: (k) => [...zahlen[k].keys()] };
 }
+/** Die ersten k Einträge, jeder Name nur einmal: eine Vorschau zeigt Verschiedenes */
+export const jeName = (l, name, k) => { const da = new Set(), r = []; for (const x of l) { if (r.length === k) break; if (!da.has(name(x))) { da.add(name(x)); r.push(x); } } return r; };
 /** Zustand einer Seite <-> Adresse. vorgabe = { name: Standardwert } */
 export const ausAdresse = (p, vorgabe) => Object.fromEntries(Object.entries(vorgabe).map(([k, v]) => [k, p.get(k) || v]));
 export function alsAdresse(name, z, vorgabe) {

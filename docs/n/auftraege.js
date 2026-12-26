@@ -26,11 +26,17 @@ export function treffer(r, angebote = D.angebote) {
   if (r.ui) return angebote.filter((o) => filterTrifft(r.ui, o));
   const passt = ZC.compileRule({ ...r, enabled: true }); return angebote.filter((o) => passt(o.roh));
 }
+/** Angebote zu allen gemerkten Artikeln und eingeschalteten Suchen, jedes einmal */
+export const alleTreffer = () => [...new Set(D.regeln.filter((r) => !r.alarm && (istHerz(r) || r.enabled !== false)).flatMap((r) => treffer(r)))];
 /** Was es zu einem Namen schon gibt: in Deutschland, im Ausland, in der Fundgrube */
 export function gefunden(name) {
   const w = worte(name), ja = (t) => w.length > 0 && w.every((x) => t.includes(x));
   return { de: new Set([...D.artikel.values()].filter((a) => !a.huelle && !a.weg && !a.istSet && ja(suchtext(a))).map((a) => a.produkt)).size, ausland: auslandAlle().filter((p) => ja(suchtextAusland(p))).length, fund: D.angebote.filter((o) => ja(o.suche)).length };
 }
+
+/** Alarme mit Stand, Gefundene zuerst; überall dieselbe Reihe */
+export const alarme = () => D.regeln.filter((r) => r.alarm).map((r) => { const g = gefunden(r.alarm.v), da = g.de + g.ausland + g.fund > 0;
+  return { id: r.id, name: r.alarm.v, da, ziel: `#/sortiment?ort=alle&q=${encodeURIComponent(r.alarm.v)}`, text: da ? `gefunden: ${[g.de && `${g.de} im deutschen Sortiment`, g.ausland && `${g.ausland} im Ausland`, g.fund && `${g.fund} in der Fundgrube`].filter(Boolean).join(", ")}` : `gibt es noch nicht, wartet seit ${String(r.alarm.since || "").split("-").reverse().join(".")}` }; }).sort((a, b) => b.da - a.da);
 
 /* ---------- Nachrichten: was Telegram geschickt hat und was beim Ausfall des Hilfsdienstes fehlte ---------- */
 export const AUSFALL = ["2026-11-23T15:00:00Z", "2026-12-25T16:22:00Z"].map(Date.parse);

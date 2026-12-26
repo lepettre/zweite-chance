@@ -1,16 +1,14 @@
 // Neubau, Karten: macht aus Artikeln das, was liste() zeigt. Überall derselbe Aufbau und dasselbe Ziel; Deutschland geht vor.
 import { esc, euro, anzahl } from "./basis.js";
-import { ALT } from "./bausteine.js";
 import { land, zwillingArtikel, angebotsNach } from "./waren.js";
 
-export const zuArtikel = (id) => ALT(`artikel?id=${encodeURIComponent(id)}`);
-export const zuAusland = (id) => ALT(`ausland?id=${encodeURIComponent(id)}`);
-export const zuNummer = (no) => ALT(`produkt?art=${encodeURIComponent(no)}`);
-export const zuAngebot = (id) => ALT(`angebot?id=${encodeURIComponent(id)}`);
+export const zuArtikel = (id) => `#/artikel?id=${encodeURIComponent(id)}`;
+export const zuNummer = (no) => `#/artikel?no=${encodeURIComponent(no)}`;
+export const zuAngebot = (id) => `#/artikel?angebot=${encodeURIComponent(id)}`;
 export function zielVon(w) {
   if (w.a && !w.a.weg) return zuArtikel(w.a.id);
   const z = w.a ? null : zwillingArtikel(w.id);
-  return z ? zuArtikel(z.id) : w.a ? zuArtikel(w.a.id) : w.x ? zuAusland(w.id) : zuNummer(w.no);
+  return z ? zuArtikel(z.id) : w.a ? zuArtikel(w.a.id) : w.x ? zuArtikel(w.id) : zuNummer(w.no);
 }
 export const spanne = (e) => (!e.length ? "" : Math.min(...e) === Math.max(...e) ? euro(e[0]) : `${euro(Math.min(...e))} bis ${euro(Math.max(...e))}`);
 export const inLaendern = (cc) => (cc.length === 1 ? `nur in ${land(cc[0])}` : cc.length < 4 ? `nur in ${cc.map(land).join(", ")}` : `in ${cc.length} anderen Ländern`);
