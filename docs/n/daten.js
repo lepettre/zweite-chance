@@ -57,13 +57,14 @@ export function lesenSortiment(d) {
     a.set = a.teile.length > 1;                                    // „STOCKHOLM / TOSSBERG“ ist ein gemeinsames Angebot, keine Serie
     a.serien = [...new Set(a.teile.map((x) => x.replace(/\s*\b(19|20)\d\d\b\s*/, " ").trim()))];
     a.kollektionen = [...new Set(a.teile.filter((x) => /\b(19|20)\d\d\b/.test(x)))];
-    a.weg = a.status === "gone"; a.huelle = a.status === "stub"; a.istSet = a.type === "SPR";
+    a.weg = a.status === "gone"; a.nachgesehen = !a.cat;      // schon hier merken: fehlende Kategorien werden später ergänzt
+    a.huelle = a.status === "stub"; a.istSet = a.type === "SPR";
     return a;
   });
 }
 export const verlauf = (a) => (a._ph ||= a.ph ? JSON.parse(a.ph) : [[a.first_seen, a.price]]);
 export const letzteAenderung = (a) => { if (a._ch !== undefined) return a._ch; const p = verlauf(a), n = p.length; return (a._ch = n > 1 ? { am: tag(p[n - 1][0]), von: p[n - 2][1], auf: p[n - 1][1] } : null); };
-export const wegSeit = (a) => (a.weg ? (!a.cat && a.log && JSON.parse(a.log).filter((l) => l[1] === "gone").pop()?.[0]) || a.last_seen : null);
+export const wegSeit = (a) => (a.weg ? (a.nachgesehen && a.log && JSON.parse(a.log).filter((l) => l[1] === "gone").pop()?.[0]) || a.last_seen : null);
 // Neu ist nur, was nach dem letzten großen Nachholen (mindestens 500 Artikel an einem Tag) zum ersten Mal auftauchte
 function neuheitenBestimmen(liste, basis) {
   const m = new Map(); for (const a of liste) m.set(a.first_seen, (m.get(a.first_seen) || 0) + 1);

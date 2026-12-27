@@ -48,6 +48,10 @@ export function zwilling(id) {
 }
 export const zwillingArtikel = (id) => { const x = D.laender?.x?.[id]; return x?.[7] ? deutsch().genau.get(`${nameK(x[0])}|${x[7]}|${artK(x[8] || x[1])}`) || null : null; };
 const GERAET = /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i;
+/** Gleicher Name und gleicher Produktbereich gibt es in Deutschland: bei Technik fast immer nur anderer Stecker oder andere Spannung */
+export const hierVerwandt = (id) => { const x = D.laender?.x?.[id]; return !!x?.[7] && deutsch().bereich.has(`${nameK(x[0])}|${x[7]}`); };
+/** Elektrisches Küchengerät (Backofen, Mikrowelle …): fehlt bisher in „Elektro“ */
+export const geraet = (id) => kategorieZu(id) === "Kitchen & appliances" && GERAET.test(D.artikel.get(id)?.pa || D.laender?.x?.[id]?.[7] || "");
 export const KLASSEN = [["serie", "neue Serie"], ["einzel", "neues Einzelprodukt"], ["artikel", "neuer Artikel, Serie in DE"], ["farbe", "neue Farbe oder Größe"], ["ausfuehrung", "andere Ausführung, in DE erhältlich"]];
 export const RANG = Object.fromEntries(KLASSEN.map(([k], i) => [k, i]));
 /** Einordnung eines Artikels, den es unter dieser Nummer in Deutschland nicht gibt */

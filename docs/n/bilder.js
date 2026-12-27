@@ -20,3 +20,7 @@ export function verlaufsbild(preise, ende, angebote, ab) {
   const kurz = (s) => `${tag(s).slice(8, 10)}.${tag(s).slice(5, 7)}.`;
   return `<svg class="verlauf" viewBox="0 0 ${B} ${H}" role="img" aria-label="Preisverlauf seit ${kurz(ab)}">${angebote.map((o) => `<line class="fund" x1="${x(o.von).toFixed(1)}" x2="${Math.max(x(o.bis || HEUTE), x(o.von) + 4).toFixed(1)}" y1="${y(o.preis).toFixed(1)}" y2="${y(o.preis).toFixed(1)}"><title>${esc(o.name)}: ${euro(o.preis)}</title></line>`).join("")}<path d="${d}"/>${preise.map(([am, v], i) => (i === 0 || i > preise.length - 4 ? `<text x="${Math.min(x(i ? am : ab) + 2, B - 70).toFixed(1)}" y="${(y(v) + (i && v < preise[i - 1][1] ? 17 : -7)).toFixed(1)}">${euro(v)}</text>` : "")).join("")}<text class="achse" x="${L}" y="${H - 4}">${kurz(ab)}</text><text class="achse" x="${B - R}" y="${H - 4}" text-anchor="end">heute</text></svg>`;
 }
+/** Weg eines Produkts als Strecke: jede Station mit Tag, Ereignis und Namen. lang = untereinander */
+export function strecke(stationen, lang = false) {
+  return `<ol class="strecke${lang ? " lang" : ""}">${stationen.map((s) => `<li class="st-${s.art}${s.gut ? " st-gut" : ""}"><time>${s.am ? (s.am === HEUTE ? "heute" : `${s.am.slice(8, 10)}.${s.am.slice(5, 7)}.`) : "vorher"}</time><i></i><span><b>${s.titel}</b>${s.text ? ` <span>${s.text.replace(/(\d) €/g, "$1\u00a0€")}</span>` : ""}</span></li>`).join("")}</ol>`;
+}

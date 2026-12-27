@@ -7,10 +7,11 @@ import * as fundgrube from "./fundgrube.js";
 import * as merkliste from "./merkliste.js";
 import * as sortiment from "./sortiment.js";
 import * as analyse from "./analyse.js";
+import * as fuerdich from "./fuerdich.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.91";
-const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse }, STAND = "zc.n.stand";
+export const VERSION = "2.92";
+const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
 const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };

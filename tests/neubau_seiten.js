@@ -1,10 +1,10 @@
-// Prüfung aller Neubau-Seiten außer der Fundgrube (die prüft neubau_check.js): ZC_PASSWORD=... node tests/neubau_seiten.js <Ordner> [Bildanfang]
+// Prüfung aller Neubau-Seiten außer der Fundgrube (die prüft neubau_check.js): ZC_PASSWORD=... [TEIL=1/3] node tests/neubau_seiten.js <Ordner> [Bildanfang]; mit TEIL laufen die Ansichten aufgeteilt nebeneinander
 // 1. Bauordnung: Seiten nur aus Bausteinen, keine eigenen Farben und Schriftgrößen.  2. Jede Zahl an jeder Auswahl stimmt nach dem Antippen.
 // 3. Preis und Name sind richtig sortiert.  4. Merkliste: anlegen, ändern, schalten, entfernen, zurückholen verlieren nichts.  5. Zurück, Breite, Fehler.
 const http = require("http"), fs = require("fs"), path = require("path"), { chromium, devices } = require("playwright");
 const dir = path.resolve(process.argv[2] || "docs"), bild = process.argv[3], bad = [], info = [];
 { // Bauordnung: wer darf wen benutzen
-  const ebene = { basis: 0, start: 7, daten: 1, filter: 1, waren: 2, auftraege: 3, bausteine: 3, karten: 4, bilder: 4, app: 9 }, n = path.join(dir, "n");
+  const ebene = { basis: 0, start: 7, fuerdich: 7, daten: 1, filter: 1, waren: 2, auftraege: 3, weg: 3, bausteine: 3, karten: 4, bilder: 4, app: 9 }, n = path.join(dir, "n");
   for (const f of fs.readdirSync(n).filter((x) => x.endsWith(".js"))) { const t = fs.readFileSync(path.join(n, f), "utf8"), ich = f.slice(0, -3), e = ebene[ich] ?? 6;
     for (const [, z] of t.matchAll(/from "\.\/([a-z]+)\.js/g)) if ((ebene[z] ?? 6) >= e && !(e === 3 && z === "filter")) bad.push(`Bauordnung: ${ich} benutzt ${z}`);
     if (e === 6 && /style=|#[0-9a-f]{6}\b|font-size/i.test(t)) bad.push(`Bauordnung: ${ich} hat eigene Farben, Größen oder style=`); if (/\p{Extended_Pictographic}/u.test(t.replace(/[↑↓←→©®™]/g, ""))) bad.push(`Bauordnung: Emoji in ${ich}`); }
@@ -12,7 +12,8 @@ const dir = path.resolve(process.argv[2] || "docs"), bild = process.argv[3], bad
 }
 const TYP = { ".html": "text/html", ".js": "text/javascript", ".css": "text/css", ".json": "application/json", ".svg": "image/svg+xml" };
 const srv = http.createServer((q, r) => { const f = path.join(dir, decodeURIComponent(q.url.split("?")[0])); if (!f.startsWith(dir) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { r.writeHead(404); return r.end(); } r.writeHead(200, { "content-type": TYP[path.extname(f)] || "application/octet-stream" }); fs.createReadStream(f).pipe(r); });
-const SEITEN = ["#/merkliste", "#/merkliste?teil=auftraege", "#/merkliste?teil=nachrichten", "#/sortiment", "#/sortiment?ort=ausland", "#/sortiment?ort=alle&q=lampe", "#/sortiment?ort=jp", "#/sortiment?ort=at&stand=guenstiger", "#/sortiment?tag=neu", "#/sortiment?technik=Licht&stand=gesenkt", "#/analyse", "#/analyse?frage=preise", "#/analyse?frage=sortiment", "#/analyse?frage=fundgrube"];
+const SEITEN = ["#/merkliste", "#/merkliste?teil=auftraege", "#/merkliste?teil=nachrichten", "#/sortiment", "#/sortiment?ort=ausland", "#/sortiment?ort=alle&q=lampe", "#/sortiment?ort=jp", "#/sortiment?ort=at&stand=guenstiger", "#/sortiment?tag=neu", "#/sortiment?technik=Licht&stand=gesenkt", "#/fuerdich", "#/analyse", "#/analyse?frage=preise", "#/analyse?frage=sortiment", "#/analyse?frage=fundgrube"];
+const [TEIL, VON] = (process.env.TEIL || "1/1").split("/").map(Number);      // Ansichten aufgeteilt; alles Übrige läuft in Teil 1
 const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled: true, notify: false, article_numbers: ["806.224.51"] }, { id: "rmx3aaaaaaab", name: "VARMBLIXT 304.997.77", enabled: true, notify: true, article_numbers: ["304.997.77"] }, { id: "rmx3aaaaaaac", name: "Vappeby", enabled: true, keywords: ["vappeby"], stores: [] }, { id: "rmx3aaaaaaad", name: "Regal", enabled: true, keywords: ["regal"], stores: ["146"], exclude: ["einsatz"] }, { id: "rmx3aaaaaaae", name: "Alarm: LAMPA", enabled: true, notify: true, keywords: ["LAMPA"], alarm: { v: "LAMPA", since: "2026-12-16" } }, { id: "rmx3aaaaaaaf", name: "Lampen neu", enabled: true, notify: false, keywords: [], ui: { hfb: ["Lighting & Home electronics"], seit: "3" } }];
 (async () => {
   await new Promise((ok) => srv.listen(0, ok)); const wo = `http://localhost:${srv.address().port}`, b = await chromium.launch();
@@ -26,20 +27,21 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
     await p.route(/ikea\.com/, (r) => r.abort());
     await p.goto(`${wo}/neubau.html#/merkliste`); await p.fill(".zugang input", process.env.ZC_PASSWORD); await p.click(".zugang button"); await p.waitForSelector("[data-teil=liste] *", { timeout: 40000 }); await p.waitForTimeout(1500);
     let n = 0, lang = 0;
-    for (const [i, h] of SEITEN.entries()) {
+    for (const [i, h] of SEITEN.entries()) { if (i % VON !== TEIL - 1) continue;
       const r = await p.evaluate(async (h) => {
         const F = [], zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), ruhe = (ms) => new Promise((r) => setTimeout(r, ms)), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]), auf = async () => { location.hash = "#/fundgrube?q=zzzz"; await ruhe(5); location.hash = h; await ruhe(30); };
         await auf(); let n = 0, lang = 0; const auftraege = h.includes("auftraege"), alle = [...document.querySelectorAll("#seite .reihe [data-tu]:not([data-tu=teil]):not([data-tu=entfernen])")].map((x) => [x.dataset.tu, x.dataset.wert]);
         for (const [tu, wert] of alle) { if (wert === "tage") continue; const k = () => document.querySelector(`.reihe [data-tu="${tu}"][data-wert="${CSS.escape(wert)}"]`); let el = k(); if (!el) { F.push(`${tu} ${wert} verschwunden`); continue; }
           const soll = zahl(el.querySelector("small").textContent), an = el.getAttribute("aria-pressed") === "true"; if (an) { if (!auftraege && tu !== "land" && kopf() !== soll) F.push(`${tu} ${wert} (gewählt): ${soll}, gezeigt ${kopf()}`); continue; }
           const t0 = performance.now(); el.click(); await ruhe(0); lang = Math.max(lang, performance.now() - t0); n++; const ist = tu === "land" ? zahl(document.querySelector("[data-zahl=land]").textContent) : auftraege ? document.querySelectorAll(".eintrag").length : kopf(); if (ist !== soll) F.push(`${tu} ${wert}: angekündigt ${soll}, gezeigt ${ist}`);
-          if (soll && !document.querySelector("#seite article, #seite .eintrag, #seite .balken")) F.push(`${tu} ${wert}: leer`); if (/\bundefined\b|\bNaN\b|\[object /.test(document.body.innerText)) F.push(`${tu} ${wert}: undefined/NaN`); if (document.documentElement.scrollWidth > innerWidth) F.push(`${tu} ${wert}: zu breit ${document.documentElement.scrollWidth}`);
+          if (soll && !document.querySelector("#seite article, #seite .eintrag, #seite .tipp, #seite .balken")) F.push(`${tu} ${wert}: leer`); if (/\bundefined\b|\bNaN\b|\[object /.test(document.body.innerText)) F.push(`${tu} ${wert}: undefined/NaN`); if (document.documentElement.scrollWidth > innerWidth) F.push(`${tu} ${wert}: zu breit ${document.documentElement.scrollWidth}`);
           await auf(); }
         for (const s of ["preis", "teuer", "name"]) { const k = document.querySelector(`[data-tu=sort][data-wert=${s}]`); if (!k) continue; k.click(); await ruhe(0); const v = [...document.querySelectorAll("article")].map((a) => (s === "name" ? a.querySelector(".name").textContent : +(a.querySelector(".preis")?.textContent.replace(/[.€]/g, "").replace(",–", "").replace(",", ".") ?? (s === "preis" ? 1e9 : -1)))); if (v.some((x, i) => i && (s === "name" ? v[i - 1].localeCompare(x, "de") > 0 : s === "preis" ? x < v[i - 1] : x > v[i - 1]))) F.push(`Sortierung ${s}: ${v.slice(0, 6)}`); }
         const ohne = [...document.querySelectorAll("article")].filter((a) => !a.querySelector(".name").textContent.trim() || !a.querySelector(".preis,.kosten")).length; if (ohne) F.push(`${ohne} ohne Name oder Preis`); await auf(); return { F, n, lang, breit: document.documentElement.scrollWidth };
       }, h);
       n += r.n; lang = Math.max(lang, r.lang); for (const f of r.F.slice(0, 8)) say(`${h}: ${f}`); if (r.breit > w) say(`${h}: zu breit ${r.breit}`); if (bild) await p.screenshot({ path: `${bild}-${w}-${i}.png` });
     }
+    if (TEIL > 1) { info.push(`${w}px: Teil ${TEIL}/${VON}, ${n} Auswahlen, längste Antwort ${Math.round(lang)} ms`); return; }
     // Start und Analyse: jede verlinkte Zahl steht genauso auf der Seite, auf die sie führt
     const folge = await p.evaluate(async () => {
       const F = [], ruhe = (ms) => new Promise((r) => setTimeout(r, ms)), zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]); let n = 0;
@@ -59,6 +61,16 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
       await p.locator(".umfeld .band a, .varianten a").nth(1).click(); await p.waitForTimeout(100); await p.click(".zurueck"); await p.waitForTimeout(200); if (!/no=00263850/.test(p.url())) say("Zurück am Artikel"); echt = REGELN.slice(); puts = 0; await p.reload(); await p.waitForSelector("h1", { timeout: 40000 }); await p.waitForTimeout(1500); }
     // Suche auf der Startseite geht im Sortiment weiter, ohne Buchstaben zu verlieren
     await p.evaluate(() => { location.hash = "#/start"; }); await p.waitForTimeout(150); await p.click("[data-suche]"); await p.keyboard.type("lampe", { delay: 90 }); await p.waitForTimeout(500); if (!/q=lampe/.test(p.url()) || (await p.inputValue("[data-suche]")) !== "lampe") say(`Suche vom Start: ${p.url().split("#")[1]} / ${await p.inputValue("[data-suche]")}`);
+    // „Für dich“ und Weg: nichts doppelt, nichts Falsches über Deutschland, jede Station belegt und in der richtigen Reihenfolge
+    const fd = await p.evaluate(async () => { const f = await import("/n/fuerdich.js"), g = await import("/n/weg.js"), w = await import("/n/waren.js"), t = await import("/n/daten.js"), D = t.D, F = [], E = f.eintraege(), fremd = /fehlt hier|gibt es hier nicht|nicht in Deutschland/; let n = 0;
+      if (new Set(E.map((e) => e.schl)).size !== E.length) F.push("Produkt doppelt");
+      for (const e of E) { const a = D.artikel.get(e.id), hier = a && !a.weg && !a.huelle, sagt = e.gruende.some((x) => fremd.test(x)); n++;
+        if (sagt && (hier || t.inMaerkten(e.id))) F.push(`${e.id}: angeblich nicht hier`); if (sagt && e.regeln.some((r) => r === "technik" || r === "fremd") && w.hierVerwandt(e.id)) F.push(`${e.id}: andere Ausführung als fehlend gemeldet`);
+        if (e.regeln.includes("neu") && !hier && g.wegVon(e.id).every((x) => x.art !== "land" && x.art !== "marke")) F.push(`${e.id}: neu ohne Beleg`); if (e.regeln.length !== e.gruende.length || e.gruende.some((x) => !x || /undefined|NaN/.test(x))) F.push(`${e.id}: Grund ${e.gruende}`); }
+      const ids = E.map((e) => e.id).concat([...D.artikel.values()].filter((a, i) => !a.huelle && i % 40 === 0).map((a) => a.id));
+      for (const id of ids) { const s = g.wegVon(id); n++; if (!s.length || s.some((x, i) => (i && x.am < s[i - 1].am) || x.am > new Date().toISOString().slice(0, 10) || /undefined|NaN/.test(x.titel + x.text))) F.push(`Weg ${id}: ${JSON.stringify(s).slice(0, 200)}`);
+        const a = D.artikel.get(id), da = new Set(s.filter((x) => x.cc).flatMap((x) => x.cc)), nummern = g.nummernVon(id); for (const i of nummern) for (const l of w.laenderVon(i)) if (!da.has(l.cc)) F.push(`Weg ${id}: ${l.cc} fehlt`); if (a && !a.huelle && !a.weg && s.at(-1).art !== "heute") F.push(`Weg ${id}: endet nicht heute`); }
+      return { F, n }; }); n += fd.n; for (const f of fd.F.slice(0, 8)) say(f);
     // Merkliste: schreiben
     const gehe = async (h) => { await p.evaluate((x) => { location.hash = x; }, h); await p.waitForTimeout(150); }, warte = async (k) => { for (let i = 0; i < 60 && puts < k; i++) await p.waitForTimeout(40); await p.waitForTimeout(60); };
     let fragen = 0, ja = 0; p.on("dialog", (d) => { fragen++; return fragen <= ja ? d.accept() : d.dismiss(); });

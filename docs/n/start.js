@@ -24,7 +24,7 @@ export function teile() {
   const orte = [...m.treffer.reduce((q, o) => q.set(o.markt, (q.get(o.markt) || new Set()).add(o.produkt)), new Map())].sort((a, b) => eigene.includes(b[0]) - eigene.includes(a[0]) || b[1].size - a[1].size);
   return {
     summe: `Stand ${zeitpunkt(D.meta.updated)}`,
-    hinweise: [D.dienst.ok ? "" : hinweis(esc(D.dienst.fehler)), ...veraltet(eigene).map((x) => hinweis(`<b>${esc(x.name)}:</b> Stand vom ${zeitpunkt(x.last_ok)}. IKEA liefert dort seitdem keine Angebote.`))].join(""),
+    hinweise: [`<p class="still"><a href="#/fuerdich">Vorlage „Für dich“ ansehen: das Wichtigste zuerst, mit Grund und Weg jedes Produkts</a></p>`, D.dienst.ok ? "" : hinweis(esc(D.dienst.fehler)), ...veraltet(eigene).map((x) => hinweis(`<b>${esc(x.name)}:</b> Stand vom ${zeitpunkt(x.last_ok)}. IKEA liefert dort seitdem keine Angebote.`))].join(""),
     alarme: alarmreihe(alarme()),
     fund: abschnitt(eigene.length ? "Neu in deinen Märkten" : "Neu in der Fundgrube", "in den letzten drei Tagen", v.fund.n, v.fund.ziel, v.fund.karten, h),
     de: abschnitt("Neu in Deutschland", "in den letzten 30 Tagen", v.de.n, v.de.ziel, v.de.karten, h),
