@@ -302,6 +302,29 @@ def siblings_de(dbs: dict, de_db: dict, foreign) -> dict[str, str]:
     return out
 
 
+def known_products(db: dict, first_day: str) -> set[str]:
+    """Artikel, deren Produkt es im Land schon beim Start gab. Bis zur vollständigen Erfassung zeigte die Liste nur eine Farbe oder
+    Größe; tauschte IKEA sie aus, sah die andere wie neu aus. Neu ist nur, wovon kein Geschwister im Startbestand war."""
+    world = {local_id(o): i for i, o in db.items() if o["status"] != "moved"}
+    up = {i: i for i in db}
+
+    def root(i: str) -> str:
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+
+    for i, o in db.items():
+        if o["status"] == "moved":
+            continue
+        for v in (o.get("vars") or "").split(","):
+            g = v if v in db and db[v]["status"] != "moved" else world.get(v)
+            if g:
+                up[root(g)] = root(i)
+    base = {root(i) for i, o in db.items() if o["status"] != "moved" and (o.get("first_seen") or "") <= first_day}
+    return {i for i in db if root(i) in base}
+
+
 def build_matrix(index: dict, de_db: dict) -> dict:
     """Preis je Land und Artikel (nur aktuelle Artikel) plus Angaben zu Artikeln, die es in Deutschland nicht gibt."""
     countries = [c for c, _ in COUNTRIES if c in index.get("countries", {})]
@@ -386,10 +409,12 @@ def build_matrix(index: dict, de_db: dict) -> dict:
         first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
         moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
         first_day = max([first_day] + moved)
+        full = index["countries"][c].get("full") or "9999"
+        known = known_products(db, first_day)
         for i, o in db.items():
             if o["status"] != "active":
                 continue
-            if (o.get("first_seen") or "") > first_day and not caught_up(o):
+            if (o.get("first_seen") or "") > first_day and not caught_up(o) and (o["first_seen"] > full or i not in known):
                 fs.setdefault(i, {})[c] = o["first_seen"]
             if not o.get("online"):
                 pre.setdefault(i, []).append(c)              # gelistet, aber online (noch) nicht bestellbar

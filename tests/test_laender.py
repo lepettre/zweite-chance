@@ -67,6 +67,16 @@ class Laender(unittest.TestCase):
         self.assertEqual(laender.siblings_de({"au": db}, {B: {"status": "active", "name": "KIVIK"}}, {A: 1, C: 1, D: 1}), {A: B, C: B})
         self.assertEqual(laender.siblings_de({"au": db}, {B: {"status": "gone"}}, {A: 1, C: 1, D: 1}), {})
 
+    def test_farbwechsel_in_der_liste_ist_nicht_neu(self):
+        alt, tausch, neu = self.satz(A), {**self.satz(B), "first_seen": "2026-12-05", "vars": A}, {**self.satz(C), "first_seen": "2026-12-05"}
+        index = {"countries": {"fr": {"lang": "fr", "cur": "EUR", "full": "2026-12-27"}}}
+        for spaeter, soll in ((False, {C}), (True, {B, C})):      # nach der vollständigen Erfassung ist auch eine neue Farbe wirklich neu
+            if spaeter:
+                tausch["first_seen"] = "2026-12-29"
+            db = {A: alt, B: tausch, C: neu}
+            with mock.patch.object(laender.store, "read_bin", side_effect=lambda n, *a: model.pack(db) if n == "intl-fr.bin" else {"baseline_until": "2026-12-01"}):
+                self.assertEqual(set(laender.build_matrix(index, {})["fs"]), soll)
+
     def test_nachgeholtes_ist_nicht_neu_und_verlauf_beginnt_danach(self):
         alt, nach, neu = self.satz(A), self.satz(B), self.satz(C)
         nach.update(first_seen="2026-12-27", log=[["2026-12-27", "nachgeholt"]])
