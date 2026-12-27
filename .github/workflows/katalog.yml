@@ -52,7 +52,7 @@ jobs:
       - name: Passwort vorhanden?
         run: '[ -n "$ZC_PASSWORD" ] || { echo "::error::Secret ZC_PASSWORD fehlt."; exit 1; }'
       - name: Tests
-        run: python -m unittest tests.test_katalog tests.test_pruef -q
+        run: python -m unittest tests.test_katalog tests.test_pruef tests.test_zuordnung -q
       - name: Letzten Stand holen
         run: bash scripts/fetch_site.sh
       - name: Katalog abrufen

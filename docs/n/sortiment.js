@@ -3,9 +3,9 @@
 import { HEUTE, esc, zahl, anzahl, euro, fold, melde, tag } from "./basis.js";
 import { D, TECHNIK, designerVon, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon, meine, meineLaender, fuehrt, ladeVerlauf } from "./daten.js";
 import { worte, jeName, ausAdresse, alsAdresse } from "./filter.js";
-import { EUROPA, kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, zwillingArtikel, frueherIn, KLASSEN, RANG, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
+import { EUROPA, kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, zwillingArtikel, frueherIn, KLASSEN, fehltHier, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
 import { zuArtikel, zielVon, zuAngebot, inLaendern } from "./karten.js";
-import { suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung, zeitknopf, kopfzeile, langeReihe, filterknopf, filterWechsel, merkmale, feld, gewaehlt } from "./bausteine.js";
+import { suchfeld, reihe, hinweis, leer, liste, mehr, alsKacheln, sortierzeile, setzeDarstellung, zeitknopf, kopfzeile, langeReihe, filterknopf, filterWechsel, merkmale, feld, gewaehlt } from "./bausteine.js";
 
 export const titel = "Sortiment";
 const VORGABE = { ort: "alle", tag: "", stand: "", kat: "", technik: "", nur: "", sort: "neu", q: "" }, SCHRITT = innerWidth < 700 ? 40 : 120, OHNE = "ohne";
@@ -25,7 +25,7 @@ export const adresse = () => alsAdresse("sortiment", z, VORGABE);
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; nachladen(); };
 export const sucht = () => !!z.q;
 export const neuGeladen = () => nachladen();
-export const geruest = () => `${kopfzeile("Sortiment", suchfeld(z.q, "Name, Art, Designer oder Artikelnummer, weltweit"))}
+export const geruest = () => `${kopfzeile("Sortiment", suchfeld(z.q, "Name, Art, Designer oder Artikelnummer, weltweit"), `<div data-teil="zeit"></div>`)}
   <div data-teil="ort"></div><div data-teil="tage"></div><div data-teil="hinweise"></div>
   <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="wahl"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
@@ -52,12 +52,12 @@ const schluessel = (w, ort) => (ort === "de" ? w.kD : ort === "ausland" ? w.kA :
 const alleOrte = () => ["alle", "ausland", "de", "markt", "laender", ...(D.laender?.countries || []).map((c) => c.cc)];
 
 /* ---------- Was an einem Ort zur Wahl steht ---------- */
-const DE = [["", "Alles"], ["neu", "Ganz neu"], ["farbe", "Neue Farben und Größen"], ["besuch", "Seit letztem Besuch"], ["gesenkt", "Preis gesenkt"], ["erhoeht", "Preis erhöht"], ["reduziert", "Reduziert"], ["letzte", "Letzte Chance"], ["weg", "Ausgelistet"], ["sets", "Sets"]];
+const DE = [["", "Alles"], ["neu", "Neue Produkte"], ["farbe", "Neue Farben und Größen"], ["besuch", "Neu seit letztem Besuch"], ["gesenkt", "Preis gesenkt"], ["erhoeht", "Preis erhöht"], ["reduziert", "Reduziert"], ["letzte", "Läuft aus"], ["weg", "Ausgelistet"], ["sets", "Sets"]];
 const MARKT = [...DE.filter(([k]) => k !== "weg" && k !== "sets"), ["nurmarkt", "Nur im Markt, nicht online"]];
 const TAG = [["", "Alle Änderungen"], ["neu", "Neue Produkte"], ["farbe", "Neue Farben und Größen"], ["gesenkt", "Preis gesenkt"], ["erhoeht", "Preis erhöht"], ["weg", "Ausgelistet"], ["wieder", "Wieder da"], ["bestand", "Ganzes Sortiment an diesem Tag"]];
-const AUSLAND = [["", "Alles"], ["neu", "Zuletzt neu"], ["europa", "Neu in Europa"], ["besuch", "Seit letztem Besuch"]], EINORDNUNG = KLASSEN.map(([k, t]) => [k, t[0].toUpperCase() + t.slice(1)]);
-const LAND = [["", "Alles"], ["neu", "Neu"], ["nurdort", "Nicht in Deutschland"], ["auchde", "Auch in Deutschland"], ["guenstiger", "Günstiger als in DE"], ["teurer", "Teurer als in DE"]];
-const ALLES = [["", "Alles"], ["neu", "Ganz neu"], ["farbe", "Neue Farben und Größen"], ["besuch", "Seit letztem Besuch"], ["weg", "Nicht mehr erhältlich"]];
+const AUSLAND = [["", "Alles"], ["neu", "Neue Produkte"], ["ikeaneu", "Laut IKEA neu"], ["europa", "Neu in Europa"], ["besuch", "Neu seit letztem Besuch"], ["war", "Gab es früher hier"], ["auslauf", "Läuft aus"]], EINORDNUNG = KLASSEN;
+const LAND = [["", "Alles"], ["neu", "Neu"], ["ikeaneu", "Laut IKEA neu"], ["auslauf", "Läuft aus"], ["nurdort", "Nicht in Deutschland"], ["auchde", "Auch in Deutschland"], ["guenstiger", "Günstiger als in DE"], ["teurer", "Teurer als in DE"]];
+const ALLES = [["", "Alles"], ["neu", "Neue Produkte"], ["ikeaneu", "Laut IKEA neu"], ["farbe", "Neue Farben und Größen"], ["besuch", "Neu seit letztem Besuch"], ["auslauf", "Läuft aus"], ["weg", "Nicht mehr erhältlich"]];
 const staendeHeute = (ort) => (ort === "de" ? DE : ort === "markt" ? MARKT : ort === "ausland" ? [...AUSLAND, ...EINORDNUNG] : ort === "alle" ? ALLES : LAND), staende = (ort) => (z.tag ? TAG : staendeHeute(ort));
 /** Diese Auswahl gilt nach dem Wechsel zu einem Ort, wenn es sie dort gibt */
 const standDort = (ort) => (staendeHeute(ort).some(([s]) => s === z.stand) ? z.stand : "");
@@ -75,7 +75,9 @@ const kuerzlich = (w, richtung) => { const c = w.de && letzteAenderung(w.a); ret
 const neuInDe = (w) => w.de && !!w.a.neuAm && w.a.neuAm >= vor(30);
 /** Erster Tag jedes deutschen Produkts: Ein Artikel ist ganz neu, wenn es das Produkt vorher in keiner Farbe oder Größe gab */
 const erstesMal = einmal(() => { const m = new Map(); for (const a of D.artikel.values()) if (!a.huelle && !a.istSet) { const f = a.neuAm || "", e = m.get(a.produkt); if (e === undefined || f < e) m.set(a.produkt, f); } return m; });
-const ganzNeu = (w) => (w.de ? !(erstesMal().get(w.a.produkt) < w.a.neuAm) : w.p?.klasse !== "farbe" && w.p?.klasse !== "ausfuehrung");
+const ganzNeu = (w) => !(erstesMal().get(w.a.produkt) < w.a.neuAm);
+/** Fehlt in Deutschland nachweislich: weder online noch im Markt, keine andere Farbe, Ausführung oder unklare Zuordnung */
+const fehlt = (w) => !!w.p && !w.p.maerkte && fehltHier(w.p.klasse);
 const nachBesuch = (t) => !!t && !!D.besuch && t >= tag(D.besuch);
 /** Gehört die Ware zu diesem Ort und dieser Auswahl? */
 function passt(w, ort, s) {
@@ -86,19 +88,22 @@ function passt(w, ort, s) {
     if (!w.de) return ort === "markt" && !s;
     return !s || (s === "neu" || s === "farbe" ? neuInDe(w) && ganzNeu(w) === (s === "neu") : s === "besuch" ? nachBesuch(w.a.neuAm) : s === "gesenkt" ? kuerzlich(w, -1) : s === "erhoeht" ? kuerzlich(w, 1) : s === "reduziert" ? !!w.a.prev : !!w.a.last);
   }
-  if (ort === "ausland") { if (!w.p || w.p.maerkte) return false; const kl = w.p.klasse;
-    return s === "neu" || s === "europa" ? !!w.p.neuAm && kl !== "ausfuehrung" && (s === "neu" || w.p.neuIn.some((cc) => EUROPA.has(cc))) : s === "besuch" ? kl !== "ausfuehrung" && nachBesuch(w.p.neuAm) : s ? kl === s : kl !== "ausfuehrung"; }
+  if (ort === "ausland") { const p = w.p; if (!p || p.maerkte) return false; if (EINORDNUNG.some(([k]) => k === s)) return p.klasse === s; if (!fehlt(w)) return false;
+    return !s || (s === "neu" ? p.neuArt === "neu" : s === "europa" ? p.neuIn.some((cc) => EUROPA.has(cc)) : s === "ikeaneu" ? p.ikeaNeu : s === "auslauf" ? p.auslauf : s === "war" ? p.war : nachBesuch(p.neuAm)); }
   if (ort === "alle") {
     const da = w.de || w.orte.size > 0 || !!w.angebot || w.markt > 0;
     if (s === "weg") return !da; if (!da) return !s && !!z.q;                   // die Suche findet auch, was es nicht mehr gibt
-    if (!s) return true; if (w.p?.klasse === "ausfuehrung") return false;
-    return s === "besuch" ? nachBesuch(w.de ? w.a.neuAm : w.p?.neuAm) : (neuInDe(w) || !!w.p?.neuAm) && ganzNeu(w) === (s === "neu");
+    if (!s) return true; if (w.de) return s === "besuch" ? nachBesuch(w.a.neuAm) : s === "auslauf" ? !!w.a.last : (s === "neu" || s === "farbe") && neuInDe(w) && ganzNeu(w) === (s === "neu");
+    const p = w.p; if (s === "farbe") return !!p && !p.maerkte && (p.klasse === "farbe" ? !!p.neuArt : fehlt(w) && p.neuArt === "farbe"); if (!fehlt(w)) return false;
+    return s === "besuch" ? nachBesuch(p.neuAm) : s === "ikeaneu" ? p.ikeaNeu : s === "auslauf" ? p.auslauf : p.neuArt === "neu";
   }
   const cc = laenderAn(ort).filter((c) => w.orte.has(c)); if (!cc.length) return false;
   if (!s) return true;
   if (s === "neu") return cc.some((c) => D.laender.fs?.[w.id]?.[c]);
   if (s === "auchde") return w.de || w.markt > 0;
-  if (s === "nurdort") return !w.de && !w.markt;
+  if (s === "ikeaneu") return cc.some((c) => D.laender.nw?.[w.id]?.[c] != null && !D.laender.fs?.[w.id]?.[c]) && !w.p?.war && !w.p?.auslauf;
+  if (s === "auslauf") return cc.some((c) => D.laender.la?.[w.id]?.includes(c));
+  if (s === "nurdort") return fehlt(w);
   const v = verhaeltnis(w, ort); return v != null && (s === "guenstiger" ? v < 0.95 : v > 1.05);
 }
 
@@ -135,7 +140,7 @@ function tage(ort) {
   const k = `${ort}|${ort === "laender" ? meineLaender() : ort === "markt" ? meine() : ""}`, da = merkeOrt.get(k); if (da?.stand === D.fassung) return da.l;
   const m = fremderOrt(ort) ? ereignisseFremd(laenderAn(ort)) : new Map();
   if (ort === "alle" || !fremderOrt(ort)) for (const [t, l] of ereignisse()) m.set(t, [...(m.get(t) || []), ...l]);
-  const drin = ort === "markt" ? (e) => imMeinenMarkt(e.w.id) : ort === "ausland" ? (e) => !!e.w.p && !e.w.p.maerkte && e.w.p.klasse !== "ausfuehrung" : null;
+  const drin = ort === "markt" ? (e) => imMeinenMarkt(e.w.id) : ort === "ausland" ? (e) => fehlt(e.w) : null;
   const l = [...m].map(([t, x]) => ({ tag: t, l: drin ? x.filter(drin) : x })).filter((x) => x.l.length).sort((a, b) => b.tag.localeCompare(a.tag)); merkeOrt.set(k, { stand: D.fassung, l }); return l;
 }
 /** Zahl der Änderungen eines Tages, mit Sets, für die Prüfung gegen die bisherige App */
@@ -158,7 +163,7 @@ function bestandAm(t, ort) {
   const k = `${t}|${ort}|${meine()}|${meineLaender()}|${D.fassung}`; if (bestandMerker.k === k) return bestandMerker.l;
   let l;
   if (!fremderOrt(ort)) l = bestandDe(t).filter((e) => ort === "de" || imMeinenMarkt(e.w.id));
-  else { const m = bestandFremd(laenderAn(ort), t); if (ort === "alle") for (const e of bestandDe(t)) m.set(e.w.id, { ...e, orte: m.get(e.w.id)?.orte }); l = [...m.values()]; if (ort === "ausland") l = l.filter((e) => e.w.p && !e.w.p.maerkte && e.w.p.klasse !== "ausfuehrung"); }
+  else { const m = bestandFremd(laenderAn(ort), t); if (ort === "alle") for (const e of bestandDe(t)) m.set(e.w.id, { ...e, orte: m.get(e.w.id)?.orte }); l = [...m.values()]; if (ort === "ausland") l = l.filter((e) => fehlt(e.w)); }
   bestandMerker = { k, l }; return l;
 }
 
@@ -205,16 +210,17 @@ function produkte(treffer) {
     const hier = !z.tag && !fremd ? alle.filter((e) => (e.w || e).de) : [], es = hier.length ? hier : alle;      // gibt es das Produkt in Deutschland, gelten dessen Preis und Seite
     const ws = es.map((e) => e.w || e), preise = z.tag ? es.map((e) => e.preis) : ws.flatMap((w) => (fremd ? [preisIn(w, ort)] : w.a && (w.de || ort === "de" || !w.p) ? [w.a.price] : w.p ? w.p.euro : w.angebot ? [w.angebot.preis] : letzterPreis(w))).filter((x) => x != null);
     const preis = preise.length ? Math.min(...preise) : null, i = z.tag ? es.findIndex((e) => e.preis === preis) : ws.findIndex((w) => (fremd ? preisIn(w, ort) : w.a?.price) === preis), w = ws[Math.max(i, 0)];
-    return { e: es[Math.max(i, 0)], w, n: w.p && !z.tag && !fremd && !w.de && fremderOrt(ort) ? w.p.ids.length : new Set(alle.map((e) => (e.w || e).id)).size, preis, ab: preise.some((x) => x !== preis), am: ws.map(zeit).sort().pop() || "", v: fremd ? verhaeltnis(w, ort) : null, ausland: preise };
+    return { e: es[Math.max(i, 0)], w, n: w.p && !z.tag && !fremd && !w.de && fremderOrt(ort) ? w.p.ids.length : new Set(alle.map((e) => (e.w || e).id)).size, preis, ab: preise.some((x) => x !== preis), am: ws.map(zeit).sort().pop() || "", neuDe: ws.map((q) => (neuInDe(q) ? q.a.neuAm : "")).sort().pop() || "", v: fremd ? verhaeltnis(w, ort) : null, ausland: preise };
   });
   const S = { preis: (a, b) => (a.preis ?? 1e9) - (b.preis ?? 1e9), teuer: (a, b) => (b.preis ?? -1) - (a.preis ?? -1), name: (a, b) => a.w.name.localeCompare(b.w.name, "de") || a.w.art.localeCompare(b.w.art, "de"), bewertet: (a, b) => (b.w.a?.rcount || 0) - (a.w.a?.rcount || 0),
-    neu: (a, b) => (fremd && ["guenstiger", "teurer"].includes(z.stand) ? (z.stand === "teurer" ? -1 : 1) * ((a.v ?? 1) - (b.v ?? 1)) : 0) || (z.tag ? weite(b.e) - weite(a.e) : 0) || (ort === "ausland" && ["", "neu", "europa"].includes(z.stand) ? RANG[a.w.p.klasse] - RANG[b.w.p.klasse] : 0) || da(b.w) - da(a.w) || b.am.localeCompare(a.am) || b.w.orte.size - a.w.orte.size };
+    neu: (a, b) => (fremd && ["guenstiger", "teurer"].includes(z.stand) ? (z.stand === "teurer" ? -1 : 1) * ((a.v ?? 1) - (b.v ?? 1)) : 0) || (z.tag ? weite(b.e) - weite(a.e) : 0) || da(b.w) - da(a.w) || (z.stand === "auslauf" || z.tag ? 0 : !!a.w.p?.auslauf - !!b.w.p?.auslauf) || b.am.localeCompare(a.am) || !!b.w.p?.ikeaNeu - !!a.w.p?.ikeaNeu || b.w.orte.size - a.w.orte.size };
   return l.sort(S[z.sort] || S.neu);
 }
 const da = (w) => w.de || w.orte.size > 0 || !!w.angebot || w.markt > 0;
 const weite = (e) => (e.was === "neu" ? 3 : e.was === "farbe" ? 2 : e.was === "wieder" ? 1.95 : e.von ? Math.min(1.9, Math.abs(e.preis / e.von - 1)) : 0);
 const datum = (t) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
 const farbig = (p) => `<b class="${p < 0 ? "gut" : p > 0 ? "teurer" : ""}">${prozent(p)}</b>`;
+const HIER = { farbe: "hier nur in anderer Farbe oder Größe", unklar: "ähnlich in Deutschland, Zuordnung unklar", ausfuehrung: "hier in anderer Ausführung", hier: "doch bei IKEA Deutschland" }, HIER_KURZ = { farbe: "hier andere Farbe/Größe", unklar: "Zuordnung unklar", ausfuehrung: "hier andere Ausführung", hier: "doch in Deutschland" };
 function karte(x) {
   const { w, e } = x, a = w.a, ort = z.ort, fremd = einLand(ort), f = [], n = (angebotsNach().get(w.no) || []).length, c = a && letzteAenderung(a);
   if (z.tag && e.was !== "bestand") f.push(e.von ? `${farbig(Math.round((e.preis / e.von - 1) * 100))} vorher ${euro(e.von)}` : `<b>${{ neu: "neues Produkt", farbe: "neue Farbe oder Größe", weg: "ausgelistet", wieder: "wieder da" }[e.was]}</b>`);
@@ -222,19 +228,19 @@ function karte(x) {
   else if (fremd) {
     const L = D.laender, da = laenderAn(ort).filter((c) => w.orte.has(c)), cc = da.find((c) => inEuro(landVon().get(c), L.p[c][w.i]) === x.preis) || da[0], land1 = landVon().get(cc);
     if (ort === "laender") f.push(da.length > 1 ? `in ${esc(land(cc))}, dazu ${anzahl(da.length - 1, "weiteres", "weitere")}` : `in ${esc(land(cc))}`); else if (land1.cur !== "EUR") f.push(inLandeswaehrung(land1, L.p[cc][w.i]));
-    f.push(w.de ? `in DE ${euro(a.price)}${x.v != null ? ` ${farbig(Math.round((x.v - 1) * 100))}` : ""}` : w.markt ? `in Deutschland nur in ${anzahl(w.markt, "Markt", "Märkten")}` : w.p?.klasse === "ausfuehrung" ? "in Deutschland als andere Ausführung" : "<b>nicht in Deutschland</b>");
-    if (L.fs?.[w.id]?.[cc]) f.push(`neu am ${datum(L.fs[w.id][cc])}`);
+    f.push(w.de ? `in DE ${euro(a.price)}${x.v != null ? ` ${farbig(Math.round((x.v - 1) * 100))}` : ""}` : w.markt ? `in Deutschland nur in ${anzahl(w.markt, "Markt", "Märkten")}` : fehlt(w) ? `<b>nicht in Deutschland</b>${w.p.war ? ", gab es früher hier" : ""}` : HIER[w.p?.klasse] || "in Deutschland noch in Prüfung");
+    if (L.fs?.[w.id]?.[cc]) f.push(`neu am ${datum(L.fs[w.id][cc])}`); if (L.la?.[w.id]?.includes(cc)) f.push("läuft dort aus");
   } else if (w.angebot) f.push("nur in der Fundgrube");
   else if (w.frueher) f.push(`nicht mehr erhältlich, zuletzt in ${esc(frueherIn(w.id).slice(0, 2).map((y) => land(y.cc)).join(", "))}`);
-  else if (!w.de && w.p) { f.push(w.markt ? `in Deutschland nur in ${anzahl(w.markt, "Markt", "Märkten")}` : `${esc(inLaendern(w.p.laender))}`); if (w.p.klasse === "farbe" && !w.markt) f.push("hier nur in anderer Farbe oder Größe"); if (w.p.neuAm) f.push(w.p.ids.some((id) => D.laender.fs?.[id]) ? "<b>neu</b>" : "<b>laut IKEA neu</b>"); }
+  else if (!w.de && w.p) { f.push(w.markt ? `in Deutschland nur in ${anzahl(w.markt, "Markt", "Märkten")}` : `${esc(inLaendern(w.p.laender))}`); if (HIER[w.p.klasse] && !w.markt) f.push(HIER[w.p.klasse]); if (w.p.neuAm) f.push(`<b>${w.p.neuArt === "farbe" ? "neue Farbe oder Größe" : "neu"}</b> am ${datum(w.p.neuAm)}`); else if (w.p.ikeaNeu) f.push("laut IKEA neu"); if (w.p.auslauf) f.push("<b>läuft aus</b>"); if (w.p.war && !w.markt) f.push("gab es früher hier"); }
   else if (a?.weg) f.push(`ausgelistet am ${datum(tag(wegSeit(a)))}`);
-  else if (neuInDe(w)) f.push(`<b>neu</b> am ${datum(a.neuAm)}`);
+  else if (w.de && x.neuDe && !fremd) f.push(`<b>${ganzNeu(w) ? "neu" : "neue Farbe oder Größe"}</b> am ${datum(x.neuDe)}`);
   else if (c && c.am >= vor(30) && c.von) f.push(`${farbig(Math.round((c.auf / c.von - 1) * 100))} am ${datum(c.am)}`);
-  if (a?.last && w.de && !z.tag) f.push("<b>letzte Chance</b>");
+  if (a?.last && w.de && !z.tag) f.push("<b>läuft aus</b>");
   if (n && !w.angebot) f.push(`<b>${n} in der Fundgrube</b>`);
   if (x.n > 1) f.push(`${x.n} Farben/Größen`);
   // Eine Kachel hat nur eine Zeile dafür: was beim Wischen zählt
-  const kurz = z.tag || fremd || w.de || !w.p ? undefined : w.markt ? `nur in ${anzahl(w.markt, "Markt", "Märkten")}` : w.p.klasse === "farbe" ? "hier andere Farbe/Größe" : esc(inLaendern(w.p.laender));
+  const kurz = z.tag || fremd || w.de || !w.p ? undefined : w.markt ? `nur in ${anzahl(w.markt, "Markt", "Märkten")}` : HIER_KURZ[w.p.klasse] || `${w.p.auslauf ? "läuft aus, " : w.p.neuArt === "neu" ? "<b>neu</b> " : ""}${esc(inLaendern(w.p.laender))}`;
   return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · "), kurz };
 }
 
@@ -264,8 +270,9 @@ export function teile() {
       c && !z.tag ? `<p class="still">${esc(land(z.ort))}: Stand ${datum(tag(c.updated))}, umgerechnet nach EZB-Kurs</p>` : ""].join(""),
     kat: reihe("kat", "Kategorie", kats, "senkrecht"),
     wahl: merkmale(filterknopf(offen, true), reihe("wahl", "Merkmale", z.tag ? [standWahl, technikWahl] : [technikWahl, standWahl])),
-    feld: feld(offen, [["Merkmale", reihe("wahl", "Merkmale", z.tag ? [standWahl, technikWahl] : [technikWahl, standWahl], "breit"), "schmal"], ["Designer", langeReihe("nur", "Designer", nurWahl("des"), offen === "designer" || ganz.includes("Designer"))], ["Kollektion", langeReihe("nur", "Kollektion", nurWahl("koll"), ganz.includes("Kollektion"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Art", z.ort === "ausland" && !z.tag ? reihe("wahl", "Art", [EINORDNUNG.map(st)], "breit") : ""], ["Land", reihe("ort", "Land", [(D.laender?.countries || []).map((x) => x.cc).sort(nachName).map(inLand)], "breit")]]),
-    sort: `<div class="leiste">${reiter("sort", "Sortieren", [["neu", z.tag || ["guenstiger", "teurer"].includes(z.stand) ? "Größte" : !fremderOrt(z.ort) ? "Geändert" : "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"], ...(z.ort === "de" ? [["bewertet", "Beliebt"]] : [])], z.sort)}${zeitknopf(!!z.tag)}${darstellung("sort")}</div>`,
+    feld: feld(offen, [["Technik", reihe("wahl", "Technik", [technikWahl], "breit"), "schmal"], ["Neu, Preis und Bestand", reihe("wahl", "Neu, Preis und Bestand", [standWahl], "breit"), "schmal"], ["Designer", langeReihe("nur", "Designer", nurWahl("des"), offen === "designer" || ganz.includes("Designer"))], ["Kollektion", langeReihe("nur", "Kollektion", nurWahl("koll"), ganz.includes("Kollektion"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Verhältnis zu Deutschland", z.ort === "ausland" && !z.tag ? reihe("wahl", "Verhältnis zu Deutschland", [EINORDNUNG.map(st)], "breit") : ""], ["Land", reihe("ort", "Land", [(D.laender?.countries || []).map((x) => x.cc).sort(nachName).map(inLand)], "breit")]]),
+    zeit: zeitknopf(!!z.tag),
+    sort: sortierzeile([["neu", ["guenstiger", "teurer"].includes(z.stand) ? "Größter Unterschied" : z.tag ? "Größte Änderung" : !fremderOrt(z.ort) ? "Zuletzt geändert" : "Neueste"], ["preis", "Günstigste"], ["teuer", "Teuerste"], ["name", "Name"], ...(z.ort === "de" ? [["bewertet", "Meist bewertet"]] : [])], z.sort, "sort"),
     liste: l.length ? liste(l.slice(0, gezeigt).map(karte), herzen(), alsKacheln("sort")) : leer(z.tag ? "An diesem Tag ist dazu keine Änderung erfasst." : "Dazu gibt es nichts. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
   };

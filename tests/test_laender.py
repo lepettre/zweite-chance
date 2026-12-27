@@ -64,8 +64,8 @@ class Laender(unittest.TestCase):
 
     def test_geschwister_in_deutschland(self):
         db = {A: {**self.satz(A), "vars": f"{B},20000003"}, C: {**self.satz(C), "slug": "https://www.ikea.com/au/en/p/x-20000003/"}, D: self.satz(D)}
-        self.assertEqual(laender.siblings_de({"au": db}, {B: {"status": "active", "name": "KIVIK"}}, {A: 1, C: 1, D: 1}), {A: B, C: B})
-        self.assertEqual(laender.siblings_de({"au": db}, {B: {"status": "gone"}}, {A: 1, C: 1, D: 1}), {})
+        self.assertEqual(laender.siblings_de(laender.same_product({"au": db}, {B: {"status": "active", "name": "KIVIK"}}), {B: {"status": "active", "name": "KIVIK"}}, {A: 1, C: 1, D: 1}), {A: B, C: B})
+        self.assertEqual(laender.siblings_de(laender.same_product({"au": db}, {B: {"status": "gone"}}), {B: {"status": "gone"}}, {A: 1, C: 1, D: 1}), {})
 
     def test_farbwechsel_in_der_liste_ist_nicht_neu(self):
         alt, tausch, neu = self.satz(A), {**self.satz(B), "first_seen": "2026-12-05", "vars": A}, {**self.satz(C), "first_seen": "2026-12-05"}

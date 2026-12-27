@@ -47,6 +47,27 @@ def _open(url: str, timeout: int = 60, headers: dict | None = None) -> tuple[int
         return e.code, e.read()
 
 
+def redirect(url: str, timeout: int = 25) -> str:
+    """Wohin leitet IKEA diese Adresse? Leer, wenn nicht umgeleitet wird; der Inhalt wird nicht geladen."""
+    if _cffi is not None:
+        r = _cffi.get(url, headers=HEADERS, timeout=timeout, impersonate="chrome124", allow_redirects=False)
+        code, to = r.status_code, r.headers.get("location") or ""
+    else:
+        class Stay(urllib.request.HTTPRedirectHandler):
+            def redirect_request(self, *a, **k):
+                return None
+        try:
+            with urllib.request.build_opener(Stay).open(urllib.request.Request(url, headers=HEADERS), timeout=timeout) as resp:
+                code, to = resp.status, ""
+        except urllib.error.HTTPError as e:  # type: ignore[attr-defined]
+            code, to = e.code, e.headers.get("location") or ""
+    if code in (403, 429):
+        raise Blocked(f"HTTP {code} fuer {url}")
+    if code not in (301, 302, 307, 308):
+        raise RuntimeError(f"HTTP {code} fuer {url}")
+    return to
+
+
 def get(url: str, retries: int = 3, timeout: int = 60, headers: dict | None = None) -> bytes:
     last: Exception | None = None
     for attempt in range(retries + 1):

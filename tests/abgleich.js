@@ -15,9 +15,9 @@ const vergleiche = (was, alt, neu) => { const A = Object.entries(alt), ab = A.fi
   const gehe = async (h, warte = 900) => { await alt.evaluate((x) => { location.hash = x; }, h); await alt.waitForTimeout(warte); };
   await gehe("#/sortiment"); await gehe("#/analyse?b=exklusiv", 2500);
   const M = (f, a) => neu.evaluate(`(async()=>{const t=await import("/n/daten.js"),w=await import("/n/waren.js");return (${f})(t,w,${JSON.stringify(a ?? null)})})()`);
-  const KL = { serie: "serie", einzel: "einzel", art: "artikel", vfg: "farbe", var: "ausfuehrung" };
-  const fa = await alt.evaluate(() => Object.fromEntries(ZCApp.state._fp.l.map((p) => [p.k.replace(/\|(var|vfg)$/, "") + "|" + p.cls, [p.ids.slice().sort(), p.w.slice().sort(), p.hfb, p.unk, Math.round(Math.min(...p.eur) * 100)]]))), kl = (k) => k.replace(/\|([a-z]+)$/, (_, x) => `|${KL[x]}`);
-  vergleiche("Nur im Ausland", Object.fromEntries(Object.entries(fa).map(([k, v]) => [kl(k), v])), await M((t, w) => Object.fromEntries(w.auslandsprodukte().map((p) => [p.k.replace(/\|(ausfuehrung|farbe)$/, "") + "|" + p.klasse, [p.ids.slice().sort(), p.laender.slice().sort(), p.kat, p.ungeprueft, Math.round(Math.min(...p.euro) * 100)]]))));
+  // Zusammenfassung und Einordnung sind im Neubau absichtlich anders (nur was IKEA selbst verbindet); verloren gehen darf dabei keine Nummer
+  const nr1 = (l) => Object.fromEntries(l.map((x) => [`Nr. ${x[0]}`, x[1]]));
+  vergleiche("Nur im Ausland, Nummern", nr1(await alt.evaluate(() => ZCApp.state._fp.all.flatMap((p) => p.ids.map((i) => [i, p.hfb])))), nr1(await M((t, w) => w.auslandAlle().flatMap((p) => p.ids.map((i) => [i, t.kategorieZu(i)])))));
   vergleiche("Sortiment", await alt.evaluate(() => Object.fromEntries(ZCApp.state.kat.items.map((a) => [a.id, [a.no, a.name, a.price, a.prev, !!a.gone, a.gone ? String(a.gone).slice(0, 10) : "", a.first ? String(a.first).slice(0, 10) : "", a.pk, a.type, a.sers, a.colls.slice().sort(), a.nMk ?? null, a.col, a.ph.length]]))),
     await M((t) => Object.fromEntries([...t.D.artikel.values()].map((a) => [a.id, [a.no, a.name, a.price, a.prev, a.weg, a.weg ? String(t.wegSeit(a)).slice(0, 10) : "", a.neuAm || "", a.produkt, a.type, a.serien, a.kollektionen.slice().sort(), t.inMaerkten(a.id), a.col, t.verlauf(a).length]]))));
   vergleiche("Fundgrube", await alt.evaluate(() => Object.fromEntries(ZCApp.state.repo.current.filter((o) => o.active).map((o) => [o.id, [o.no, o.mid, o.price, o.disc, o.base ? null : o.age, o.art?.id || "", o.art?.pk || o.no || o.id]]))), await M((t) => Object.fromEntries(t.D.angebote.map((o) => [o.id, [o.no, o.markt, o.preis, o.rabatt, o.alter, o.a?.id || "", o.produkt]]))));
@@ -46,7 +46,8 @@ const vergleiche = (was, alt, neu) => { const A = Object.entries(alt), ab = A.fi
   vergleiche("Sortiment Deutschland", DA, DN);
   const LA = {}, LN = {};
   for (const cc of ["jp", "at", "us"]) { await gehe("#/sortiment"); await alt.selectOption("[data-landsel]", cc); await alt.waitForFunction(() => document.querySelector(".cnt.c2 span") && !/lädt/.test(document.querySelector(".landhd")?.innerText || "lädt"), null, { timeout: 20000 });
-    for (const [a, n] of [["", ""], ["neu", "neu"], ["nurdort", "nurdort"], ["auchde", "auchde"]]) { await alt.click(`[data-set="slSt|${a}"]`); await alt.waitForTimeout(400); LA[`${cc} ${n}`] = await stueck(".cnt.c2"); LN[`${cc} ${n}`] = await nummern(`#/sortiment?ort=${cc}&stand=${n}`); }
+    for (const [a, n] of [["", ""], ["neu", "neu"], ["auchde", "auchde"]]) { await alt.click(`[data-set="slSt|${a}"]`); await alt.waitForTimeout(400); LA[`${cc} ${n}`] = await stueck(".cnt.c2"); LN[`${cc} ${n}`] = await nummern(`#/sortiment?ort=${cc}&stand=${n}`); }
+    await alt.click('[data-set="slSt|nurdort"]'); await alt.waitForTimeout(400); { const x = await stueck(".cnt.c2"), y = await nummern(`#/sortiment?ort=${cc}&stand=nurdort`); if (!(y > 0 && y <= x)) bad.push(`Sortiment ${cc}, nicht in Deutschland: alt ${x} (jede fremde Nummer), neu ${y} (nur belegt Fehlendes)`); }
     await alt.click("[data-landgo]"); await alt.waitForTimeout(300); }
   vergleiche("Sortiment andere Länder", LA, LN);
   await gehe("#/timemachine", 1500); const TA = {}, TN = {}; for (const t of await alt.locator("[data-tmday]").evaluateAll((l) => l.map((x) => [x.dataset.tmday, x.querySelector(".tmc").textContent]))) { const g = (r) => +(t[1].match(r)?.[1] || 0); TA[t[0]] = [g(/(\d+) neu/), g(/(\d+) Var/), g(/(\d+) Preise/), g(/(\d+) weg/)]; }

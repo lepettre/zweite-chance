@@ -61,7 +61,7 @@ def catalog_events(db: dict, day: str, baseline: str | None = None) -> list[tupl
     for o in db.values():
         if o.get("status") == "stub":
             continue
-        if o["first_seen"] == day and day > first and (baseline is None or (baseline and day > baseline)):
+        if o["first_seen"] == day and [day, "nachgeholt"] not in (o.get("log") or []) and day > first and (baseline is None or (baseline and day > baseline)):
             ev.append(("neu", o))
         if [day, "gone"] in (o.get("log") or []):
             ev.append(("ausgelistet", o))

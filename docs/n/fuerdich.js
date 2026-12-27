@@ -1,7 +1,7 @@
 // Neubau, Vorlage „Für dich“: eine Liste, das Wichtigste zuerst. Jeder Eintrag sagt, warum er da steht, und zeigt den Weg des Produkts.
 import { esc, euro, zahl, tag, anzahl, lies, merke, zeitpunkt } from "./basis.js";
 import { D, einmal, meine, marktName, herzen, technikVon, letzteAenderung, ladeArchiv } from "./daten.js";
-import { auslandAlle, laenderVon, land, EUROPA, vor, veraendert, befristet, geraet, hierVerwandt, kategorieName, ware, prozent, flagge } from "./waren.js";
+import { auslandAlle, laenderVon, land, EUROPA, vor, veraendert, befristet, geraet, fehltHier, kategorieName, ware, prozent, flagge } from "./waren.js";
 import { alleTreffer, alarme } from "./auftraege.js";
 import { wegVon, nummernVon, kurz } from "./weg.js";
 import { strecke, punktreihe } from "./bilder.js";
@@ -50,8 +50,8 @@ export const eintraege = einmal(() => {
   }
   // 3. Ausland: nur was es hier wirklich nicht gibt, andere Stecker und Netzspannung nie
   for (const p of auslandAlle()) {
-    if (p.klasse === "ausfuehrung" || p.maerkte) continue;
-    const t = p.technik.length || p.ids.some(geraet); if (t && p.ids.some(hierVerwandt)) continue;
+    if (p.maerkte || !(fehltHier(p.klasse) || p.klasse === "farbe") || p.auslauf) continue;
+    const t = p.technik.length || p.ids.some(geraet);
     const europa = p.laender.some((c) => EUROPA.has(c)), wo = p.neuIn.filter((c) => p.laender.includes(c)), nah = wo.some((c) => EUROPA.has(c)) || (!wo.length && europa) ? 2 : 3;
     const erst = p.ids.some((i) => Object.values(D.laender.fs?.[i] || {}).some((d) => d >= v)), ort = wo.length > 3 ? `in ${wo.length} Ländern` : `in ${wo.map(land).join(", ")}`, id = p.ids.find((i) => D.laender.fs?.[i] || D.laender.nw?.[i]) || p.id;
     const frueher = erst && p.ids.some((i) => laenderVon(i).some(({ cc }) => !D.laender.fs?.[i]?.[cc] && !D.laender.nw?.[i]?.[cc]));      // andere Größen gab es schon: neu ist nur die Größe

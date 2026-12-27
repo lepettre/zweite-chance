@@ -2,7 +2,7 @@
 import { esc, zahl, anzahl, tageBis, euro, tag } from "./basis.js";
 import { D, einmal, herzen, meine, meineLaender, marktName, TECHNIK, technikVon, kategorieZu, ladeArchiv, inMaerkten } from "./daten.js";
 import { ausAdresse, alsAdresse } from "./filter.js";
-import { land, flagge, kategorieName, laenderVon, vergleichbar, klasse, RANG, auslandNach, lateinisch, artIn, bildVon, ware } from "./waren.js";
+import { land, flagge, kategorieName, laenderVon, vergleichbar, klasse, RANG, fehltHier, auslandNach, lateinisch, artIn, bildVon, ware } from "./waren.js";
 import { zuArtikel, warenKarte } from "./karten.js";
 import { punktreihe, balken } from "./bilder.js";
 import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, reihe, reiter, liste, leer, alsKacheln, darstellung, setzeDarstellung, mehr } from "./bausteine.js";
@@ -51,7 +51,7 @@ const neueProdukte = einmal(() => { const g = new Map(); for (const x of erschie
 const spaeter = einmal(() => [...D.artikel.values()].filter((a) => a.neuAm && inDe(a) && a.id[0] !== "s" && !D.laender?.fs?.[a.id] && laenderVon(a.id).length).map((a) => ({ id: a.id, kat: kategorieZu(a.id), technik: technikVon(a.id) })));
 function neues() {
   const alle = neueProdukte(), l = alle.filter(da), viele = l.filter((x) => x.orte.length > 1), einzeln = erschienen().filter(da).filter((x) => x.orte.length > 1), zuerst = zaehle(viele, (x) => x.orte.filter((o) => o[1] === x.orte[0][1]).map((o) => o[0])), abstand = einzeln.flatMap((x) => x.orte.filter((o) => o[1] !== x.orte[0][1]).map((o) => tageBis(x.orte[0][1], o[1])));
-  const nichtHier = l.filter((x) => !x.hier && x.kl !== "de" && x.kl !== "ausfuehrung"), je = zaehle(l, (x) => x.orte.map((o) => o[0])), tage = abstand.length ? Math.round(mitte(abstand)) : null;
+  const nichtHier = l.filter((x) => !x.hier && fehltHier(x.kl)), je = zaehle(l, (x) => x.orte.map((o) => o[0])), tage = abstand.length ? Math.round(mitte(abstand)) : null;
   const wahlen = [["mehrere", "in mehreren Ländern", (x) => x.orte.length > 1], ["nichtde", "noch nicht in Deutschland", (x) => nichtHier.includes(x)], ...je.map(([cc]) => [cc, fahne(cc), (x) => x.orte.some((o) => o[0] === cc)])], passt = wahlen.find((w) => w[0] === z.land)?.[2] || (() => true);
   const sort = l.filter(passt).sort((a, b) => b.orte[0][1].localeCompare(a.orte[0][1]) || b.orte.length - a.orte.length), kurz = (t) => `${t.slice(8, 10)}.${t.slice(5, 7)}.`;
   return { ...filter(alle),

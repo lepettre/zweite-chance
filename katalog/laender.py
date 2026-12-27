@@ -18,7 +18,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
-from . import api, model, store
+from . import api, arten, hier, model, store
 
 # Reihenfolge = Prioritaet: erst Nachbarn mit eigenem Profil, dann uebriges Europa, dann grosse Maerkte
 COUNTRIES = [
@@ -278,27 +278,107 @@ def caught_up(o: dict) -> bool:
     return any(m == "nachgeholt" for _, m in (o.get("log") or []))
 
 
-def siblings_de(dbs: dict, de_db: dict, foreign) -> dict[str, str]:
-    """Artikel, die es hier nicht gibt, deren Produkt aber schon: IKEA führt sie in irgendeinem Land als Farbe oder Größe eines
-    Artikels, den es in Deutschland gibt. {Artikel: deutscher Artikel}"""
-    out: dict[str, str] = {}
-    here = {i for i, o in de_db.items() if o.get("status") == "active"}
-    for db in dbs.values():
-        world = {}
+PHOTO = re.compile(r"_(pe\d+)_", re.I)
+
+
+ENGLISH = ("gb", "ie", "us", "ca", "au", "nz", "sg", "in", "sa", "ae", "my", "ph")
+
+
+def learn_english(dbs: dict) -> dict[str, dict[str, str]]:
+    """Je Land: Bezeichnung dort -> englische Bezeichnung (häufigste Zuordnung, mindestens die Hälfte der Fälle)"""
+    en: dict[str, str] = {}
+    for c in ENGLISH:
+        for i, o in (dbs.get(c) or {}).items():
+            if o.get("kind"):
+                en.setdefault(i, o["kind"].strip().lower())
+    out = {}
+    for c, db in dbs.items():
+        m: dict[str, dict[str, int]] = {}
         for i, o in db.items():
-            if o["status"] != "moved":
-                world[local_id(o)] = i
+            if o.get("kind") and i in en:
+                k = m.setdefault(o["kind"].strip().lower(), {}); k[en[i]] = k.get(en[i], 0) + 1
+        out[c] = {lk: max(v, key=v.get) for lk, v in m.items() if max(v.values()) * 2 >= sum(v.values())}
+    return out
+
+
+def same_product(dbs: dict, de_db: dict) -> dict[str, str]:
+    """Welche Artikelnummern sind dasselbe Produkt? Zwei Belege von IKEA, sonst nichts:
+    1. die Variantenliste (Farben und Größen) irgendeines Landes, bei gleichem Namen;
+    2. dasselbe Produktfoto (gleiche Fotonummer) bei gleichem Namen und gleicher Art. So finden sich Ausführungen mit anderer
+       Nummer, etwa mit anderem Stecker. Das Foto allein reicht nicht: Bezüge für Sofa und Hocker zeigen oft dasselbe Bild.
+    Gleicher Name allein reicht nie: SYMFONISK ist eine Serie, kein Produkt. {Nummer: Gruppe}"""
+    up: dict[str, str] = {}
+
+    def root(i: str) -> str:
+        up.setdefault(i, i)
+        while up[i] != i:
+            up[i] = up[up[i]]
+            i = up[i]
+        return i
+
+    def latin(o: dict) -> str:
+        return re.sub(r"[^a-zà-ÿ]+", "", (o.get("name") or "").lower())
+
+    def usable(o: dict) -> bool:
+        return o.get("status") not in ("moved", "stub")
+
+    names, kinds, areas, photo = {}, {}, {}, {}
+    for cc, db in {"de": de_db, **dbs}.items():
+        world = {} if cc == "de" else {local_id(o): i for i, o in db.items() if usable(o)}
         for i, o in db.items():
-            if o["status"] == "moved" or not o.get("vars"):
+            if not usable(o):
                 continue
-            # Nummer im Land unbekannt: nur bei gleichem Namen auch die deutsche nehmen (örtliche Nummern könnten zufällig gleich sein)
-            group = [i] + [v if v in db and db[v]["status"] != "moved" else world.get(v) or (v if v in here and de_db[v].get("name") == o.get("name") else "")
-                           for v in o["vars"].split(",")]
-            de = next((g for g in sorted(group) if g in here), None)
-            if de:
-                for g in group:
-                    if g in foreign and g not in here:
-                        out.setdefault(g, de)
+            n = latin(o)
+            root(i)
+            names.setdefault(i, set()).add(n)
+            if o.get("kind"):
+                kinds.setdefault(i, {})[cc] = o["kind"].strip().lower()
+            if o.get("pa"):
+                areas.setdefault(i, o["pa"])
+            for v in filter(None, (o.get("vars") or "").split(",")):
+                # Nummer im Land unbekannt: auch die deutsche nehmen (gleicher Name schützt vor zufällig gleichen örtlichen Nummern)
+                g, src = (v, db) if v in db and usable(db[v]) else (world[v], db) if v in world else (v, de_db)
+                if g and g in src and usable(src[g]) and latin(src[g]) == n:
+                    up[root(g)] = root(i)
+            m = PHOTO.search(o.get("img") or "")
+            if m and i[:1] != "s":
+                photo.setdefault(m.group(1).lower(), set()).add(i)
+
+    def alike(a: str, b: str) -> bool:
+        both = kinds.get(a, {}).keys() & kinds.get(b, {}).keys()
+        if not (names[a] & names[b]) - {""}:
+            return False
+        return any(kinds[a][c] == kinds[b][c] for c in both) if both else bool(areas.get(a)) and areas.get(a) == areas.get(b)
+
+    for same in photo.values():
+        clusters: list[list[str]] = []
+        for i in sorted(same):
+            own = next((c for c in clusters if all(alike(i, j) for j in c)), None)
+            if own:
+                up[root(i)] = root(own[0])
+                own.append(i)
+            else:
+                clusters.append([i])
+    return {i: root(i) for i in names}
+
+
+def siblings_de(group: dict[str, str], de_db: dict, foreign) -> dict[str, str]:
+    """Artikel, die es hier nicht gibt, deren Produkt aber schon. {Artikel: deutscher Artikel}"""
+    here: dict[str, str] = {}
+    for i in sorted(de_db):
+        if de_db[i].get("status") == "active" and i in group:
+            here.setdefault(group[i], i)
+    return {i: here[group[i]] for i in foreign if group.get(i) in here}
+
+
+def running_out(dbs: dict, foreign) -> dict[str, list[str]]:
+    """Länder, in denen IKEA den Artikel als letzte Chance oder auslaufend führt"""
+    out: dict[str, list[str]] = {}
+    for c, db in dbs.items():
+        for i in foreign:
+            o = db.get(i)
+            if o and o["status"] == "active" and (o.get("last") or o.get("tag") == "DISCONTINUED_PRODUCT"):
+                out.setdefault(i, []).append(c)
     return out
 
 
@@ -325,8 +405,9 @@ def known_products(db: dict, first_day: str) -> set[str]:
     return {i for i in db if root(i) in base}
 
 
-def build_matrix(index: dict, de_db: dict) -> dict:
+def build_matrix(index: dict, de_db: dict, found_here: dict | None = None) -> dict:
     """Preis je Land und Artikel (nur aktuelle Artikel) plus Angaben zu Artikeln, die es in Deutschland nicht gibt."""
+    found_here = found_here if found_here is not None else store.read_bin(hier.FILE, {}) or {}
     countries = [c for c, _ in COUNTRIES if c in index.get("countries", {})]
     dbs = {c: model.unpack(store.read_bin(f"intl-{c}.bin")) for c in countries}
     ids = sorted({i for db in dbs.values() for i, o in db.items() if o["status"] == "active"})
@@ -376,6 +457,18 @@ def build_matrix(index: dict, de_db: dict) -> dict:
                 if t:
                     return t
         return ""
+    def translated(i: str) -> str:
+        """Kein deutsches Gegenstück: feste Übersetzung (arten.txt), direkt oder über die englische Bezeichnung derselben Nummer"""
+        for c in ENGLISH + tuple(countries):
+            t = arten.german(((dbs.get(c) or {}).get(i) or {}).get("kind") or "")
+            if t:
+                return t
+        for c in countries:                                    # örtliche Bezeichnung -> englische, gelernt aus gemeinsamen Nummern
+            t = arten.german(english[c].get(((dbs[c].get(i) or {}).get("kind") or "").strip().lower(), ""))
+            if t:
+                return t
+        return ""
+
     def de_kind(i: str) -> str:
         for c in countries:
             o = dbs[c].get(i)
@@ -383,7 +476,9 @@ def build_matrix(index: dict, de_db: dict) -> dict:
                 t = kinds[c].get(o["kind"].strip().lower())
                 if t:
                     return t
-        return ""
+        return translated(i)
+    english = learn_english(dbs)
+    group = same_product(dbs, de_db)
     foreign, nw = {}, {}
     # Angaben bevorzugt aus deutschsprachigen Laendern (Art des Artikels auf Deutsch), dann englischsprachigen
     pref = [c for c in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg") if c in countries] + [c for c in countries if c not in ("at", "ch", "ie", "gb", "us", "ca", "au", "nz", "sg")]
@@ -429,7 +524,8 @@ def build_matrix(index: dict, de_db: dict) -> dict:
     old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
     fs = {i: m for i, m in fs.items() if i not in old}
     return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "sd": siblings_de(dbs, de_db, foreign), "nw": nw, "fs": fs, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
+            "ids": ids, "p": prices, "x": foreign, "sd": siblings_de(group, de_db, foreign), "pg": {i: group[i] for i in foreign if group.get(i, i) != i}, "la": running_out(dbs, foreign),
+            "wg": {i: n for i in foreign for n in [sum(1 for db in dbs.values() if db.get(i, {}).get("status") == "gone")] if n}, "nw": nw, "fs": fs, "hi": {i: v[1] for i, v in found_here.items() if v[1] and i in foreign}, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
 
 
 def build_history(index: dict, de_db: dict) -> dict:
@@ -544,7 +640,12 @@ def main(argv=None) -> int:
         print(f"[laender] {cc}: {index['countries'][cc]['active']} Artikel ({cur}), {stats}")
     store.write_bin("intl-index.bin", index)
     de_db = store.load_db()
-    store.write_bin("intl.bin", build_matrix(index, de_db))
+    matrix = build_matrix(index, de_db)
+    try:                                                 # Fremde Nummern bei ikea.de nachschlagen: gibt es sie hier doch, gab es sie früher?
+        matrix["hi"] = {i: v[1] for i, v in hier.check(list(matrix["x"]), now()[:10]).items() if v[1] and i in matrix["x"]}
+    except Exception as ex:
+        print(f"[laender] ikea.de nicht geprüft: {ex}")
+    store.write_bin("intl.bin", matrix)
     store.write_bin("verlauf.bin", build_history(index, de_db))
     print(f"[laender] fertig: {', '.join(done) or 'nichts faellig'} in {round(time.time() - t0)} s")
     return 0

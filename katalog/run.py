@@ -13,7 +13,7 @@ import time
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timezone
 
-from . import api, fotos, model, pruef, store
+from . import api, fotos, model, nachholen, pruef, store
 
 SITEMAP_MIN = 10000    # weniger Eintraege in den Produkt-Sitemaps -> Lesefehler, Sitemap nicht verwenden
 MIN_SHARE = 0.7        # weniger als 70 % des bekannten aktiven Bestands gesehen -> Lauf zaehlt als unvollstaendig
@@ -219,6 +219,15 @@ def main(argv=None) -> int:
             except api.Blocked as ex:
                 print(f"[katalog] Nachladen gesperrt: {ex}")
             gap = {**gaps(db, in_map), **real, "day": day, "filled": gap.get("filled", 0)}
+    if not blocked and not a.limit:                 # Fehlende Farben, Größen und Artikel mit deutscher Produktseite nachholen
+        try:
+            first = not meta.get("nachgeholt_seit")
+            got = nachholen.run(db, day, store.read_bin("hier.bin", {}) or {}, first, meta.get("baseline_until"))
+            if not got["blocked"]:
+                meta["nachgeholt_seit"] = meta.get("nachgeholt_seit") or day
+            print(f"[katalog] Nachgeholt: {len(got['found'])} Artikel aus {got['asked']} offenen Nummern")
+        except Exception as ex:
+            print(f"[katalog] Nachholen fehlgeschlagen: {ex}")
     version = store.save_db(db)
     if not blocked:                                 # Prüfung: Tagesabdruck, Stichprobe, Fotos sichern
         try:
@@ -249,7 +258,8 @@ def main(argv=None) -> int:
     # Ende der Anlernphase: erster Tag, an dem keine Sitemap-Luecke mehr offen ist. Alles bis dahin gilt als Startbestand.
     baseline = meta.get("baseline_until") or (day if gap and gap.get("only_sitemap", 1) == 0 and complete else None)
     store.write_bin("meta.bin", {"updated": ts, "items_version": version, "last_run": run, "runs": runs, "gaps": gap, "schema": 1,
-                                 **({"baseline_until": baseline} if baseline else {})})
+                                 **({"baseline_until": baseline} if baseline else {}),
+                                 **({"nachgeholt_seit": meta["nachgeholt_seit"]} if meta.get("nachgeholt_seit") else {})})
     print(f"[katalog] fertig: {run}")
     if items and not blocked:                       # Folgen: neue, ausgelistete, im Preis geaenderte Artikel melden
         try:

@@ -31,9 +31,11 @@ h1{font-size:var(--s5);line-height:1.05;letter-spacing:-.03em}.titel p{color:var
 .reihe>i{flex:none;width:1px;background:var(--linie);margin:8px 0}
 .reihe.linie{gap:20px;padding-block:0}.reihe.linie button{background:none;border-radius:0;padding:0;min-height:40px;color:var(--leise);border-bottom:2px solid transparent}
 .reihe.linie button[aria-pressed=true]{color:var(--tinte);border-color:var(--tinte)}.reihe.linie button[aria-pressed=true] small{color:var(--leise)}
-.leiste{display:flex;justify-content:space-between;gap:12px;border-top:1px solid var(--linie);margin-top:4px}
+/* Sortieren ist keine Auswahl: abgesetzt von den Filtern, mit Beschriftung */
+.leiste{display:flex;align-items:center;gap:14px;border-top:1px solid var(--tinte);margin-top:12px}.leiste .wonach{flex:none;color:var(--leise);font-size:var(--s1)}.leiste .reiter:last-child{margin-left:auto}
+.titel.mit{grid-template-columns:minmax(0,1fr) auto}
 .reiter{display:flex;gap:14px}.reiter button{min-height:44px;color:var(--leise);white-space:nowrap}.reiter button[aria-pressed=true]{color:var(--tinte);font-weight:700}
-@media(min-width:700px){.reiter svg{display:none}}@media(max-width:699px){.reiter svg+span{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}.reiter button:has(svg){position:relative;width:32px;display:grid;place-items:center}.leiste .reiter:last-child{gap:4px;margin-right:-5px;flex:none}.leiste .reiter:first-child{gap:12px;overflow-x:auto;scrollbar-width:none}}
+@media(min-width:700px){.reiter svg{display:none}}@media(max-width:699px){.reiter svg+span{position:absolute;opacity:0;pointer-events:none;width:1px;height:1px;overflow:hidden}.reiter button:has(svg){position:relative;width:32px;display:grid;place-items:center}.leiste .reiter button{flex:none}.leiste .reiter:last-child{gap:4px;margin-right:-5px;flex:none}.leiste .wonach+.reiter{gap:12px;min-width:0;overflow-x:auto;scrollbar-width:none}}
 .merken{color:var(--leise);padding:0 0 12px}.merken button,.merken a,.hinweis a{color:var(--blau);font-weight:600}
 .hinweis{background:#fff6bf;padding:8px 12px;margin:4px 0}.leer{padding:48px 0;color:var(--leise);font-size:var(--s3)}
 .mehr{display:block;width:100%;max-width:360px;margin:24px auto 0;min-height:48px;border:1px solid var(--tinte);border-radius:24px;font-weight:600}.mehr+p{text-align:center}
@@ -53,10 +55,10 @@ article{position:relative}article a{display:block}.foto{display:grid;place-items
 .zugang{max-width:320px;margin:20vh auto 0;display:grid;gap:12px}.zugang input{height:48px;border:1px solid var(--tinte);padding:0 12px;font-size:var(--s3)}.zugang button{height:48px;background:var(--tinte);color:#fff;font-weight:600}
 
 @media(hover:hover){article a:hover .name{text-decoration:underline}.reihe button:hover{color:var(--tinte)}.reihe:not(.linie) button:not([aria-pressed=true]):hover{background:var(--linie)}.reiter button:hover{color:var(--tinte)}}
-@media(max-width:699px){.titel{grid-template-columns:minmax(0,auto) minmax(150px,1fr)}.titel p span{display:none}}
+@media(max-width:699px){.titel:not(.mit){grid-template-columns:minmax(0,auto) minmax(150px,1fr)}.titel p span{display:none}}
 @media(min-width:1000px){
   .kopf{grid-template-columns:auto 1fr auto;gap:40px}.kopf nav{grid-column:2;grid-row:1;justify-content:flex-start;gap:28px;align-self:stretch}.kopf nav a{font-size:var(--s3);display:grid;align-items:center}.marke{height:56px}
-  .titel{grid-template-columns:1fr 360px;padding-top:24px}.titel p{font-size:var(--s2)}
+  .titel{padding-top:24px}.titel:not(.mit){grid-template-columns:1fr 360px}.titel p{font-size:var(--s2)}
   .spalten{display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;margin-top:12px}.spalten>aside{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
   .reihe.senkrecht{flex-direction:column;gap:0;margin:0;padding:0}.reihe.senkrecht button{display:flex;justify-content:space-between;align-items:center;background:none;border-radius:4px;padding:0 10px;min-height:34px;text-align:left;gap:8px;white-space:normal;line-height:1.2}.reihe.senkrecht button[aria-pressed=true]{background:var(--tinte)}
   .spalten>div .reihe{flex-wrap:wrap;margin:0;padding:0 0 4px}.reihe.linie{flex-wrap:nowrap;border-bottom:1px solid var(--linie)}
@@ -137,6 +139,8 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 .zeit{margin-left:auto}@media(max-width:699px){.zeit button[aria-pressed=true]{color:#fff;background:var(--tinte);border-radius:16px;min-height:32px;align-self:center}.leiste{gap:6px}}
 /* Der Seitenname steht in der Navigation, die Zahl an der Auswahl: hier nur für Vorleseprogramme */
 .vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.titel:has(>.vorlesen){grid-template-columns:1fr;padding:12px 0 4px}
-@media(min-width:1000px){.titel:has(>.vorlesen){padding-top:20px}.titel>.vorlesen~.suche{max-width:520px}}
+.titel:has(>.vorlesen){grid-template-columns:1fr;padding:12px 0 4px}.titel.mit:has(>.vorlesen){grid-template-columns:minmax(0,1fr) auto}
+@media(min-width:1000px){.titel:has(>.vorlesen){padding-top:20px}.titel>.vorlesen~.suche{max-width:520px}.titel.mit:has(>.vorlesen){grid-template-columns:520px auto}}
 @media(max-width:999px){[data-teil]:has(+[data-teil=feld]>.feld) .reihe :not(.filter){display:none}}
+/* Handy: „Sortieren nach“ steht über den Wörtern, damit alle Platz haben */
+@media(max-width:699px){.leiste{position:relative;padding-top:16px}.leiste .wonach{position:absolute;top:6px;left:0}}

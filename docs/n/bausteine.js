@@ -1,6 +1,7 @@
 // Neubau, Bausteine: Jede Aufgabe hat genau ein Aussehen, und alle Seiten benutzen dieselben.
 //   reihe()   Auswahl zum Antippen, immer mit Trefferzahl      reiter()  Sortierung und Darstellung
 //   liste()   Produkte als Kacheln oder Zeilen                 hinweis() Meldung auf der Seite
+import { klartext } from "./worte.js";
 import { $, LS, esc, zahl, euro, preis, lies, merke } from "./basis.js";
 
 const HERZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3 14.8 3 9.2C3 6.4 5.1 4.5 7.6 4.5c1.9 0 3.5 1.1 4.4 2.7.9-1.6 2.5-2.7 4.4-2.7 2.5 0 4.6 1.9 4.6 4.7 0 5.6-9 11.1-9 11.1z"/></svg>';
@@ -23,7 +24,7 @@ export function kopf(aktiv, version, neu = 0) {
 export const suchfeld = (wert, text) => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
 
 /** Kopf einer Hauptseite: Der Name steht schon in der Navigation und die Trefferzahl an der Auswahl, beide werden hier nur vorgelesen */
-export const kopfzeile = (name, suche, dazu = "") => `<div class="titel"><h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>${suche}${dazu}</div>`;
+export const kopfzeile = (name, suche, dazu = "") => `<div class="titel${dazu ? " mit" : ""}"><h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>${suche}${dazu}</div>`;
 /** Lange Auswahl für das Feld: die häufigsten zuerst, der Rest auf Wunsch. werte = [{ wert, text, n, an }] */
 export function langeReihe(name, titel, werte, ganz) {
   const l = werte.filter((x) => x.n || x.an).sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, "de")), kurz = ganz || l.length <= 14 ? l : l.filter((x, i) => i < 12 || x.an);
@@ -53,8 +54,8 @@ const kosten = (p) => `${p.ab ? "<small>ab</small> " : ""}${preis(p.preis)}`;
 const nachlass = (p) => `${p.vorher > p.preis ? `<s>${euro(p.vorher)}</s>` : ""}${p.rabatt ? ` <b class="gut">−${p.rabatt} %</b>` : ""}`;
 const foto = (p, groesse) => (p.bild ? `<img src="${esc(p.bild)}?f=${groesse}" alt="" loading="lazy" decoding="async">` : "");
 const punkt = (p) => (p.neu ? '<i class="neu" title="neu seit deinem letzten Besuch"></i>' : "");
-const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(p.art)}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.kurz ?? p.fakten.split(" · ")[0]}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
-const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(p.art)}</span><span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(klartext(p.art))}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.kurz ?? p.fakten.split(" · ")[0]}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(klartext(p.art))}</span><span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
 export const liste = (produkte, gemerkt, alsKacheln) => `<div class="${alsKacheln ? "kacheln" : "zeilen"}">${produkte.map((p) => (alsKacheln ? kachel : zeile)(p, gemerkt)).join("")}</div>`;
 export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button class="mehr" data-tu="mehr">${zahl(Math.min(schritt, gesamt - gezeigt))} weitere zeigen</button><p class="still">${zahl(gezeigt)} von ${zahl(gesamt)} gezeigt</p>` : "");
 
@@ -68,6 +69,8 @@ export const zwischentitel = (text) => `<h2>${esc(text)}</h2>`;
 
 /** Liste oder Kacheln: je Übersicht gemerkt, gemeinsam mit der bisherigen App */
 export const alsKacheln = (seite) => (lies(LS.view, {})[seite] || "kacheln") === "kacheln";
+/** Sortieren ist keine Auswahl: eigene, beschriftete Zeile direkt über den Produkten, rechts davon Liste oder Kacheln */
+export const sortierzeile = (werte, aktiv, seite) => `<div class="leiste"><span class="wonach">Sortieren nach</span>${reiter("sort", "Sortieren nach", werte, aktiv)}${darstellung(seite)}</div>`;
 export const darstellung = (seite) => reiter("ansicht", "Darstellung", [["liste", `${ZEILEN}<span>Liste</span>`], ["kacheln", `${KACHELN}<span>Kacheln</span>`]], alsKacheln(seite) ? "kacheln" : "liste");
 export const setzeDarstellung = (seite, wert) => merke(LS.view, { ...lies(LS.view, {}), [seite]: wert });
 

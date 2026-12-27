@@ -5,11 +5,11 @@ import { auswerten, ausAdresse, alsAdresse } from "./filter.js";
 import { ware, kategorieName, land, bildVon } from "./waren.js";
 import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, alarme, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
 import { warenKarte, zielVon, zuAngebot, zuArtikel } from "./karten.js";
-import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
+import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Merkliste";
 const VORGABE = { teil: "artikel", wo: "", kat: "", technik: "", designer: "", ort: "", sort: "zuletzt", art: "suche", stand: "", fuer: "", q: "" }, SCHRITT = 60, OHNE = "ohne";
-const SORTIERUNG = [["zuletzt", "Zuletzt"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"]];
+const SORTIERUNG = [["zuletzt", "Zuletzt gemerkt"], ["preis", "Günstigste"], ["teuer", "Teuerste"], ["name", "Name"]];
 let z = { ...VORGABE }, gezeigt = SCHRITT, offen = "", filter = "", ganz = "", staende = null, seit = "";
 
 export function oeffne(p, shown) { ganz = "";  z = ausAdresse(p, VORGABE); gezeigt = Math.max(SCHRITT, shown || 0); offen = ""; seit = lies(LS.notes, null) || "9999"; ladeMeldungen(); if (!D.verlauf) ladeVerlauf().then((d) => d && document.dispatchEvent(new Event("nachgeladen"))); }
@@ -51,9 +51,9 @@ function artikelTeile() {
     alarme: alarmreihe(alarme()),
     ort: reihe("ort", "Markt oder Land", [[wahl("ort", "", "Überall", { immer: true, n: n("wo", z.wo) }), ...(eigene.length > 1 ? [markt("meine")] : []), ...eigene.map(markt)], [...laender.filter(meinLand).map(landWahl).sort(nach), ...(z.ort && !mein(z.ort) && !(z.ort.startsWith("c:") && meinLand(z.ort)) ? [z.ort.startsWith("c:") ? landWahl(z.ort) : markt(z.ort.slice(2))] : [])]], "linie"),
     kat: reihe("kat", "Kategorie", katWahl, "senkrecht"),
-    feld: `${feld(filter, [["Merkmale", reihe("wahl", "Merkmale", [technikWahl, woWahl], "breit"), "schmal"], ["Designer", langeReihe("wahl", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), filter === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", katWahl, "breit"), "schmal"], ["Land", reihe("ort", "Land", [fremdeOrte.map(landWahl).sort(nach)], "breit")], ["Andere Märkte", reihe("ort", "Markt", [maerkte1], "breit")]])}${gewaehlt([z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.designer && { tu: "wahl", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean))}`,
+    feld: `${feld(filter, [["Technik", reihe("wahl", "Technik", [technikWahl], "breit"), "schmal"], ["Wo erhältlich", reihe("wahl", "Wo erhältlich", [woWahl], "breit"), "schmal"], ["Designer", langeReihe("wahl", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), filter === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", katWahl, "breit"), "schmal"], ["Land", reihe("ort", "Land", [fremdeOrte.map(landWahl).sort(nach)], "breit")], ["Andere Märkte", reihe("ort", "Markt", [maerkte1], "breit")]])}${gewaehlt([z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.designer && { tu: "wahl", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean))}`,
     wahl: merkmale(filterknopf(filter, werte("designer").length > 0 || !!z.designer), reihe("wahl", "Merkmale", [technikWahl, woWahl])),
-    sort: `<div class="leiste">${reiter("sort", "Sortieren", SORTIERUNG, z.sort)}${darstellung("merk")}</div>`,
+    sort: sortierzeile(SORTIERUNG, z.sort, "merk"),
     liste: !alle.length ? leer("Noch nichts gemerkt. Das Herz an einem Artikel merkt ihn hier.") : l.length ? liste(l.slice(0, gezeigt).map((w) => w.karte), herzen(), alsKacheln("merk")) : leer("Dazu ist nichts gemerkt. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
   };

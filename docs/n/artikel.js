@@ -1,7 +1,8 @@
 // Neubau, Artikelseite: Angebot, Produkt und Artikel aus dem Ausland auf einer Seite. Zuerst alle Details, danach das Umfeld.
 import { ZC, esc, zahl, anzahl, euro, preis, vorTagen, melde, tag } from "./basis.js";
 import { D, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, ladeVerlauf, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
-import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, beiIkea } from "./waren.js";
+import { klartext } from "./worte.js";
+import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, aehnlich, beiIkea } from "./waren.js";
 import { meldet } from "./auftraege.js";
 import { warenKarte, inLaendern, spanne } from "./karten.js";
 import { punktreihe, verlaufsbild } from "./bilder.js";
@@ -57,22 +58,25 @@ function fotos() {
 /* ---------- Name, Preis, Stand ---------- */
 function stand() {
   const { a, x } = w, z1 = !a && x ? zwillingArtikel(w.id) : null, hin = z1 ? ` <a href="#/artikel?id=${encodeURIComponent(z1.id)}">${esc(z1.name)} in Deutschland ansehen</a>` : "";
-  if (a && !a.weg) return a.last ? "Letzte Chance: läuft in Deutschland aus." : "";
+  if (a && !a.weg) return a.last ? "Läuft in Deutschland aus." : "";
   const wo = w.maerkte ? `In Deutschland nur im Markt: in ${anzahl(w.maerkte, "Markt", "Märkten")} im Sortiment.` : "";
   if (wo) return wo;
-  if (w.klasse === "ausfuehrung") return `In Deutschland als andere Ausführung erhältlich (Stecker, Netzspannung oder Anschluss).${hin}`;
+  if (w.klasse === "hier") return `Diese Nummer hat eine <a href="https://www.ikea.com/de/de/p/-${esc(w.id)}/" target="_blank" rel="noopener">Produktseite bei IKEA Deutschland</a>. Preis und Details folgen mit der nächsten Erfassung.`;
+  if (w.klasse === "ausfuehrung") return `In Deutschland in anderer Ausführung erhältlich, etwa mit anderem Stecker oder in anderer Farbe.${hin}`;
+  if (w.klasse === "unklar") { const g = aehnlich(w.id); return `Zuordnung unklar: In Deutschland gibt es <a href="#/artikel?id=${encodeURIComponent(g.id)}">${esc(g.name)}, ${esc(klartext(g.kind))}</a>. Ob es dasselbe Produkt ist, belegt IKEA nicht.`; }
   if (w.klasse === "farbe") return `Das Produkt gibt es in Deutschland, aber nicht in dieser Farbe oder Größe.${hin}`;
   if (a) return `In Deutschland ausgelistet am ${datum(wegSeit(a))}.${w.laender.length ? ` Noch ${esc(inLaendern(w.laender.map((l) => l.cc)))}.` : ""}`;
   if (!w.laender.length && w.frueher.length) return `Nicht mehr erhältlich. Zuletzt ${w.frueher.slice(0, 3).map((f) => `in ${esc(land(f.cc))} bis ${datum(f.am)}`).join(", ")}.`;
   if (!x) return "In keinem Sortiment erfasst, nur als Angebot in der Fundgrube.";
-  return `Nicht in Deutschland, weder online noch im Markt${w.maerkte == null ? " (Märkte noch nicht geprüft)" : ""}. ${KLASSEN.find(([k]) => k === w.klasse)?.[1].replace(/^./, (c) => c.toUpperCase()) || ""}, ${esc(inLaendern(w.laender.map((l) => l.cc)))}.`;
+  const p = auslandNach().get(w.id);
+  return [`Nicht in Deutschland, weder online noch im Markt${w.maerkte == null ? " (Märkte noch nicht geprüft)" : ""}`, KLASSEN.find(([k]) => k === w.klasse)?.[1], p?.war && "Die Nummer gab es früher bei IKEA Deutschland", p?.auslauf && "Läuft aus oder ist nur noch in wenigen Ländern zu haben", p?.neuArt === "neu" && "In den letzten 30 Tagen erstmals aufgetaucht", p?.ikeaNeu && "Von IKEA dort als neu markiert, seit wann ist unbekannt", esc(inLaendern(w.laender.map((l) => l.cc))).replace(/^./, (c) => c.toUpperCase())].filter(Boolean).join(". ") + ".";
 }
 function haupt() {
   const { a } = w, c = a && letzteAenderung(a), r = herzRegeln(w.no), an = r.some(meldet), varianten = a ? [...D.artikel.values()].filter((v) => v.produkt === a.produkt && !v.huelle) : (auslandNach().get(w.id)?.ids || []).map((id) => ({ id, fremd: D.laender.x[id] }));
   const kosten = o ? `<p class="betrag">${preis(o.preis)}</p><p>${o.vorher > o.preis ? `regulär ${euro(o.vorher)}` : ""}${o.rabatt ? ` <b class="gut">−${o.rabatt} %</b>` : ""}${a && !a.weg && Math.abs(a.price - (o.vorher || 0)) > 0.01 ? ` · heute im Sortiment ${euro(a.price)}` : ""}</p>`
     : `<p class="betrag">${w.ab ? "<small>ab</small> " : ""}${preis(w.preis)}</p>${a && !a.weg ? `<p>${a.prev ? `<b class="gut">reduziert</b>, vorher ${euro(a.prev)}${a.vto ? `, gilt bis ${datum(a.vto)}${befristet(a) ? "" : " (dauerhafte Senkung)"}` : ""}` : c?.von ? `${c.auf < c.von ? `<b class="gut">gesenkt</b>` : `<b class="teurer">erhöht</b>`} am ${datum(c.am)}, vorher ${euro(c.von)}` : `<span class="still">seit ${datum(D.ersterTag)} unverändert</span>`}</p>` : w.euro.length > 1 ? `<p class="still">${spanne(w.euro)}, umgerechnet nach EZB-Kurs</p>` : ""}`;
   const s = stand(), art = o && !a ? o.art : w.art;
-  return `<h1>${esc(titel)}</h1><p class="unter">${esc([art, a?.col, a?.measure].filter(Boolean).join(", "))}</p>${kosten}
+  return `<h1>${esc(titel)}</h1><p class="unter">${esc([klartext(art), a?.col, a?.measure].filter(Boolean).join(", "))}</p>${kosten}
     <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? "Telegram meldet Angebote" : "Bei Angebot per Telegram melden"}</button></p>${s ? hinweis(s) : ""}
     ${o ? angebot() : ""}
     ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Farbe oder Größe", "Farben und Größen")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
@@ -98,7 +102,7 @@ function angaben() {
     ["Technik", w.technik.filter((t) => t !== "Elektro" || w.technik.length === 1).map((t) => `<a href="#/sortiment?technik=${t}">${t}</a>`).join(", ")],
     a && [a.set ? "Set aus" : "Serie", a.serien.map((s) => verweis(`serie:${s}`, s)).join(" + ")], a?.kollektionen.length && ["Kollektion", a.kollektionen.map((s) => verweis(`koll:${s}`, s)).join(", ")],
     a?.rcount && ["Bewertung", `${String(a.rating).replace(".", ",")} von 5 bei ${zahl(a.rcount)} Stimmen`], a && ["Im Sortiment", `${a.neuAm ? `seit ${datum(a.neuAm)}` : `schon vor dem ${datum(D.ersterTag)}`}${a.weg ? `, ausgelistet am ${datum(wegSeit(a))}` : ""}`],
-    !a && x && x[8] !== x[1] && !["at", "ch"].includes(x[3]) && [`Name dort`, `${esc(x[1])} <span class="still">(${esc(land(x[3]))})</span>`], neu.length && ["Als neu markiert", neu.map(land).join(", ")], erst.length && ["Erstmals erfasst", erst.slice(0, 6).map(([c, t]) => `${land(c)} ${datum(t).slice(0, 6)}`).join(", ") + (erst.length > 6 ? ` und ${erst.length - 6} weitere` : "")]])}`;
+    !a && x && x[8] !== x[1] && !["at", "ch"].includes(x[3]) && [`Name dort`, `${esc(x[1])} <span class="still">(${esc(land(x[3]))})</span>`], neu.length && ["Laut IKEA neu in", neu.map(land).join(", ")], erst.length && ["Erstmals erfasst", erst.slice(0, 6).map(([c, t]) => `${land(c)} ${datum(t).slice(0, 6)}`).join(", ") + (erst.length > 6 ? ` und ${erst.length - 6} weitere` : "")]])}`;
 }
 
 /* ---------- Umfeld ---------- */

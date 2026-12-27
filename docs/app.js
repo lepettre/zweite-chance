@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.95";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.96";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -163,7 +163,7 @@
       S.stableDay = [...byDay].filter(([, n]) => n >= 500).map(([d2]) => d2).sort().pop() || first; }
     for (const o of items) {
       // Anlernphase: alles, was bis zum Schließen der Sitemap-Lücken erfasst wurde, ist Startbestand (nie "neu")
-      o.base = !meta?.baseline_until || o.first_seen <= S.stableDay;
+      o.base = !meta?.baseline_until || o.first_seen <= S.stableDay || (o.log || []).some((l) => l[1] === "nachgeholt");
       o.first = o.base ? null : o.first_seen;
       o.gone = o.status === "gone" ? (!o.cat && (o.log || []).filter((l) => l[1] === "gone").pop()?.[0]) || o.last_seen : null;   // ohne Kategorie nur reihum geprüft: Tag der Feststellung
       o.stub = o.status === "stub";
@@ -881,7 +881,7 @@
   const headKey = (k) => kindKey(k).split(" ")[0] || "";
   // dasselbe Produkt in Deutschland unter anderer Artikelnummer (Farbe, Größe, Länder-Ausführung): gleicher Name, gleicher IKEA-Produktbereich
   // und gleiche Art. Die Art ist nur vergleichbar, wenn sie aus Österreich oder der Schweiz (deutsch) stammt; sonst zählt es nicht als dasselbe.
-  const twinDe = (id) => { if (S.intl?.sd?.[id]) return true; const x = S.intl?.x?.[id]; if (!x) return false; const D = deProd(), nk = nameKey(x[0]); if (!nk) return false;
+  const twinDe = (id) => { if (S.intl?.sd?.[id] || S.intl?.hi?.[id] === "seite") return true; const x = S.intl?.x?.[id]; if (!x) return false; const D = deProd(), nk = nameKey(x[0]); if (!nk) return false;
     if (!D.hasPa) return D.deNames.has(nk);                       // ältere Länderdaten ohne Produktbereich: nur nach Name
     if (!x[7]) return false;
     if (x[8]) return D.dePKK.has(nk + "|" + x[7] + "|" + headKey(x[8]));          // Art auf Deutsch, gelernt aus gemeinsamen Artikelnummern
@@ -895,7 +895,7 @@
   const techVar = (id) => { const x = S.intl?.x?.[id] || []; return isElektro(id) || /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i.test(x[7] || ""); };
   const fSerN = () => { const I = S.intl; if (S._fsn?.u !== I.updated) { const m = new Map(); for (const [id, x] of Object.entries(I.x)) if (id[0] !== "s") { const k = nameKey(x[0]); m.set(k, (m.get(k) || 0) + 1); } S._fsn = { u: I.updated, m }; } return S._fsn.m; };
   const clsOf = (id) => { const x = S.intl?.x?.[id]; if (!x) return "art"; if (twinDe(id)) return techVar(id) ? "var" : "vfg"; const nk = nameKey(x[0]); return deProd().deNames.has(nk) ? "art" : (fSerN().get(nk) || 0) > 1 ? "serie" : "einzel"; };
-  const CLS = [["serie", "neue Serie"], ["einzel", "neues Einzelprodukt"], ["art", "neuer Artikel, Serie in DE"], ["vfg", "neue Farbe/Größe"], ["var", "Länder-Ausführung, in DE erhältlich"]];
+  const CLS = [["serie", "Serie fehlt in DE"], ["einzel", "Einzelprodukt fehlt in DE"], ["art", "Artikel fehlt, Serie in DE"], ["vfg", "andere Farbe/Größe in DE"], ["var", "Länder-Ausführung, in DE erhältlich"]];
   const CLS_RANK = { serie: 0, einzel: 1, art: 2, vfg: 3, var: 4 };
   // „alle“ = nur, was es in Deutschland wirklich nicht gibt; Varianten (andere Farbe, Größe, Stecker, Netzspannung) sind in Deutschland erhältlich und stehen getrennt
   const clsSeg = (key, cur, l) => segB("data-set", `${key}|${cur}`, [[`${key}|`, `nicht in DE ${nf(l.filter((r) => r.cls !== "var").length)}`], ...CLS.map(([k, t]) => [`${key}|${k}`, `${t} ${nf(l.filter((r) => r.cls === k).length)}`])]);

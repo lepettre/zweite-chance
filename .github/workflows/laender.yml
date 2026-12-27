@@ -20,7 +20,7 @@ concurrency:
 jobs:
   laender:
     runs-on: ubuntu-latest
-    timeout-minutes: 155
+    timeout-minutes: 175
     env:
       ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
       GH_TOKEN: ${{ github.token }}
@@ -35,13 +35,13 @@ jobs:
       - name: Passwort vorhanden?
         run: '[ -n "$ZC_PASSWORD" ] || { echo "::error::Secret ZC_PASSWORD fehlt."; exit 1; }'
       - name: Tests
-        run: python -m unittest tests.test_katalog tests.test_laender -q
+        run: python -m unittest tests.test_katalog tests.test_laender tests.test_zuordnung -q
       - name: Letzten Stand holen
         run: bash scripts/fetch_site.sh
       - name: Länder messen
         run: python -m katalog.laender --only "${ONLY:-}" --budget-min 130
       - name: Veröffentlichen
-        run: bash scripts/publish.sh k intl.bin verlauf.bin intl-index.bin $(cd site/k && ls intl-??.bin 2>/dev/null)
+        run: bash scripts/publish.sh k intl.bin verlauf.bin intl-index.bin hier.bin $(cd site/k && ls intl-??.bin 2>/dev/null)
 
       - name: Problem melden
         if: failure()

@@ -5,12 +5,12 @@ import { auswerten, jeName } from "./filter.js";
 import { KATEGORIE, kategorieName } from "./waren.js";
 import { treffer as trefferZu, nameVon, verstanden, alleTreffer } from "./auftraege.js";
 import { zuArtikel, zuNummer, zuAngebot } from "./karten.js";
-import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
+import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, hinweis, leer, liste, mehr, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Fundgrube";
 const OHNE = "ohne", ALLE = { alle: true }, SUCHEN = { suchen: true };
 const merkmalTrifft = (o, v) => (v === "neu" ? o.alter !== null && o.alter < 3 : v === "rabatt" ? (o.rabatt ?? 0) >= 50 : o.weg);
-const SORTIERUNG = [["neu", "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["rabatt", "Rabatt"], ["nah", "Nähe"]];
+const SORTIERUNG = [["neu", "Neueste"], ["preis", "Günstigste"], ["teuer", "Teuerste"], ["rabatt", "Höchster Rabatt"], ["nah", "Nächster Markt"]];
 const SCHRITT = innerWidth < 700 ? 40 : 120;
 
 const AUSWAHL = {
@@ -65,7 +65,7 @@ export function teile() {
   katFolge ||= [...D.angebote.reduce((m, o) => m.set(o.kat, (m.get(o.kat) || new Set()).add(o.produkt)), new Map())].filter(([k]) => k).sort((x, y) => y[1].size - x[1].size).map(([k]) => k);   // feste Reihenfolge, damit beim Filtern nichts wandert
   const zustaende = [...new Set([...werte("zustand"), ...(z.zustand ? [z.zustand] : [])])].sort((x, y) => (x === OHNE) - (y === OHNE) || x.localeCompare(y, "de"));
   const kats = [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...katFolge.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]];
-  const merkmalWahl = [["neu", "Neu"], ["rabatt", "Ab 50 % Rabatt"], ["weg", "Ausgelistet"]].map(([w, t]) => ({ ...wahl("merkmal", w, t), wert: `merkmal|${w}` })), technikWahl = TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }));
+  const merkmalWahl = [["neu", "Seit 3 Tagen"], ["rabatt", "Ab 50 % Rabatt"], ["weg", "Nicht mehr im Sortiment"]].map(([w, t]) => ({ ...wahl("merkmal", w, t), wert: `merkmal|${w}` })), technikWahl = TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }));
   const alt = veraltet(z.markt === "alle" ? [] : z.markt === "meine" ? eigene : z.markt.split(","));
   return {
     summe: `${anzahl(alle.length, "Produkt", "Produkte")}<span>, ${anzahl(treffer.length, "Angebot", "Angebote")}</span>`,
@@ -73,9 +73,9 @@ export function teile() {
       ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), gewaehlt([auftrag && { tu: "auftrag", wert: "", text: auftrag === ALLE ? "Treffer zu deiner Merkliste" : auftrag === SUCHEN ? "Treffer deiner Suchaufträge" : `Suchauftrag „${nameVon(auftrag)}“` }, z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.zustand && { tu: "merkmal", wert: `zustand|${z.zustand}`, text: z.zustand === OHNE ? "Zustand unbekannt" : z.zustand }, z.designer && { tu: "merkmal", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean)), eigene.length ? "" : hinweis(`<a href="#/einstellungen">Meine Märkte festlegen</a>`)].join(""),
     markt: reihe("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : []), ...(andere.includes(z.markt) ? [wahl("markt", z.markt, marktName(z.markt))] : [])]], "linie"),
     kat: reihe("kat", "Kategorie", kats, "senkrecht"),
-    feld: feld(offen, [["Merkmale", reihe("merkmal", "Merkmale", [technikWahl, merkmalWahl], "breit"), "schmal"], ["Designer", langeReihe("merkmal", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), offen === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Zustand", reihe("merkmal", "Zustand", [zustaende.map((t) => ({ ...wahl("zustand", t, t === OHNE ? "Unbekannt" : t), wert: `zustand|${t}` }))], "breit")], [eigene.length ? "Andere Märkte" : "Markt", reihe("markt", "Markt", [andere.map((id) => wahl("markt", id, marktName(id)))], "breit")]]),
+    feld: feld(offen, [["Technik", reihe("merkmal", "Technik", [technikWahl], "breit"), "schmal"], ["Neu, Rabatt und Bestand", reihe("merkmal", "Neu, Rabatt und Bestand", [merkmalWahl], "breit"), "schmal"], ["Designer", langeReihe("merkmal", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), offen === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Zustand", reihe("merkmal", "Zustand", [zustaende.map((t) => ({ ...wahl("zustand", t, t === OHNE ? "Unbekannt" : t), wert: `zustand|${t}` }))], "breit")], [eigene.length ? "Andere Märkte" : "Markt", reihe("markt", "Markt", [andere.map((id) => wahl("markt", id, marktName(id)))], "breit")]]),
     merkmal: merkmale(filterknopf(offen, werte("designer").length > 0 || !!z.designer), reihe("merkmal", "Merkmale", [technikWahl, merkmalWahl])),
-    sort: `<div class="leiste">${reiter("sort", "Sortieren", SORTIERUNG, z.sort)}${darstellung("fund")}</div>`,
+    sort: sortierzeile(SORTIERUNG, z.sort, "fund"),
     suche: suchenZeile(),
     liste: alle.length ? liste(alle.slice(0, gezeigt).map(karte), herzen(), alsKacheln("fund")) : leer("Dazu gibt es gerade nichts. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, alle.length), alle.length, SCHRITT),

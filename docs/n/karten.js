@@ -15,12 +15,13 @@ export const inLaendern = (cc) => (cc.length === 1 ? `nur in ${land(cc[0])}` : c
 /** Wo gibt es den Artikel? Ein Satzteil, überall gleich */
 export function wo(w) {
   if (w.stand === "weg") return "nicht mehr erhältlich";
-  if (w.stand === "ausland") return inLaendern(w.laender.map((l) => l.cc));
+  if (w.klasse === "hier") return "doch bei IKEA Deutschland";
+  if (w.stand === "ausland") return `${inLaendern(w.laender.map((l) => l.cc))}${w.klasse === "unklar" ? ", Zuordnung zu Deutschland unklar" : ""}`;
   if (w.a && !w.a.weg) return w.euro.length ? `Ausland ${spanne(w.euro)}` : "";
   return w.klasse === "ausfuehrung" ? "in Deutschland als andere Ausführung" : `in Deutschland nur in ${anzahl(w.maerkte, "Markt", "Märkten")}`;
 }
 /** Dasselbe für die eine Zeile einer Kachel */
-const woKurz = (w) => (w.stand === "de" && w.a && !w.a.weg ? (w.euro.length ? `Ausland ab ${euro(Math.min(...w.euro))}` : "") : w.stand === "de" && w.klasse !== "ausfuehrung" ? `nur in ${anzahl(w.maerkte, "Markt", "Märkten")}` : w.klasse === "ausfuehrung" ? "hier andere Ausführung" : wo(w));
+const woKurz = (w) => (w.klasse === "hier" || w.klasse === "unklar" ? { hier: "doch in Deutschland", unklar: "Zuordnung unklar" }[w.klasse] : w.stand === "de" && w.a && !w.a.weg ? (w.euro.length ? `Ausland ab ${euro(Math.min(...w.euro))}` : "") : w.stand === "de" && w.klasse !== "ausfuehrung" ? `nur in ${anzahl(w.maerkte, "Markt", "Märkten")}` : w.klasse === "ausfuehrung" ? "hier andere Ausführung" : wo(w));
 export function warenKarte(w, cc = "") {
   const l = cc && w.laender.find((x) => x.cc === cc), n = (angebotsNach().get(w.no) || []).length;
   return { ziel: zielVon(w), bild: w.bild, name: w.name, art: w.art, no: w.no, preis: l?.e ?? w.preis, ab: !l && w.ab, vorher: !l && w.a && !w.a.weg ? w.a.prev : 0,

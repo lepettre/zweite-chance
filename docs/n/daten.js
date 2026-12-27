@@ -71,7 +71,7 @@ function neuheitenBestimmen(liste, basis) {
   const m = new Map(); for (const a of liste) m.set(a.first_seen, (m.get(a.first_seen) || 0) + 1);
   D.ersterTag = [...m.keys()].filter(Boolean).sort()[0] || "";
   const ruhig = [...m].filter(([, n]) => n >= 500).map(([t]) => t).sort().pop() || D.ersterTag;
-  for (const a of liste) a.neuAm = !basis || a.first_seen <= ruhig ? null : tag(a.first_seen);
+  for (const a of liste) a.neuAm = !basis || a.first_seen <= ruhig || String(a.log || "").includes("nachgeholt") ? null : tag(a.first_seen);
 }
 // Kollektionen laut IKEAs Übersicht ergänzen; „STOCKHOLM Dekoration“ gehört zu STOCKHOLM
 function kollektionenErgaenzen(d) {
