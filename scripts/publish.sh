@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Veröffentlicht docs/ (App) + Daten als verlaufsloser Branch gh-pages.
 #   publish.sh            -> Fundgrube-Lauf: besitzt d/ (k/ wird frisch vom Server übernommen)
-#   publish.sh none       -> nur App-Dateien (docs/) erneuern, Daten unverändert vom Server
+#   publish.sh none       -> nur App-Dateien (docs/) erneuern, Daten unverändert vom Server (nur nach bestandener Browserprüfung)
+#   publish.sh extra      -> nur extra/ (Handbuch), App und Daten unverändert vom Server
 #   publish.sh alles      -> d/ und k/ vollständig aus site/ (nur für Rettungen; nur, wenn der Server seit dem Holen unverändert ist)
 #   publish.sh k a b ...  -> Katalog-/Sortiment-Lauf: besitzt nur die Dateien a, b ... in k/ (alles andere wird frisch übernommen)
 # Langlaufende Jobs überschreiben so nie die Daten, die ein anderer Job inzwischen veröffentlicht hat.
@@ -23,6 +24,9 @@ else
   echo "Aktueller Stand nicht abrufbar."; return 1
 fi
 rm -rf out/pub && mkdir -p out/pub
+# App-Dateien kommen nur beim App-Lauf (none) aus docs/ - der hat sie vorher im Browser geprüft. Alle anderen Läufe übernehmen
+# die veröffentlichte App unverändert: Sonst ginge Ungeprüftes online oder ein lange laufender Lauf stellte eine alte App wieder her.
+if [ "$OWN" = none ] || [ ! -s "$fresh/index.html" ]; then
 cp docs/index.html docs/app.js docs/core.js docs/styles.css docs/alt.html docs/app-alt.js docs/styles-alt.css docs/neu.html docs/app-neu.js docs/styles-neu.css docs/entwurf.html docs/app-entwurf.js docs/styles-entwurf.css docs/bookmarklet.src.js out/pub/
 cp docs/manifest.webmanifest docs/sw.js docs/map.json out/pub/
 cp -r docs/icons out/pub/icons
@@ -38,10 +42,13 @@ for f in out/pub/index.html out/pub/alt.html out/pub/neu.html out/pub/entwurf.ht
 done
 sed -i -E "s#from \"\./([a-z]+)\.js\"#from \"./\1.js?v=$V\"#g" out/pub/n/*.js      # alle Module derselben Version
 sed -i -E "s#\"src\": \"(icons/[^\"?]+)\"#\"src\": \"\1?v=$V\"#g" out/pub/manifest.webmanifest
+else
+  ( cd "$fresh" && tar -cf - --exclude=./.git --exclude=./d --exclude=./k --exclude=./files.json . ) | tar -xf - -C out/pub
+fi
 [ -d "$fresh/d" ] && cp -r "$fresh/d" out/pub/d
 [ -d "$fresh/k" ] && cp -r "$fresh/k" out/pub/k
-if [ "$OWN" = none ]; then
-  :   # nur die App-Dateien erneuern, alle Daten bleiben wie auf dem Server
+if [ "$OWN" = none ] || [ "$OWN" = extra ]; then
+  :   # App bzw. Beigaben (extra/) erneuern, alle Daten bleiben wie auf dem Server
 elif [ "$OWN" = alles ]; then
   if [ "$(cat site/.basis 2>/dev/null)" != "$base" ]; then echo "::error::Abbruch: Der Server hat sich seit dem Holen geändert - Rettung neu starten."; return 3; fi
   rm -rf out/pub/d out/pub/k && cp -r site/d out/pub/d && cp -r site/k out/pub/k || return 3

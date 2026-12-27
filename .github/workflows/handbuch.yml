@@ -41,4 +41,4 @@ jobs:
       - name: Handbuch veröffentlichen (verschlüsselt, nur in der App lesbar)
         run: |
           if ls handbuch/*.md.enc >/dev/null 2>&1; then python -m tracker.docsec publish extra/d/handbuch.bin; fi
-          bash scripts/publish.sh none
+          bash scripts/publish.sh extra

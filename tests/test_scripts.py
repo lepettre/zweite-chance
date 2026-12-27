@@ -55,6 +55,16 @@ class TestVeroeffentlichen(unittest.TestCase):
         self.assertNotEqual(self.run_("fetch_site.sh").returncode, 0)
         self.assertEqual(self.run_("fetch_site.sh", FIRST_RUN="1").returncode, 0)
 
+    def test_app_kommt_nur_aus_dem_app_lauf(self):
+        app = {f: "SERVER" for f in ("index.html", "app.js", "core.js", "styles.css", "neubau.html", "n/app.js")}
+        self.stand({**app, "d/meta.bin": "m" * 50, "d/current.bin": "c" * 500, "k/items.bin": "i" * 900})
+        self.run_("fetch_site.sh")
+        for lauf in (("publish.sh",), ("publish.sh", "k", "items.bin"), ("publish.sh", "extra")):
+            r = self.run_(*lauf); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            self.assertEqual((self.inhalt("app.js"), self.inhalt("n/app.js")), ("SERVER", "SERVER"), lauf)
+        r = self.run_("publish.sh", "none"); self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        self.assertNotEqual(self.inhalt("app.js"), "SERVER")
+
     def test_veroeffentlichen_uebernimmt_nur_eigene_dateien(self):
         self.run_("fetch_site.sh"); (self.ws / "site/k/items.bin").write_text("I" * 950); (self.ws / "site/k/details.bin").write_text("alt")
         self.stand({"d/meta.bin": "m" * 50, "d/current.bin": "C" * 510, "d/a-2026-11.bin": "a" * 500, "k/items.bin": "i" * 900, "k/details.bin": "x" * 900})

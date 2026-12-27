@@ -1,0 +1,120 @@
+[
+ {
+  "id": "rprobe00aaaa",
+  "name": "Probe 0",
+  "enabled": true,
+  "notify": true,
+  "article_numbers": [
+   "806.224.51"
+  ]
+ },
+ {
+  "id": "rprobe01aaaa",
+  "name": "Probe 1",
+  "enabled": true,
+  "notify": false,
+  "article_numbers": [
+   "304.997.77"
+  ]
+ },
+ {
+  "id": "rprobe02aaaa",
+  "name": "Probe 2",
+  "enabled": true,
+  "notify": true,
+  "article_numbers": [
+   "802.758.87"
+  ]
+ },
+ {
+  "id": "rprobe03aaaa",
+  "name": "Probe 3",
+  "enabled": true,
+  "notify": false,
+  "article_numbers": [
+   "206.041.41"
+  ]
+ },
+ {
+  "id": "rprobe04aaaa",
+  "name": "Probe 4",
+  "enabled": true,
+  "notify": true,
+  "article_numbers": [
+   "605.989.01"
+  ]
+ },
+ {
+  "id": "rprobe05aaaa",
+  "name": "Probe 5",
+  "enabled": true,
+  "notify": false,
+  "article_numbers": [
+   "004.961.14"
+  ]
+ },
+ {
+  "id": "rprobe06aaaa",
+  "name": "Probe 6",
+  "enabled": true,
+  "notify": true,
+  "article_numbers": [
+   "904.538.96"
+  ]
+ },
+ {
+  "id": "rprobe07aaaa",
+  "name": "Probe 7",
+  "enabled": true,
+  "notify": false,
+  "article_numbers": [
+   "203.318.49"
+  ]
+ },
+ {
+  "id": "rprobes1aaaa",
+  "name": "Vappeby",
+  "enabled": true,
+  "keywords": [
+   "vappeby"
+  ],
+  "stores": []
+ },
+ {
+  "id": "rprobes2aaaa",
+  "name": "Regal",
+  "enabled": true,
+  "keywords": [
+   "regal"
+  ],
+  "stores": [
+   "146"
+  ],
+  "exclude": [
+   "einsatz"
+  ]
+ },
+ {
+  "id": "rprobes3aaaa",
+  "name": "Kallax ab 30 %",
+  "enabled": false,
+  "keywords": [
+   "kallax"
+  ],
+  "stores": [],
+  "min_discount_pct": 30
+ },
+ {
+  "id": "rprobea1aaaa",
+  "name": "Alarm: LAMPA",
+  "enabled": true,
+  "notify": true,
+  "keywords": [
+   "LAMPA"
+  ],
+  "alarm": {
+   "v": "LAMPA",
+   "since": "2026-12-16"
+  }
+ }
+]

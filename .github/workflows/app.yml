@@ -3,7 +3,7 @@ name: App veröffentlichen
 on:
   push:
     branches: [main]
-    paths: ["docs/**", "scripts/publish.sh"]
+    paths: ["docs/**", "scripts/publish.sh", "scripts/pruefe.sh", ".github/workflows/pruefung.yml", ".github/workflows/app.yml"]
   workflow_dispatch:
 
 permissions:
@@ -14,7 +14,12 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  pruefung:
+    uses: ./.github/workflows/pruefung.yml
+    secrets: inherit
+
   publish:
+    needs: pruefung                  # mit Befund wird nicht veröffentlicht
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:

@@ -1,0 +1,53 @@
+name: Prüfung
+
+# Alle Prüfungen mit den aktuellen Daten: vor jeder App-Veröffentlichung (aufgerufen von app.yml) und nach jedem Datenlauf.
+on:
+  workflow_call:
+  workflow_dispatch:
+  workflow_run:
+    workflows: ["Abruf", "Katalog", "Länder", "Sortiment", "Details", "Rettung"]
+    types: [completed]
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pruefung-${{ github.workflow }}
+  cancel-in-progress: ${{ github.event_name == 'workflow_run' }}      # nach Datenläufen zählt nur der neueste Stand
+
+jobs:
+  pruefung:
+    if: github.event_name != 'workflow_run' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        teil: [code, fundgrube, ansichten, abgleich, seiten-1, seiten-2, seiten-3, seiten-4, seiten-5, seiten-6]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -q -r requirements.txt
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Browser
+        if: matrix.teil != 'code'
+        run: |
+          npm install --silent --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium > /dev/null
+      - name: Prüfen
+        env:
+          ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
+        run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" bash scripts/pruefe.sh "${{ matrix.teil }}"
+      - name: Befund melden
+        if: failure()
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          python -m tracker.problem "Prüfung ${{ matrix.teil }} mit Befund (${{ github.event_name == 'workflow_run' && 'nach Datenlauf, veröffentlichte App und Daten prüfen' || 'App wird nicht veröffentlicht' }}). $(grep -v 'ohne Befund\|Bildschirm\|^gleich' pruefung.log 2>/dev/null | tail -n 5 | cut -c1-300)"
