@@ -68,7 +68,7 @@ class Laender(unittest.TestCase):
         self.assertEqual(laender.siblings_de(laender.same_product({"au": db}, {B: {"status": "gone"}}), {B: {"status": "gone"}}, {A: 1, C: 1, D: 1}), {})
 
     def test_farbwechsel_in_der_liste_ist_nicht_neu(self):
-        alt, tausch, neu = self.satz(A), {**self.satz(B), "first_seen": "2026-12-05", "vars": A}, {**self.satz(C), "first_seen": "2026-12-05"}
+        alt, tausch, neu = self.satz(A), {**self.satz(B), "first_seen": "2026-12-05", "vars": A, "tag": "NEW_PRODUCT"}, {**self.satz(C), "first_seen": "2026-12-05", "tag": "NEW_PRODUCT"}
         index = {"countries": {"fr": {"lang": "fr", "cur": "EUR", "full": "2026-12-27"}}}
         for spaeter, soll in ((False, {C}), (True, {B, C})):      # nach der vollständigen Erfassung ist auch eine neue Farbe wirklich neu
             if spaeter:
@@ -76,6 +76,23 @@ class Laender(unittest.TestCase):
             db = {A: alt, B: tausch, C: neu}
             with mock.patch.object(laender.store, "read_bin", side_effect=lambda n, *a: model.pack(db) if n == "intl-fr.bin" else {"baseline_until": "2026-12-01"}):
                 self.assertEqual(set(laender.build_matrix(index, {})["fs"]), soll)
+
+    def neue(self, db, full=""):
+        index = {"countries": {"fr": {"lang": "fr", "cur": "EUR", "full": full}}}
+        with mock.patch.object(laender.store, "read_bin", side_effect=lambda n, *a: model.pack(db) if n == "intl-fr.bin" else {"baseline_until": "2026-12-01"}):
+            return set(laender.build_matrix(index, {})["fs"])
+
+    def test_einzelner_umzug_setzt_den_startbestand_nicht_zurueck(self):
+        zog = lambda i, tag: {**self.satz(D, "moved"), "id": i, "no": i, "log": [[tag, "weiter unter " + i]]}
+        db = {A: self.satz(A), C: {**self.satz(C), "first_seen": "2026-12-05", "tag": "NEW_PRODUCT"},
+              "l1": zog("l1", "2026-12-02"), "l2": zog("l2", "2026-12-02"), "l3": zog("l3", "2026-12-27")}
+        self.assertEqual(self.neue(db), {C})                      # die große Umstellung war am 02.12., nicht der einzelne Nachzügler
+        db[C]["first_seen"] = "2026-12-02"
+        self.assertEqual(self.neue(db), set())
+
+    def test_vor_der_vollstaendigen_erfassung_nur_mit_ikeas_kennzeichnung(self):
+        db = {A: self.satz(A), C: {**self.satz(C), "first_seen": "2026-12-05"}}
+        self.assertEqual((self.neue(db), self.neue(db, "2026-12-04")), (set(), {C}))
 
     def test_nachgeholtes_ist_nicht_neu_und_verlauf_beginnt_danach(self):
         alt, nach, neu = self.satz(A), self.satz(B), self.satz(C)

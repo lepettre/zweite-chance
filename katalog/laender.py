@@ -15,6 +15,7 @@ import re
 import sys
 import threading
 import time
+from collections import Counter
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 
@@ -427,6 +428,17 @@ def running_out(dbs: dict, foreign) -> dict[str, list[str]]:
     return out
 
 
+def start_day(db: dict) -> str:
+    """Startbestand eines Landes: erste Messung oder, falls später, der Tag der Umstellung auf weltweite Artikelnummern.
+    Das ist der Tag mit den meisten Umzügen. Einzelne spätere Umzüge zählen nicht: Der Eintrag behält sein erstes Datum,
+    und sonst gälte alles, was bis dahin neu erschien, wieder als Startbestand."""
+    if not db:
+        return "9999"
+    first = min((o.get("first_seen") or "9999") for o in db.values())
+    moved = Counter(d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter"))
+    return max(first, max(moved, key=lambda d: (moved[d], d))) if moved else first
+
+
 def known_products(db: dict, first_day: str) -> set[str]:
     """Artikel, deren Produkt es im Land schon beim Start gab. Bis zur vollständigen Erfassung zeigte die Liste nur eine Farbe oder
     Größe; tauschte IKEA sie aus, sah die andere wie neu aus. Neu ist nur, wovon kein Geschwister im Startbestand war."""
@@ -543,27 +555,24 @@ def build_matrix(index: dict, de_db: dict, found_here: dict | None = None) -> di
             if new_in:
                 nw[i] = new_in
     # Erstes Erscheinen je Land: nur Artikel, die NACH der ersten Messung des Landes auftauchten (der Startbestand zählt nicht)
+    # Solange ein Land nicht vollständig erfasst war, tauchte dort auch Altes erst später auf (HAVSTA in Chile): dann zählt nur, was IKEA irgendwo selbst als neu kennzeichnet
+    marked = {i for db in [de_db, *dbs.values()] for i, o in db.items() if o.get("tag") == "NEW_PRODUCT"}
     fs, pre = {}, {}
     for c, db in dbs.items():
-        # Startbestand je Land: erste Messung und – falls später – der Tag der Umstellung auf weltweite Artikelnummern
-        first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
-        moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
-        first_day = max([first_day] + moved)
+        first_day = start_day(db)
         full = index["countries"][c].get("full") or "9999"
         known = known_products(db, first_day)
         for i, o in db.items():
             if o["status"] != "active":
                 continue
-            if (o.get("first_seen") or "") > first_day and not caught_up(o) and (o["first_seen"] > full or i not in known):
+            if (o.get("first_seen") or "") > first_day and not caught_up(o) and (o["first_seen"] > full or (i in marked and i not in known)):
                 fs.setdefault(i, {})[c] = o["first_seen"]
             if not o.get("online"):
                 pre.setdefault(i, []).append(c)              # gelistet, aber online (noch) nicht bestellbar
     # Weltweit neu nur, was vorher nirgends bekannt war: nicht im Startbestand irgendeines Landes und nicht schon vorher in Deutschland
     old = set()
     for c, db in dbs.items():
-        first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
-        moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
-        first_day = max([first_day] + moved)
+        first_day = start_day(db)
         old.update(i for i, o in db.items() if (o.get("first_seen") or "") <= first_day or caught_up(o))
     de_base = (store.read_bin("meta.bin", {}) or {}).get("baseline_until") or "9999"
     old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
