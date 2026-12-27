@@ -11,7 +11,7 @@ import * as fuerdich from "./fuerdich.js";
 import * as einstellungen from "./einstellungen.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.96";
+export const VERSION = "2.97";
 const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich, einstellungen }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 

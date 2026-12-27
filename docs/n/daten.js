@@ -1,5 +1,6 @@
 // Neubau, Daten: laden, entschlüsseln, zusammenführen, Regeln speichern. Keine Darstellung.
 // Quellen und Bedeutung wie in der bisherigen App (docs/app.js): d/ = Fundgrube, k/ = Sortiment und Länder.
+import { klartext } from "./worte.js";
 import { ZC, LS, lies, merke, fold, tag, tageBis } from "./basis.js";
 
 export class FalschesPasswort extends Error {}
@@ -111,17 +112,20 @@ const imMarkt = (id, markt, feld) => { const B = D.bestand, m = B?.nach.get(mark
 export const fuehrt = (id, markt) => imMarkt(id, markt, "fuehrt");
 export const vorraetig = (id, markt) => imMarkt(id, markt, "hat");
 
-// Farben und Größen desselben Produkts: IKEAs eigene Variantenliste, sonst gleicher Name, gleiche Art, gleiches Maß
+/** Gleicher Name und gleiche Art = eine Ware, überall. „Wandpaneel, maßgefertigt“ und „Wandpaneel maßgefertigt“ sind dasselbe; "" = Art unbekannt */
+export const gleicheWare = (name, art) => { const k = fold(klartext(art || "")).replace(/[^\p{L}\p{N}]+/gu, " ").trim(); return k && name ? `${fold(name).trim()}|${k}` : ""; };
+// Ein Produkt: IKEAs eigene Variantenliste, dazu alles mit gleichem Namen und gleicher Art
 function produkteBilden(liste) {
   const nach = new Map(liste.map((a) => [a.id, a])), eltern = new Map(liste.map((a) => [a.id, a.id]));
   const wurzel = (x) => { while (eltern.get(x) !== x) { eltern.set(x, eltern.get(eltern.get(x))); x = eltern.get(x); } return x; };
-  const stand = liste.reduce((m, a) => (a.last_seen > m ? a.last_seen : m), ""), hatVarianten = liste.some((a) => a.vars);
   for (const a of liste) {
     const v = (a.vars || "").split(",").filter(Boolean);
-    a.sicher = v.length > 0 || (hatVarianten && a.last_seen === stand);
     for (const x of v) { const b = nach.get(x) || nach.get(`s${x}`) || nach.get(x.replace(/^s/, "")); if (b) eltern.set(wurzel(b.id), wurzel(a.id)); }
   }
-  for (const a of liste) a.produkt = a.sicher ? `v:${wurzel(a.id)}` : `f:${a.name}|${a.kind}|${a.measure}`;
+  const gleich = new Map();
+  for (const a of liste) { const k = !a.huelle && gleicheWare(a.name, a.kind); if (k) gleich.has(k) ? eltern.set(wurzel(a.id), wurzel(gleich.get(k))) : gleich.set(k, a.id); }
+  for (const a of liste) a.produkt = `v:${wurzel(a.id)}`;
+  D.gleich = new Map(); for (const a of liste) { const k = !a.huelle && gleicheWare(a.name, a.kind); if (k && (!D.gleich.has(k) || (D.gleich.get(k).weg && !a.weg))) D.gleich.set(k, a); }
 }
 
 const ohneMass = (t) => String(t || "").split(",")[0].trim().toLowerCase();
@@ -181,7 +185,7 @@ function angebotBilden(o, basis, lernen) {
   return {
     id: o.id, no, a, name, art, kat, markt: o.store_id, seit: start ? "" : o.first_seen || "", alter: start ? null : tageBis(o.first_seen),
     preis: o.price, vorher: o.original_price, rabatt: o.discount_pct != null ? Math.round(o.discount_pct) : null, zustand: o.condition || "", weg: !!a?.weg,
-    neuFuerMich: !start && !!D.besuch && o.first_seen > D.besuch, produkt: a?.produkt || no || o.id,
+    neuFuerMich: !start && !!D.besuch && o.first_seen > D.besuch, produkt: a?.produkt || D.gleich.get(gleicheWare(name, art))?.produkt || gleicheWare(name, art) || no || o.id,
     technik: a ? technikVon(a.id) : technik(`${o.title || ""} ${o.product_description || ""}`, "", ""), aktiv: o.status === "active", roh: o,
     bis: o.status === "active" ? null : tag(o.gone_at || o.last_seen),
     bild: o.image || (a?.img ? `https://www.ikea.com/de/de/images/products/${a.img}` : ""),

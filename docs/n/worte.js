@@ -19,6 +19,7 @@ export function klartext(art) {
     if (n) { zahl = +n; return n; }
     const k = w.toLowerCase(), davor = /\d\s?$/.test(t.slice(0, stelle)), z = davor ? zahl : 2;
     if (Object.hasOwn(STUECK, k) && (davor || !["st", "ho", "ni"].includes(k))) return STUECK[k][z === 1 ? 0 : 1];
+    if (k === "of" && w !== "Of") return alles;            // englisch „set of 2“ ist kein Ofen
     return Object.hasOwn(GANZ, k) ? GANZ[k] : w + punkt;
   }).replace(/(\S)\+(\S)/g, "$1 + $2").replace(/ausziehbar (Einrichtung|Arbeitsfläche)/, "ausziehbare $1").replace(/ausziehbar Auslauf/, "ausziehbarer Auslauf").replace(/für ausziehbar Bett/, "für ausziehbares Bett").replace(/integriert Beleuchtung/, "integrierter Beleuchtung").replace(/mit 2 USB-Anschlüsse$/, "mit 2 USB-Anschlüssen").replace(/ergonomisch Kissen/, "ergonomisches Kissen").replace(/^schw/, "Schw").replace(/schrank offener/, "schrank, offen,").replace(/(\S)\+ /g, "$1 + ").replace(/ \+(\S)/g, " + $1").replace(/^(Unterschrank|Hochschrank) (\d)/, "$1, $2").replace(/\s{2,}/g, " ").trim();
   merker.set(art, t); return t;

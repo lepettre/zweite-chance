@@ -215,7 +215,7 @@ def main(argv: list[str]) -> int:
     ma, mb = ra("k/meta.bin"), rb("k/meta.bin")
     store.write_bin("meta.bin", {**ma, **mb, "items_version": version, "runs": ma["runs"] + [x for x in mb["runs"] if x["ts"] > ma["runs"][-1]["ts"]],
                                  "baseline_until": ma["baseline_until"]})
-    store.write_bin("intl.bin", laender.build_matrix(rb("k/intl-index.bin"), items))
+    store.write_bin("intl.bin", {k: v for k, v in laender.build_matrix(rb("k/intl-index.bin"), items).items() if k != "_past"})
     # Fundgrube
     def offers(rd, base):
         meta = rd("d/meta.bin"); st = {str(s["id"]): s for s in meta["stores"]}; ok = {k: s.get("last_ok") for k, s in st.items()}

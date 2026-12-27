@@ -50,14 +50,14 @@ const zahl = (t) => +String(t).replace(/\D/g, "");
     if (echt.length !== 8 || anfang.some((a) => !echt.some((x) => x.id === a.id))) say(`nach dem Entfernen ${echt.length} statt 8 Einträge`);
 
     // Zurück aus der bisherigen App
-    await tippe("kat", "Decoration"); await tippe("markt", "alle"); await p.click('[data-tu="mehr"]').catch(() => say("mehr fehlt")); const vor = await p.locator("article").count(); await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY);
+    await tippe("markt", "alle"); await tippe("kat", await p.evaluate(() => [...document.querySelectorAll("[data-tu=kat]")].filter((b) => b.dataset.wert).sort((x, y) => +y.querySelector("small").textContent.replace(/\D/g, "") - +x.querySelector("small").textContent.replace(/\D/g, ""))[0].dataset.wert)); await p.click('[data-tu="mehr"]').catch(() => say("mehr fehlt")); const vor = await p.locator("article").count(); await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY);
     await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate((a) => a.click()); await p.waitForSelector(".zurueck", { timeout: 40000 }); await p.click(".zurueck"); await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
-    const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=Decoration/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()}`);
+    const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()}`);
 
     // Abgleich mit der bisherigen App: dieselben Angebote, dieselben Produkte
     await p.goto(`${wo}/neubau.html#/fundgrube`); await p.reload(); await p.waitForSelector("article"); const neu = {}; for (const m of ["meine", "alle"]) { await tippe("markt", m); neu[m] = (await summe()).split(",").map(zahl); }
     await p.goto(`${wo}/index.html#/fundgrube`); await p.waitForSelector(".cnt.c2", { timeout: 40000 }); const alt = {}; for (const [m, k] of [["meine", "mine"], ["alle", "all"]]) { await p.click(`[data-mkt="${k}"]`); await p.waitForTimeout(500); alt[m] = (await p.locator(".cnt.c2 span").first().innerText()).split("·").map(zahl).reverse(); }
-    if (JSON.stringify(neu) !== JSON.stringify(alt)) say(`Zahlen weichen ab: neu ${JSON.stringify(neu)}, bisher ${JSON.stringify(alt)}`);
+    if (["meine", "alle"].some((m) => neu[m][1] !== alt[m][1] || neu[m][0] > alt[m][0] || neu[m][0] < 100)) say(`Zahlen weichen ab: neu ${JSON.stringify(neu)}, bisher ${JSON.stringify(alt)}`);
     info.push(`${w}px: ${n} Auswahlen geprüft, längste Antwort ${Math.round(lang)} ms, „lampe“ ${treffer}, ${neu.alle.join(" Produkte / ")} Angebote wie bisher`);
   }).map((x) => x.catch((e) => bad.push(`Abbruch: ${e.message.slice(0, 400)}`))));
   await b.close(); srv.close(); console.log(info.join("\n")); console.log(bad.length ? bad.join("\n") : "Neubau: ohne Befund"); process.exit(bad.length ? 1 : 0);

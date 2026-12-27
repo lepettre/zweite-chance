@@ -1,7 +1,7 @@
 // Neubau, Einordnung: Was ist das für ein Artikel, wo gibt es ihn, was kostet er? Nur hier wird entschieden, was „nicht in Deutschland“ heißt.
 // Zusammen gehört nur, was IKEA selbst verbindet; tests/zuordnung.py vergleicht Stichproben mit IKEAs Seiten.
 import { fold, ZC, HEUTE } from "./basis.js";
-import { D, einmal, kategorieZu, technikVon, inMaerkten, letzteAenderung } from "./daten.js";
+import { D, einmal, kategorieZu, technikVon, inMaerkten, letzteAenderung, gleicheWare } from "./daten.js";
 
 export const KATEGORIE = { "Bedroom furniture": "Schlafzimmermöbel", "Kitchen & appliances": "Küche & Elektrogeräte", "Living room seating": "Wohnzimmer-Sitzmöbel", "Decoration": "Dekoration", "Living room storage": "Wohnzimmer-Aufbewahrung", "Children's IKEA": "Kinder-IKEA", "Home organisation": "Ordnung & Aufbewahrung", "Lighting & Home electronics": "Beleuchtung & Heimelektronik", "Eating": "Essen", "Cooking": "Kochen", "Workspaces": "Arbeitsplätze", "Outdoor": "Outdoor", "Bed and bath textiles": "Bett- und Badtextilien", "Dining": "Esszimmer", "Bathroom": "Bad", "Home textiles": "Heimtextilien", "Beds & Mattresses": "Betten & Matratzen", "Rugs": "Teppiche", "Consumer packaged food goods": "Lebensmittel", "Other business opportunities": "Sonstiges" };
 export const kategorieName = (k) => KATEGORIE[k] || k || "Ohne Kategorie";
@@ -40,14 +40,26 @@ const deutsch = einmal(() => {
   for (const a of D.artikel.values()) if (inDe(a)) for (const s of a.serien) { const n = fold(s); namen.add(n); if (a.pa) { if (!bereich.has(`${n}|${a.pa}`)) bereich.set(`${n}|${a.pa}`, a); const k = `${n}|${a.pa}|${artK(a.kind)}`; if (!genau.has(k)) genau.set(k, a); } }
   return { namen, bereich, genau };
 });
-/** Artikelnummern desselben Produkts: IKEAs Variantenliste oder dasselbe Produktfoto (katalog/laender.py). Gleicher Name reicht nie. */
-const gruppe = (id) => D.laender?.pg?.[id] || id;
+/** Deutscher Artikel desselben Produkts, auch wenn er hier schon ausgelistet ist */
+export const hierGleich = (id) => { const x = D.laender?.x?.[id] || D.verlauf?.x?.[id], a = [D.laender?.sd?.[id], D.laender?.wd?.[id], D.verlauf?.wd?.[id]].map((i) => D.artikel.get(i)).find((q) => q && !q.huelle), b = x && D.gleich?.get(gleicheWare(lateinisch(x[0]), artIn(x))); return inDe(a) ? a : inDe(b) ? b : a || b || null; };
+/** Online ausgelistet, aber unter deutscher Nummer noch in Märkten: { a, n } oder null */
+const restNach = einmal(() => { const m = new Map(); for (const a of D.artikel.values()) if (!a.huelle && a.weg) { const n = inMaerkten(a.id) || 0; if (n && !(m.get(a.produkt)?.n >= n)) m.set(a.produkt, { a, n }); } return m; });
+export const nochImMarkt = (id) => restNach().get(hierGleich(id)?.produkt) || null;
+/** Artikelnummern desselben Produkts im Ausland: IKEAs Variantenliste, dasselbe Produktfoto (katalog/laender.py) oder gleicher Name und gleiche Art */
+const gruppen = einmal(() => {
+  const up = new Map(), w = (k) => { if (!up.has(k)) up.set(k, k); while (up.get(k) !== k) k = up.get(k); return k; }, alle = [...Object.entries(D.laender?.x || {}), ...Object.entries(D.verlauf?.x || {})].filter(([id]) => id[0] !== "s");
+  for (const [id, x] of alle) { const g = gleicheWare(lateinisch(x[0]), artIn(x)), p = D.laender?.pg?.[id]; if (p) up.set(w(id), w(p)); if (g) up.set(w(id), w(g)); }
+  const hier = new Map(); for (const [id] of alle) { const a = hierGleich(id); if (a && !(hier.has(w(id)) && !hier.get(w(id)).weg)) hier.set(w(id), a); }
+  return { w, hier };
+});
+/** Schlüssel des Produkts: derselbe wie beim deutschen Artikel, wenn es dieses Produkt hier gibt oder gab */
+export const gruppe = (id) => { const G = gruppen(), k = G.w(id), a = G.hier.get(k); return a ? `d${a.produkt}` : `a${k}`; };
 /** Serie = gleicher Name, mehrere verschiedene Produkte */
 const serienImAusland = einmal(() => { const m = new Map(); for (const [id, x] of Object.entries(D.laender?.x || {})) if (id[0] !== "s") { const k = nameK(x[0]); (m.get(k) || m.set(k, new Set()).get(k)).add(gruppe(id)); } return m; });
 const GERAET = /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i;
 const mitTechnik = (id) => technikVon(id).length > 0 || GERAET.test(D.laender?.x?.[id]?.[7] || "");
-/** Deutscher Artikel desselben Produkts: IKEA belegt es */
-export const zwillingArtikel = (id) => { const g = D.artikel.get(D.laender?.sd?.[id]); return inDe(g) ? g : null; };
+/** Dasselbe, aber nur, wenn man ihn hier heute bekommt */
+export const zwillingArtikel = (id) => { const g = hierGleich(id); return inDe(g) ? g : null; };
 /** Sieht aus wie ein deutscher Artikel (Name, Bereich und Art gleich, bei Technik Name und Bereich), IKEA belegt es aber nicht */
 export function aehnlich(id) {
   const x = D.laender?.x?.[id], n = nameK(x?.[0]), De = deutsch(); if (!n || !x[7]) return null;
@@ -55,7 +67,7 @@ export function aehnlich(id) {
 }
 export { geraet } from "./daten.js";
 /** Vom Fehlenden zum Vorhandenen; nur die ersten drei heißen „nicht in Deutschland“ */
-export const KLASSEN = [["serie", "Ganze Serie fehlt hier"], ["einzel", "Einzelprodukt, keine Serie"], ["artikel", "Serie gibt es hier, dieses Produkt nicht"], ["farbe", "Hier nur in anderer Farbe oder Größe"], ["unklar", "Zuordnung unklar"], ["ausfuehrung", "Hier in anderer Ausführung"], ["hier", "Doch bei IKEA Deutschland"]];
+export const KLASSEN = [["serie", "Ganze Serie fehlt hier"], ["einzel", "Einzelprodukt, keine Serie"], ["artikel", "Serie gibt es hier, dieses Produkt nicht"], ["farbe", "Hier nur als andere Variante (Farbe, Größe, Motiv)"], ["unklar", "Zuordnung unklar"], ["ausfuehrung", "Hier in anderer Ausführung"], ["hier", "Doch bei IKEA Deutschland"]];
 export const RANG = Object.fromEntries(KLASSEN.map(([k], i) => [k, i]));
 export const fehltHier = (kl) => kl === "serie" || kl === "einzel" || kl === "artikel";
 /** Einordnung eines Artikels, den es unter dieser Nummer in Deutschland nicht gibt */
@@ -66,19 +78,19 @@ export function klasse(id) {
   if (aehnlich(id)) return "unklar";
   const n = nameK(x[0]); return deutsch().namen.has(n) ? "artikel" : (serienImAusland().get(n)?.size || 0) > 1 ? "serie" : "einzel";
 }
-/** Ein Produkt = seine Farben und Größen laut IKEA. Dazu: neu = von uns gemessen, ikeaNeu = nur IKEAs Hinweis, auslauf, war (gab es hier) */
+/** Ein Produkt = alle seine Varianten. Dazu: neu = von uns gemessen, ikeaNeu = nur IKEAs Hinweis, auslauf, war (gab es hier) */
 export const auslandAlle = einmal(() => {
   const L = D.laender, m = new Map(); if (!L) return [];
   L.ids.forEach((id) => {
     const x = L.x[id]; if (id[0] === "s" || !x || inDe(D.artikel.get(id)) || L.inPruefung.has(id)) return;
     if (!nameK(x[0])) return;
     const k = gruppe(id), kl = klasse(id), p = m.get(k) || m.set(k, { k, id, ids: [], laender: new Set(), euro: [], maerkte: 0, ungeprueft: 0, klasse: kl, kat: kategorieZu(id), x }).get(k);
-    p.ids.push(id); if (RANG[kl] > RANG[p.klasse]) p.klasse = kl; const z = inMaerkten(id); if (z) p.maerkte += z; else if (z == null) p.ungeprueft++;
+    p.ids.push(id); if (RANG[kl] > RANG[p.klasse]) p.klasse = kl; const z = inMaerkten(id) || nochImMarkt(id)?.n || inMaerkten(id); if (z) p.maerkte += z; else if (z == null) p.ungeprueft++;
     for (const l of laenderVon(id)) { p.laender.add(l.cc); if (l.e != null) p.euro.push(l.e); }
   });
   return [...m.values()].map((p) => {
     const frisch = p.ids.flatMap((id) => Object.entries(L.fs?.[id] || {}).filter(([, d]) => d >= vor(30))), marke = p.ids.flatMap((id) => Object.entries(L.nw?.[id] || {})), n = p.laender.size;
-    const war = p.ids.some((id) => L.hi?.[id] === "war" || (D.artikel.get(id) && !D.artikel.get(id).huelle)), ende = new Set(p.ids.flatMap((id) => L.la?.[id] || [])).size, weg = Math.max(...p.ids.map((id) => L.wg?.[id] || 0));
+    const war = p.ids.some((id) => hierGleich(id)?.weg || L.hi?.[id] === "war" || (D.artikel.get(id) && !D.artikel.get(id).huelle)), ende = new Set(p.ids.flatMap((id) => L.la?.[id] || [])).size, weg = Math.max(...p.ids.map((id) => L.wg?.[id] || 0));
     const auslauf = !frisch.length && (ende * 2 >= n || weg > n || (war && n <= 5));
     return { ...p, laender: [...p.laender], technik: [...new Set(p.ids.flatMap(technikVon))], war, auslauf, ikeaNeu: new Set(marke.map((x) => x[0])).size * 2 >= n && marke.length > 0 && !frisch.length && !war && !auslauf, neuArt: !frisch.length ? "" : p.ids.every((id) => L.fs?.[id]) ? "neu" : "farbe",
       neuAm: frisch.map((x) => x[1]).sort().pop() || "", neuIn: [...new Set(frisch.map((x) => x[0]))], ikeaIn: [...new Set(marke.map((x) => x[0]))] };
@@ -100,7 +112,7 @@ export const befristet = (a) => a.tag === "TIME_RESTRICTED_OFFER" || (!!a.vto &&
 export function ware(no) {
   const a = D.nummern.get(no) || null, L = D.laender, V = D.verlauf, id = a ? a.id : L?.pos.has(no) || V?.x?.[no] ? no : `s${no}`, x = L?.x?.[id] || V?.x?.[id] || null, l = laenderVon(id), e = l.map((y) => y.e).filter((y) => y != null);
   const maerkte = inMaerkten(id), art = !a && L?.pos.has(id) ? klasse(id) : "";
-  const stand = (a && !a.weg) || maerkte || art === "ausfuehrung" || art === "hier" ? "de" : l.length ? "ausland" : "weg", fs = Object.values(L?.fs?.[id] || {});
+  const stand = (a && !a.weg) || maerkte || (!a && nochImMarkt(id)) || art === "ausfuehrung" || art === "hier" ? "de" : l.length ? "ausland" : "weg", fs = Object.values(L?.fs?.[id] || {});
   return { no, id, a, x, laender: l, frueher: frueherIn(id), maerkte, klasse: art, stand, name: a?.name || lateinisch(x?.[0]) || "", art: a?.kind || artIn(x), bild: bildVon(a) || x?.[2] || "", kat: kategorieZu(id), technik: technikVon(id),
     neu: (a?.neuAm && a.neuAm >= vor(30)) || fs.some((d) => d >= vor(30)), preis: a && !a.weg ? a.price : e.length ? Math.min(...e) : a ? a.price : null, ab: !(a && !a.weg) && e.length > 1, euro: e };
 }

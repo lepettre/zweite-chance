@@ -362,11 +362,11 @@ def same_product(dbs: dict, de_db: dict) -> dict[str, str]:
     return {i: root(i) for i in names}
 
 
-def siblings_de(group: dict[str, str], de_db: dict, foreign) -> dict[str, str]:
-    """Artikel, die es hier nicht gibt, deren Produkt aber schon. {Artikel: deutscher Artikel}"""
+def siblings_de(group: dict[str, str], de_db: dict, foreign, status: str = "active") -> dict[str, str]:
+    """Artikel, die es hier nicht gibt, deren Produkt aber schon (status "gone": gab). {Artikel: deutscher Artikel}"""
     here: dict[str, str] = {}
     for i in sorted(de_db):
-        if de_db[i].get("status") == "active" and i in group:
+        if de_db[i].get("status") == status and i in group:
             here.setdefault(group[i], i)
     return {i: here[group[i]] for i in foreign if group.get(i) in here}
 
@@ -523,16 +523,22 @@ def build_matrix(index: dict, de_db: dict, found_here: dict | None = None) -> di
     de_base = (store.read_bin("meta.bin", {}) or {}).get("baseline_until") or "9999"
     old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
     fs = {i: m for i, m in fs.items() if i not in old}
-    return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "sd": siblings_de(group, de_db, foreign), "pg": {i: group[i] for i in foreign if group.get(i, i) != i}, "la": running_out(dbs, foreign),
+    sd = siblings_de(group, de_db, foreign)
+    past = [i for i in group if i not in pos and (i not in de_db or de_db[i].get("status") == "stub")]      # heute nirgends mehr: für build_history
+    mate = {**siblings_de(group, de_db, past, "gone"), **siblings_de(group, de_db, past)}
+    return {"_past": {i: [de_kind(i) or de_db.get(mate.get(i), {}).get("kind", ""), de_cat(i) or de_db.get(mate.get(i), {}).get("cat", ""), mate.get(i, "")] for i in past},
+            "wd": {i: v for i, v in siblings_de(group, de_db, foreign, "gone").items() if i not in sd},
+            "updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
+            "ids": ids, "p": prices, "x": foreign, "sd": sd, "pg": {i: group[i] for i in foreign if group.get(i, i) != i}, "la": running_out(dbs, foreign),
             "wg": {i: n for i in foreign for n in [sum(1 for db in dbs.values() if db.get(i, {}).get("status") == "gone")] if n}, "nw": nw, "fs": fs, "hi": {i: v[1] for i, v in found_here.items() if v[1] and i in foreign}, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
 
 
-def build_history(index: dict, de_db: dict) -> dict:
+def build_history(index: dict, de_db: dict, past: dict | None = None) -> dict:
     """Weltweiter Verlauf für die Time Machine, klein genug für die App.
     ev: je Land [Tag-Nr., Artikel, Art, Preis vorher, Preis nachher]; Art 0 neu, 1 weg, 2 wieder da, 3 Preis.
     fr: je Land {Artikel: [zuletzt gesehen, letzter Preis]} für dort nicht mehr geführte Artikel.
-    x:  Angaben zu Artikeln, die es heute nirgends mehr gibt und in Deutschland nie gab.
+    x:  Angaben zu Artikeln, die es heute nirgends mehr gibt und unter dieser Nummer in Deutschland nie gab.
+    wd: {Artikel daraus: deutscher Artikel desselben Produkts}, auch wenn er hier ausgelistet ist.
     lo: je Land {Artikel: örtliche Nummer}, wo sie von der weltweiten abweicht (für den Link dorthin).
     Zu- und Abgänge zählen erst nach dem Tag der vollständigen Erfassung (full); davor fehlte ein Teil der Farben und Größen."""
     days, dn, ev, fr, lo, x, last = [], {}, {}, {}, {}, {}, {}
@@ -571,8 +577,8 @@ def build_history(index: dict, de_db: dict) -> dict:
         ev[c], fr[c], lo[c] = sorted(rows, key=lambda r: (days[r[0]], r[1])), gone, local
     for i, (_, v) in last.items():
         if i not in active and (i not in de_db or de_db[i].get("status") == "stub"):
-            x[i] = v
-    return {"updated": now(), "days": days, "ev": ev, "fr": fr, "x": x, "lo": lo}
+            x[i] = v[:8] + ((past or {}).get(i) or ["", ""])[:2]
+    return {"updated": now(), "days": days, "ev": ev, "fr": fr, "x": x, "lo": lo, "wd": {i: past[i][2] for i in x if past and past.get(i, ["", "", ""])[2]}}
 
 
 def main(argv=None) -> int:
@@ -641,12 +647,13 @@ def main(argv=None) -> int:
     store.write_bin("intl-index.bin", index)
     de_db = store.load_db()
     matrix = build_matrix(index, de_db)
+    past = matrix.pop("_past")
     try:                                                 # Fremde Nummern bei ikea.de nachschlagen: gibt es sie hier doch, gab es sie früher?
         matrix["hi"] = {i: v[1] for i, v in hier.check(list(matrix["x"]), now()[:10]).items() if v[1] and i in matrix["x"]}
     except Exception as ex:
         print(f"[laender] ikea.de nicht geprüft: {ex}")
     store.write_bin("intl.bin", matrix)
-    store.write_bin("verlauf.bin", build_history(index, de_db))
+    store.write_bin("verlauf.bin", build_history(index, de_db, past))
     print(f"[laender] fertig: {', '.join(done) or 'nichts faellig'} in {round(time.time() - t0)} s")
     return 0
 

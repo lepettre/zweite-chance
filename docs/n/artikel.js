@@ -2,7 +2,7 @@
 import { ZC, esc, zahl, anzahl, euro, preis, vorTagen, melde, tag } from "./basis.js";
 import { D, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, ladeVerlauf, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
 import { klartext } from "./worte.js";
-import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, aehnlich, beiIkea } from "./waren.js";
+import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, aehnlich, nochImMarkt, beiIkea } from "./waren.js";
 import { meldet } from "./auftraege.js";
 import { warenKarte, inLaendern, spanne } from "./karten.js";
 import { punktreihe, verlaufsbild } from "./bilder.js";
@@ -62,9 +62,10 @@ function stand() {
   const wo = w.maerkte ? `In Deutschland nur im Markt: in ${anzahl(w.maerkte, "Markt", "Märkten")} im Sortiment.` : "";
   if (wo) return wo;
   if (w.klasse === "hier") return `Diese Nummer hat eine <a href="https://www.ikea.com/de/de/p/-${esc(w.id)}/" target="_blank" rel="noopener">Produktseite bei IKEA Deutschland</a>. Preis und Details folgen mit der nächsten Erfassung.`;
+  const rest = !w.a && nochImMarkt(w.id); if (rest) return `In Deutschland online ausgelistet, aber noch in ${anzahl(rest.n, "Markt", "Märkten")}: <a href="#/artikel?id=${encodeURIComponent(rest.a.id)}">deutscher Artikel ${esc(ZC.fmtArticle(rest.a.no))}</a>.`;
   if (w.klasse === "ausfuehrung") return `In Deutschland in anderer Ausführung erhältlich, etwa mit anderem Stecker oder in anderer Farbe.${hin}`;
   if (w.klasse === "unklar") { const g = aehnlich(w.id); return `Zuordnung unklar: In Deutschland gibt es <a href="#/artikel?id=${encodeURIComponent(g.id)}">${esc(g.name)}, ${esc(klartext(g.kind))}</a>. Ob es dasselbe Produkt ist, belegt IKEA nicht.`; }
-  if (w.klasse === "farbe") return `Das Produkt gibt es in Deutschland, aber nicht in dieser Farbe oder Größe.${hin}`;
+  if (w.klasse === "farbe") return `Das Produkt gibt es in Deutschland, aber nicht in dieser Variante.${hin}`;
   if (a) return `In Deutschland ausgelistet am ${datum(wegSeit(a))}.${w.laender.length ? ` Noch ${esc(inLaendern(w.laender.map((l) => l.cc)))}.` : ""}`;
   if (!w.laender.length && w.frueher.length) return `Nicht mehr erhältlich. Zuletzt ${w.frueher.slice(0, 3).map((f) => `in ${esc(land(f.cc))} bis ${datum(f.am)}`).join(", ")}.`;
   if (!x) return "In keinem Sortiment erfasst, nur als Angebot in der Fundgrube.";
@@ -79,7 +80,7 @@ function haupt() {
   return `<h1>${esc(titel)}</h1><p class="unter">${esc([klartext(art), a?.col, a?.measure].filter(Boolean).join(", "))}</p>${kosten}
     <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? "Telegram meldet Angebote" : "Bei Angebot per Telegram melden"}</button></p>${s ? hinweis(s) : ""}
     ${o ? angebot() : ""}
-    ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Farbe oder Größe", "Farben und Größen")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
+    ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Variante", "Varianten")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
     <p class="tasten">${o?.aktiv && o.roh.link ? `<a href="${esc(o.roh.link)}" target="_blank" rel="noopener">Angebot bei IKEA öffnen</a>` : ""}${a && !a.weg ? `<a href="https://www.ikea.com/de/de/p/${esc(a.slug)}/" target="_blank" rel="noopener">Artikel bei IKEA öffnen</a>` : !a && w.x?.[4] ? `<a href="${esc(w.x[4])}" target="_blank" rel="noopener">Bei IKEA ${esc(land(w.x[3]))} öffnen</a>` : ""}</p>`;
 }
 // Farbe, und wenn sie sich wiederholt, die Größe dazu

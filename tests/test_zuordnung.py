@@ -44,6 +44,18 @@ class Zuordnung(unittest.TestCase):
         self.assertEqual(arten.german("換気扇用飾りパイプ"), "Zierrohr für Dunstabzug")
         self.assertEqual(arten.german("Flux capacitor"), "", "Unbekanntes wird nicht geraten")
 
+    def test_kuechenschraenke_und_fruehere(self):
+        self.assertEqual([arten.german(x) for x in ("Base cab f hob/2 fronts", "Corner base cab w drawer", "Gabinete alto 2 puertas", "ハイキャビネット 棚板/扉3枚付き", "Hanger for door/wall")],
+                         ["Unterschrank", "Eckunterschrank", "Hochschrank", "Hochschrank", ""])
+
+    def test_hier_ausgelistet_ist_nicht_nie_dagewesen(self):
+        """KOMPISHÄNG: hier ausgelistet, im Ausland unter anderer Nummer, in Australien früher unter einer dritten"""
+        de = {"20628806": o("KOMPISHÄNG", "Aufhänger für Tür", "pe1009455", status="gone", pa="Hooks")}
+        at = {"70628804": o("KOMPISHÄNG", "Aufhänger für Tür", "pe1009455", pa="Hooks")}
+        g = laender.same_product({"at": at}, de)
+        self.assertEqual(laender.siblings_de(g, de, {"70628804": 1}), {})
+        self.assertEqual(laender.siblings_de(g, de, {"70628804": 1}, "gone"), {"70628804": "20628806"})
+
     def test_laeuft_aus(self):
         dbs = {"sg": {"1": o("VALLHORN", "x", last=1)}, "cl": {"1": o("VALLHORN", "x", tag="DISCONTINUED_PRODUCT")}, "se": {"1": o("VALLHORN", "x")}}
         self.assertEqual(laender.running_out(dbs, {"1": 1}), {"1": ["sg", "cl"]})
