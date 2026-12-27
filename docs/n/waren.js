@@ -41,8 +41,10 @@ const deutsch = einmal(() => {
   for (const a of D.artikel.values()) if (inDe(a)) for (const s of a.serien) { const n = fold(s); namen.add(n); if (a.pa) { if (!bereich.has(`${n}|${a.pa}`)) bereich.set(`${n}|${a.pa}`, a); const k = `${n}|${a.pa}|${artK(a.kind)}`; if (!genau.has(k)) genau.set(k, a); } }
   return { namen, bereich, genau };
 });
+/** Deutscher Artikel mit gleichem Namen und gleicher Art. Geht vor IKEAs Variantenliste: Die wirft Verwandtes zusammen, etwa Bettwäsche-Sets mit zwei und drei Teilen */
+const genau = (id) => { const x = D.laender?.x?.[id] || D.verlauf?.x?.[id]; return (x && D.gleich?.get(gleicheWare(lateinisch(x[0]), artIn(x)))) || null; };
 /** Deutscher Artikel desselben Produkts, auch wenn er hier schon ausgelistet ist */
-export const hierGleich = (id) => { const x = D.laender?.x?.[id] || D.verlauf?.x?.[id], a = [D.laender?.sd?.[id], D.laender?.wd?.[id], D.verlauf?.wd?.[id]].map((i) => D.artikel.get(i)).find((q) => q && !q.huelle), b = x && D.gleich?.get(gleicheWare(lateinisch(x[0]), artIn(x))); return inDe(a) ? a : inDe(b) ? b : a || b || null; };
+export const hierGleich = (id) => { const a = [D.laender?.sd?.[id], D.laender?.wd?.[id], D.verlauf?.wd?.[id]].map((i) => D.artikel.get(i)).find((q) => q && !q.huelle), b = genau(id); return inDe(b) ? b : inDe(a) ? a : b || a || null; };
 /** Online ausgelistet, aber unter deutscher Nummer noch in Märkten: { a, n } oder null */
 const restNach = einmal(() => { const m = new Map(); for (const a of D.artikel.values()) if (!a.huelle && a.weg) { const n = inMaerkten(a.id) || 0; if (n && !(m.get(a.produkt)?.n >= n)) m.set(a.produkt, { a, n }); } return m; });
 export const nochImMarkt = (id) => restNach().get(hierGleich(id)?.produkt) || null;
@@ -54,7 +56,7 @@ const gruppen = einmal(() => {
   return { w, hier };
 });
 /** Schlüssel des Produkts: derselbe wie beim deutschen Artikel, wenn es dieses Produkt hier gibt oder gab */
-export const gruppe = (id) => { const G = gruppen(), k = G.w(id), a = G.hier.get(k); return a ? `d${a.produkt}` : `a${k}`; };
+export const gruppe = (id) => { const g = genau(id); if (inDe(g)) return `d${g.produkt}`; const G = gruppen(), k = G.w(id), a = G.hier.get(k); return a ? `d${a.produkt}` : `a${k}`; };
 /** Serie = gleicher Name, mehrere verschiedene Produkte */
 const serienImAusland = einmal(() => { const m = new Map(); for (const [id, x] of Object.entries(D.laender?.x || {})) if (id[0] !== "s") { const k = nameK(x[0]); (m.get(k) || m.set(k, new Set()).get(k)).add(gruppe(id)); } return m; });
 const GERAET = /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i;
