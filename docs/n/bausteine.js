@@ -22,14 +22,24 @@ export function kopf(aktiv, version, neu = 0) {
 
 export const suchfeld = (wert, text) => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
 
+/** Kopf einer Hauptseite: Der Name steht schon in der Navigation und die Trefferzahl an der Auswahl, beide werden hier nur vorgelesen */
+export const kopfzeile = (name, suche, dazu = "") => `<div class="titel"><h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>${suche}${dazu}</div>`;
+/** Lange Auswahl für das Feld: die häufigsten zuerst, der Rest auf Wunsch. werte = [{ wert, text, n, an }] */
+export function langeReihe(name, titel, werte, ganz) {
+  const l = werte.filter((x) => x.n || x.an).sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, "de")), kurz = ganz || l.length <= 14 ? l : l.filter((x, i) => i < 12 || x.an);
+  return reihe(name, titel, [[...kurz, ...(kurz.length < l.length ? [{ tu: "alleWerte", wert: titel, text: `alle ${l.length} zeigen`, immer: true }] : [])]], "breit");
+}
+
 /** Auswahl: gruppen = [[{ wert, text, n, an }]]. Einträge ohne Treffer fehlen, außer sie sind gewählt. */
 export const reihe = (name, titel, gruppen, art = "") => `<div class="reihe ${art}" role="group" aria-label="${esc(titel)}">${gruppen
   .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => (x.ziel ? `<a href="${esc(x.ziel)}">${esc(x.text)}</a>` : `<button data-tu="${x.tu || name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)}${x.n == null ? "" : ` <small>${zahl(x.n)}</small>`}</button>`)).join("")).filter(Boolean).join("<i></i>")}</div>`;
 /** Alles, was im Alltag selten gebraucht wird, hinter einem Knopf am Anfang der Merkmalreihe. Offen bleibt offen, bis man es schließt. */
-export const filterknopf = (offen, n) => `<button class="filter" data-tu="filter" aria-expanded="${offen}">Filter${n ? ` <small>${n} gewählt</small>` : ""}</button>`;
+export const filterknopf = (offen, designer = false) => `<button class="filter" data-tu="filter" data-wert="alles" aria-expanded="${offen === "alles"}">Filter</button>${designer ? `<button class="filter" data-tu="filter" data-wert="designer" aria-expanded="${offen === "designer"}">Designer</button>` : ""}`;
+/** Nächster Zustand des Felds: derselbe Knopf schließt, der andere wechselt */
+export const filterWechsel = (offen, w) => (!w || offen === w ? "" : w);
 export const merkmale = (knopf, inhalt) => (inhalt || `<div class="reihe" role="group"></div>`).replace(/^(<div[^>]*>)/, `$1${knopf}`);
 /** Das geöffnete Feld: bereiche = [[Überschrift, reihe(…), Art]] */
-export const feld = (offen, bereiche) => (offen ? `<div class="feld">${bereiche.filter((b) => b[1].includes("<button")).map(([t, h, art]) => `<section class="${art || ""}"><h2>${esc(t)}</h2>${h}</section>`).join("")}<p class="merken"><button data-tu="filter">Filter schließen</button></p></div>` : "");
+export const feld = (offen, bereiche) => (offen ? `<div class="feld">${bereiche.filter((b) => b[1].includes("<button") && (offen !== "designer" || b[0] === "Designer")).map(([t, h, art]) => `<section class="${art || ""}"><h2>${esc(t)}</h2>${h}</section>`).join("")}<p class="merken"><button data-tu="filter" data-wert="">Schließen</button></p></div>` : "");
 /** Was aus dem Feld gewählt ist, bleibt sichtbar und lässt sich mit einem Tippen entfernen: l = [{ tu, wert, text, art }] */
 export const gewaehlt = (l) => (l.length ? `<p class="gewaehlt">${l.map((x) => `<button class="${x.art || ""}" data-tu="${x.tu}" data-wert="${esc(x.wert)}" aria-label="${esc(x.text)} entfernen">${esc(x.text)} ×</button>`).join("")}</p>` : "");
 export const reiter = (name, titel, werte, aktiv) => `<div class="reiter" role="group" aria-label="${esc(titel)}">${werte.map(([w, t]) => `<button data-tu="${name}" data-wert="${w}" aria-pressed="${w === aktiv}">${t}</button>`).join("")}</div>`;
@@ -38,12 +48,12 @@ export const leer = (text) => `<p class="leer">${esc(text)}</p>`;
 
 export const herz = (no, name, an) => (no ? `<button class="herz" data-tu="herz" data-wert="${esc(no)}" data-name="${esc(name)}" aria-pressed="${an}" aria-label="${esc(name)} ${an ? "ist gemerkt" : "merken"}">${HERZ}</button>` : "");
 
-/** Produkt p = { ziel, bild, name, art, preis, ab, vorher, rabatt, fakten (HTML), no, neu } */
+/** Produkt p = { ziel, bild, name, art, preis, ab, vorher, rabatt, fakten (HTML), kurz (HTML), no, neu }; eine Kachel zeigt genau eine Zeile dazu: kurz, sonst den ersten Teil von fakten */
 const kosten = (p) => `${p.ab ? "<small>ab</small> " : ""}${preis(p.preis)}`;
 const nachlass = (p) => `${p.vorher > p.preis ? `<s>${euro(p.vorher)}</s>` : ""}${p.rabatt ? ` <b class="gut">−${p.rabatt} %</b>` : ""}`;
 const foto = (p, groesse) => (p.bild ? `<img src="${esc(p.bild)}?f=${groesse}" alt="" loading="lazy" decoding="async">` : "");
 const punkt = (p) => (p.neu ? '<i class="neu" title="neu seit deinem letzten Besuch"></i>' : "");
-const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(p.art)}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.fakten}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(p.art)}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.kurz ?? p.fakten.split(" · ")[0]}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
 const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(p.art)}</span><span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
 export const liste = (produkte, gemerkt, alsKacheln) => `<div class="${alsKacheln ? "kacheln" : "zeilen"}">${produkte.map((p) => (alsKacheln ? kachel : zeile)(p, gemerkt)).join("")}</div>`;
 export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button class="mehr" data-tu="mehr">${zahl(Math.min(schritt, gesamt - gezeigt))} weitere zeigen</button><p class="still">${zahl(gezeigt)} von ${zahl(gesamt)} gezeigt</p>` : "");

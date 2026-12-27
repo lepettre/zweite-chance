@@ -1,19 +1,20 @@
 // Neubau, Seite Sortiment: ein Katalog aller Produkte weltweit, heute und an jedem früheren Tag (Time Machine). Der Ort ist nur ein Filter:
 // alle, ausland (nicht in Deutschland), de, markt (meine Märkte), laender (meine Länder) oder ein einzelnes Land.
 import { HEUTE, esc, zahl, anzahl, euro, fold, melde, tag } from "./basis.js";
-import { D, TECHNIK, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon, meine, meineLaender, fuehrt, ladeVerlauf } from "./daten.js";
+import { D, TECHNIK, designerVon, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon, meine, meineLaender, fuehrt, ladeVerlauf } from "./daten.js";
 import { worte, jeName, ausAdresse, alsAdresse } from "./filter.js";
 import { EUROPA, kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, zwillingArtikel, frueherIn, KLASSEN, RANG, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
 import { zuArtikel, zielVon, zuAngebot, inLaendern } from "./karten.js";
-import { suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung, zeitknopf, filterknopf, merkmale, feld, gewaehlt } from "./bausteine.js";
+import { suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung, zeitknopf, kopfzeile, langeReihe, filterknopf, filterWechsel, merkmale, feld, gewaehlt } from "./bausteine.js";
 
 export const titel = "Sortiment";
 const VORGABE = { ort: "alle", tag: "", stand: "", kat: "", technik: "", nur: "", sort: "neu", q: "" }, SCHRITT = innerWidth < 700 ? 40 : 120, OHNE = "ohne";
-let z = { ...VORGABE }, gezeigt = SCHRITT, offen = false;
+let z = { ...VORGABE }, gezeigt = SCHRITT, offen = "", ganz = "";
 const fremderOrt = (o) => o !== "de" && o !== "markt";
 /** Zu- und Abgänge im Ausland sind groß und werden erst geholt, wenn die Auswahl sie braucht */
 function nachladen() { if (!D.verlauf && ((z.tag && fremderOrt(z.ort)) || z.q || z.stand === "weg")) ladeVerlauf().then((d) => { if (!d) return; document.dispatchEvent(new Event("nachgeladen")); }); }
 export function oeffne(p, shown) {
+ ganz = "";
   neueRunde();
   z = ausAdresse(p, VORGABE); if (!alleOrte().includes(z.ort)) z.ort = "alle";
   if (z.tag && !/^\d{4}-\d\d-\d\d$/.test(z.tag)) z.tag = tage(z.ort)[0]?.tag || HEUTE; if (!staende(z.ort).some(([w]) => w === z.stand)) z.stand = "";
@@ -24,7 +25,7 @@ export const adresse = () => alsAdresse("sortiment", z, VORGABE);
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; nachladen(); };
 export const sucht = () => !!z.q;
 export const neuGeladen = () => nachladen();
-export const geruest = () => `<div class="titel"><div><h1>Sortiment</h1><p data-teil="summe"></p></div>${suchfeld(z.q, "Name, Art oder Artikelnummer, weltweit")}</div>
+export const geruest = () => `${kopfzeile("Sortiment", suchfeld(z.q, "Name, Art, Designer oder Artikelnummer, weltweit"))}
   <div data-teil="ort"></div><div data-teil="tage"></div><div data-teil="hinweise"></div>
   <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="wahl"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
@@ -37,7 +38,7 @@ const alleWaren = einmal(() => {
     const zw = p ? zwillingArtikel(id) : null;                 // andere Farbe, Größe oder Ausführung eines deutschen Produkts: ein Eintrag
     const da = a && !a.huelle ? a : null, set = !!a?.istSet || id[0] === "s"; if (set && !da) return;
     l.push({ id, i, a: da, x, p, de, set, orte: new Set(set ? [] : orte), kat: kategorieZu(id), technik: technikVon(id), name: da ? da.name : lateinisch(x?.[0]) || id, art: da ? da.kind : artIn(x), no: id.replace(/^s/, ""),
-      kD: da ? nummer(`d${da.produkt}`) : -1, kA: nummer(p ? `a${p.k}` : da ? `d${da.produkt}` : `n${id}`), kW: nummer(da && (de || !p) ? `d${da.produkt}` : zw ? `d${zw.produkt}` : p ? `a${p.k}` : `n${id}`), markt: de ? 0 : inMaerkten(id) || 0, suche: `${da ? suchtext(da) : ""} ${p ? suchtextAusland(p) : ""}` });
+      kD: da ? nummer(`d${da.produkt}`) : -1, kA: nummer(p ? `a${p.k}` : da ? `d${da.produkt}` : `n${id}`), kW: nummer(da && (de || !p) ? `d${da.produkt}` : zw ? `d${zw.produkt}` : p ? `a${p.k}` : `n${id}`), markt: de ? 0 : inMaerkten(id) || 0, suche: `${da ? suchtext(da) : ""} ${p ? suchtextAusland(p) : ""} ${fold(designerVon(id).join(" "))}` });
   };
   for (const a of D.artikel.values()) dazu(a.id, a);
   for (const id of L?.ids || []) if (id[0] !== "s" && !D.artikel.has(id)) dazu(id, null);
@@ -162,12 +163,14 @@ function bestandAm(t, ort) {
 }
 
 /* ---------- Auswerten: ein Durchgang, gezählt werden Produkte ---------- */
-const NUR = { des: ["Design", (w, v) => (D.merkmale?.personen.get(w.id) || []).includes(v)], serie: ["Serie", (w, v) => (w.a ? w.a.serien.includes(v) : fold(w.name.replace(/\s*\b(19|20)\d\d\b/, "")).split(/\s*\/\s*/).includes(fold(v)))], koll: ["Kollektion", (w, v) => !!w.a?.kollektionen.includes(v)], farbe: ["Farbe", (w, v) => w.a?.col.split(/\s*[,/]\s*/)[0] === v], mat: ["Material", (w, v) => D.merkmale?.material.get(w.id) === v], bereich: ["Bereich", (w, v) => { const c = w.a?.cat || w.x?.[9] || ""; return c === v || c.startsWith(`${v} › `); }] };
+const NUR = { des: ["Designer", (w, v) => (D.merkmale?.personen.get(w.id) || []).includes(v)], serie: ["Serie", (w, v) => (w.a ? w.a.serien.includes(v) : fold(w.name.replace(/\s*\b(19|20)\d\d\b/, "")).split(/\s*\/\s*/).includes(fold(v)))], koll: ["Kollektion", (w, v) => !!w.a?.kollektionen.includes(v)], farbe: ["Farbe", (w, v) => w.a?.col.split(/\s*[,/]\s*/)[0] === v], mat: ["Material", (w, v) => D.merkmale?.material.get(w.id) === v], bereich: ["Bereich", (w, v) => { const c = w.a?.cat || w.x?.[9] || ""; return c === v || c.startsWith(`${v} › `); }] };
 function zaehler() { const m = new Map(), n = alleWaren().anzahl; return { dazu(k, p) { let e = m.get(k); if (!e) m.set(k, (e = { da: new Uint8Array(n), n: 0 })); if (!e.da[p]) { e.da[p] = 1; e.n++; } }, n: (k) => m.get(k)?.n || 0, werte: () => [...m.keys()] }; }
 function auswerten() {
   neueRunde();
-  const w0 = worte(z.q), [nk, nv] = z.nur ? [z.nur.split(":")[0], z.nur.slice(z.nur.indexOf(":") + 1)] : [], nur = NUR[nk]?.[1], st = staende(z.ort).map((x) => x[0]), Z = { ort: zaehler(), stand: zaehler(), kat: zaehler(), technik: zaehler(), tag: zaehler() }, treffer = [], orte = (offen ? alleOrte() : [...new Set(["alle", "ausland", "de", "markt", "laender", ...meineLaender(), z.ort])]).map((o) => [o, standDort(o)]), einzeln = new Map(orte.filter(([o]) => o.length === 2 && o !== "de")), gruppen = orte.filter(([o]) => !einzeln.has(o));
-  const text = (w) => w0.every((t) => w.suche.includes(t)) && (!nur || nur(w, nv)), kat = (w) => !z.kat || (w.kat || OHNE) === z.kat, technik = (w) => !z.technik || w.technik.includes(z.technik);
+  const w0 = worte(z.q), [nk, nv] = z.nur ? [z.nur.split(":")[0], z.nur.slice(z.nur.indexOf(":") + 1)] : [], nur = NUR[nk]?.[1], st = staende(z.ort).map((x) => x[0]), Z = { ort: zaehler(), stand: zaehler(), kat: zaehler(), technik: zaehler(), tag: zaehler(), nur: zaehler() }, treffer = [], orte = (offen ? alleOrte() : [...new Set(["alle", "ausland", "de", "markt", "laender", ...meineLaender(), z.ort])]).map((o) => [o, standDort(o)]), einzeln = new Map(orte.filter(([o]) => o.length === 2 && o !== "de")), gruppen = orte.filter(([o]) => !einzeln.has(o));
+  const wort = (w) => w0.every((t) => w.suche.includes(t)), text = (w) => wort(w) && (!nur || nur(w, nv)), kat = (w) => !z.kat || (w.kat || OHNE) === z.kat, technik = (w) => !z.technik || w.technik.includes(z.technik);
+  // Designer und Kollektionen für das Filterfeld: gezählt, was nach dem Antippen übrig bliebe
+  const zaehleNur = (w, k, drin) => { if (!offen || !drin || !kat(w) || !technik(w)) return; for (const p of designerVon(w.id)) Z.nur.dazu(`des:${p}`, k); for (const c of w.a?.kollektionen || []) Z.nur.dazu(`koll:${c}`, k); };
   const sammle = (e, w, k, drin, standDrin) => {
     const gk = kat(w), gt = technik(w);
     if (gk && gt) for (const s of st) if (standDrin(s)) Z.stand.dazu(s, k);
@@ -177,11 +180,13 @@ function auswerten() {
   };
   if (z.tag) {
     if (z.stand !== "bestand") for (const t of tage(z.ort)) for (const e of t.l) if (text(e.w) && kat(e.w) && technik(e.w) && (!z.stand || e.was === z.stand)) Z.tag.dazu(t.tag, schluessel(e.w, z.ort));
-    for (const e of [...(tage(z.ort).find((t) => t.tag === z.tag)?.l || []), ...bestandAm(z.tag, z.ort)]) if (text(e.w)) sammle(e, e.w, schluessel(e.w, z.ort), e.was === z.stand || (!z.stand && e.was !== "bestand"), (s) => e.was === s || (!s && e.was !== "bestand"));
+    for (const e of [...(tage(z.ort).find((t) => t.tag === z.tag)?.l || []), ...bestandAm(z.tag, z.ort)]) if (wort(e.w)) { const drin = e.was === z.stand || (!z.stand && e.was !== "bestand"), k = schluessel(e.w, z.ort); zaehleNur(e.w, k, drin); if (text(e.w)) sammle(e, e.w, k, drin, (s) => e.was === s || (!s && e.was !== "bestand")); }
   }
   if (!z.tag) for (const w of alleWaren()) {
+    if (!wort(w)) continue;
+    const drin = passt(w, z.ort, z.stand); zaehleNur(w, schluessel(w, z.ort), drin);
     if (!text(w)) continue;
-    sammle(w, w, schluessel(w, z.ort), passt(w, z.ort, z.stand), (s) => passt(w, z.ort, s));
+    sammle(w, w, schluessel(w, z.ort), drin, (s) => passt(w, z.ort, s));
     if (!kat(w) || !technik(w)) continue;                    // an einem früheren Tag stehen an den Orten keine Zahlen: sie gälten für heute
     for (const [o, s] of gruppen) if (passt(w, o, s)) Z.ort.dazu(o, schluessel(w, o));
     for (const o of w.orte) { const s = einzeln.get(o); if (s !== undefined && passt(w, o, s)) Z.ort.dazu(o, w.kW); }
@@ -226,9 +231,11 @@ function karte(x) {
   else if (neuInDe(w)) f.push(`<b>neu</b> am ${datum(a.neuAm)}`);
   else if (c && c.am >= vor(30) && c.von) f.push(`${farbig(Math.round((c.auf / c.von - 1) * 100))} am ${datum(c.am)}`);
   if (a?.last && w.de && !z.tag) f.push("<b>letzte Chance</b>");
-  if (x.n > 1) f.push(`${x.n} Farben/Größen`);
   if (n && !w.angebot) f.push(`<b>${n} in der Fundgrube</b>`);
-  return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · ") };
+  if (x.n > 1) f.push(`${x.n} Farben/Größen`);
+  // Eine Kachel hat nur eine Zeile dafür: was beim Wischen zählt
+  const kurz = z.tag || fremd || w.de || !w.p ? undefined : w.markt ? `nur in ${anzahl(w.markt, "Markt", "Märkten")}` : w.p.klasse === "farbe" ? "hier andere Farbe/Größe" : esc(inLaendern(w.p.laender));
+  return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · "), kurz };
 }
 
 /** Dieselbe Auswahl für die Startseite: gleiche Zahl, gleiche Reihenfolge wie nach dem Antippen */
@@ -244,10 +251,11 @@ export function teile() {
   const wahl = (k, w, t, rest = {}) => ({ wert: w, text: t, n: Z[k].n(w), an: z[k] === w, ...rest }), ort = (w, t) => wahl("ort", w, t, { immer: true, ...(z.tag ? { n: null } : {}) }), inLand = (cc) => ort(cc, `${flagge(cc)} ${land(cc)}`), nachName = (a, b) => land(a).localeCompare(land(b), "de");
   const st = ([w, t]) => ({ ...wahl("stand", w, t, { immer: !w }), wert: `stand|${w}` }), kurz = staende(z.ort).filter(([w]) => !(z.ort === "ausland" && !z.tag && EINORDNUNG.some(([k]) => k === w)));
   const [nk, nv] = z.nur ? [z.nur.split(":")[0], z.nur.slice(z.nur.indexOf(":") + 1)] : [], nummern = new Set(treffer.map((e) => (e.w || e).id)).size, angebote = z.q ? D.angebote.filter((o) => worte(z.q).every((t) => o.suche.includes(t))).length : 0, alarm = z.q && D.regeln.some((r) => r.alarm && fold(r.alarm.v) === fold(z.q));
+  const standWahl = kurz.filter(([w]) => w || z.tag).map(st), technikWahl = TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` })), nurWahl = (k) => [...new Set([...Z.nur.werte(), ...(z.nur ? [z.nur] : [])])].filter((w) => w.startsWith(`${k}:`)).map((w) => ({ wert: w, text: w.slice(k.length + 1), n: Z.nur.n(w), an: z.nur === w }));
   const kats = [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...katFolge().map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], einordnung = EINORDNUNG.find(([k]) => z.ort === "ausland" && k === z.stand);
-  const aus = [z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, NUR[nk] && { tu: "nur", wert: "", text: `${NUR[nk][0]}: ${nv}` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, einordnung && { tu: "wahl", wert: `stand|${z.stand}`, text: einordnung[1] }].filter(Boolean);
+  const aus = [z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, NUR[nk] && { tu: "nur", wert: z.nur, text: `${NUR[nk][0]}: ${nv}` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, einordnung && { tu: "wahl", wert: `stand|${z.stand}`, text: einordnung[1] }].filter(Boolean);
   return {
-    summe: `${anzahl(l.length, "Produkt", "Produkte")}<span>, ${zahl(nummern)} Artikelnummern</span>`,
+    summe: `${anzahl(l.length, "Produkt", "Produkte")}<span>, ${zahl(nummern)} Farben und Größen</span>`,
     ort: reihe("ort", "Wo", [[ort("alle", "Weltweit"), ort("ausland", "Nicht in Deutschland"), ort("de", "Deutschland"), ...(meine().length ? [ort("markt", "Meine Märkte")] : []), eigene.length ? ort("laender", "Meine Länder") : { ziel: "#/einstellungen", text: "Meine Länder festlegen", immer: true }, ...[...new Set([...eigene, ...(fremd ? [z.ort] : [])])].sort(nachName).map(inLand)]], "linie"),
     tage: z.tag ? reihe("tag", "Time Machine, Tag", [(tage(z.ort).some((t) => t.tag === z.tag) ? tage(z.ort) : [{ tag: z.tag }, ...tage(z.ort)].sort((a, b) => b.tag.localeCompare(a.tag))).map((t) => wahl("tag", t.tag, new Intl.DateTimeFormat("de-DE", { weekday: "short", day: "2-digit", month: "2-digit", timeZone: "UTC" }).format(new Date(`${t.tag}T12:00:00Z`)).replace(".,", ""), { immer: true, ...(z.stand === "bestand" ? { n: null } : {}) }))]) : "",
     hinweise: [gewaehlt(aus), D.luecken.length ? hinweis(`Nicht geladen: ${esc(D.luecken.join(", "))}.`) : "",
@@ -255,8 +263,8 @@ export function teile() {
       z.tag && fremderOrt(z.ort) && !D.verlauf ? `<p class="still">Änderungen im Ausland laden …</p>` : voll ? `<p class="still">${voll === "offen" ? "Im Ausland sind bisher nur Preisänderungen verlässlich; Zu- und Abgänge folgen, sobald jedes Land einmal vollständig gemessen ist." : `Zu- und Abgänge im Ausland sind seit ${datum(voll)} vollständig erfasst, davor nur Preise.`}</p>` : "",
       c && !z.tag ? `<p class="still">${esc(land(z.ort))}: Stand ${datum(tag(c.updated))}, umgerechnet nach EZB-Kurs</p>` : ""].join(""),
     kat: reihe("kat", "Kategorie", kats, "senkrecht"),
-    wahl: merkmale(filterknopf(offen, 0), reihe("wahl", "Merkmale", [kurz.map(st), TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }))])),
-    feld: feld(offen, [["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Art", z.ort === "ausland" && !z.tag ? reihe("wahl", "Art", [EINORDNUNG.map(st)], "breit") : ""], ["Land", reihe("ort", "Land", [(D.laender?.countries || []).map((x) => x.cc).sort(nachName).map(inLand)], "breit")]]),
+    wahl: merkmale(filterknopf(offen, true), reihe("wahl", "Merkmale", z.tag ? [standWahl, technikWahl] : [technikWahl, standWahl])),
+    feld: feld(offen, [["Merkmale", reihe("wahl", "Merkmale", z.tag ? [standWahl, technikWahl] : [technikWahl, standWahl], "breit"), "schmal"], ["Designer", langeReihe("nur", "Designer", nurWahl("des"), offen === "designer" || ganz.includes("Designer"))], ["Kollektion", langeReihe("nur", "Kollektion", nurWahl("koll"), ganz.includes("Kollektion"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Art", z.ort === "ausland" && !z.tag ? reihe("wahl", "Art", [EINORDNUNG.map(st)], "breit") : ""], ["Land", reihe("ort", "Land", [(D.laender?.countries || []).map((x) => x.cc).sort(nachName).map(inLand)], "breit")]]),
     sort: `<div class="leiste">${reiter("sort", "Sortieren", [["neu", z.tag || ["guenstiger", "teurer"].includes(z.stand) ? "Größte" : !fremderOrt(z.ort) ? "Geändert" : "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"], ...(z.ort === "de" ? [["bewertet", "Beliebt"]] : [])], z.sort)}${zeitknopf(!!z.tag)}${darstellung("sort")}</div>`,
     liste: l.length ? liste(l.slice(0, gezeigt).map(karte), herzen(), alsKacheln("sort")) : leer(z.tag ? "An diesem Tag ist dazu keine Änderung erfasst." : "Dazu gibt es nichts. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
@@ -267,7 +275,7 @@ const setze = (k) => (w) => { z[k] = z[k] === w ? "" : w; gezeigt = SCHRITT; };
 export const tu = {
   ort(w) { z.stand = z.tag ? z.stand : standDort(w); z.ort = w; if (z.sort === "bewertet" && w !== "de") z.sort = "neu"; gezeigt = SCHRITT; nachladen(); },
   zeit() { neueRunde(); z.tag = z.tag ? "" : tage(z.ort)[0]?.tag || HEUTE; z.stand = ""; gezeigt = SCHRITT; nachladen(); },
-  filter() { offen = !offen; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
-  tag(w) { z.tag = w; gezeigt = SCHRITT; }, kat: setze("kat"), nur() { z.nur = ""; }, wahl(w) { const [k, v] = w.split("|"); setze(k)(v); nachladen(); }, sort(w) { z.sort = w; gezeigt = SCHRITT; }, ansicht(w) { setzeDarstellung("sort", w); }, mehr() { gezeigt += SCHRITT; },
+  filter(w) { offen = filterWechsel(offen, w); ganz = ""; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
+  tag(w) { z.tag = w; gezeigt = SCHRITT; }, kat: setze("kat"), nur: setze("nur"), alleWerte(w) { ganz += `|${w}`; }, wahl(w) { const [k, v] = w.split("|"); setze(k)(v); nachladen(); }, sort(w) { z.sort = w; gezeigt = SCHRITT; }, ansicht(w) { setzeDarstellung("sort", w); }, mehr() { gezeigt += SCHRITT; },
   async alarm() { await speichereRegeln({ dazu: [{ id: neueId(), name: `Alarm: ${z.q}`, enabled: true, notify: true, keywords: [z.q], alarm: { v: z.q, since: HEUTE } }] }); melde(`Alarm für „${esc(z.q)}“ angelegt.`); },
 };

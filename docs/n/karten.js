@@ -19,8 +19,11 @@ export function wo(w) {
   if (w.a && !w.a.weg) return w.euro.length ? `Ausland ${spanne(w.euro)}` : "";
   return w.klasse === "ausfuehrung" ? "in Deutschland als andere Ausführung" : `in Deutschland nur in ${anzahl(w.maerkte, "Markt", "Märkten")}`;
 }
+/** Dasselbe für die eine Zeile einer Kachel */
+const woKurz = (w) => (w.stand === "de" && w.a && !w.a.weg ? (w.euro.length ? `Ausland ab ${euro(Math.min(...w.euro))}` : "") : w.stand === "de" && w.klasse !== "ausfuehrung" ? `nur in ${anzahl(w.maerkte, "Markt", "Märkten")}` : w.klasse === "ausfuehrung" ? "hier andere Ausführung" : wo(w));
 export function warenKarte(w, cc = "") {
   const l = cc && w.laender.find((x) => x.cc === cc), n = (angebotsNach().get(w.no) || []).length;
   return { ziel: zielVon(w), bild: w.bild, name: w.name, art: w.art, no: w.no, preis: l?.e ?? w.preis, ab: !l && w.ab, vorher: !l && w.a && !w.a.weg ? w.a.prev : 0,
-    fakten: [n ? `<b>${n} in der Fundgrube</b>` : "", w.neu ? "<b>neu</b>" : "", l ? `Preis in ${esc(land(cc))}` : esc(wo(w))].filter(Boolean).join(" · ") };
+    fakten: [n ? `<b>${n} in der Fundgrube</b>` : "", w.neu ? "<b>neu</b>" : "", l ? `Preis in ${esc(land(cc))}` : esc(wo(w))].filter(Boolean).join(" · "),
+    kurz: n ? `<b>${n} in der Fundgrube</b>` : l ? `Preis in ${esc(land(cc))}` : esc(woKurz(w)) };
 }

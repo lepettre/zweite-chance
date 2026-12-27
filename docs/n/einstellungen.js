@@ -1,7 +1,8 @@
 // Neubau, Seite Einstellungen: oben Stand und Probleme, dann meine Märkte und Länder, zuletzt Sicherung und Rohdaten.
 import { ZC, LS, HEUTE, esc, zahl, anzahl, lies, merke, melde, tag, tageBis, zeitpunkt, doppeltBestaetigt } from "./basis.js";
-import { D, meine, meineLaender, marktName, veraltet, speichereRegeln, inMaerkten } from "./daten.js";
+import { D, einmal, meine, meineLaender, marktName, veraltet, speichereRegeln, inMaerkten } from "./daten.js";
 import { land, flagge, inEuro } from "./waren.js";
+import * as sortiment from "./sortiment.js";
 import { ALT, reihe, zwischentitel, knopf } from "./bausteine.js";
 
 export const titel = "Einstellungen";
@@ -17,6 +18,8 @@ export const geruest = () => `<div class="titel eins"><div><h1>Einstellungen</h1
   <div data-teil="daten"></div>`;
 
 const lebt = (a) => !a.huelle && !a.weg;
+/** Dieselben Zahlen wie im Sortiment: Produkte, alle Farben und Größen zusammen */
+const produktzahlen = einmal(() => Object.fromEntries(["alle", "ausland", "de"].map((ort) => [ort, sortiment.vorschau({ ort }, 1).n])));
 function probleme() {
   const l = [], L = D.laender?.countries || [], alt = L.filter((c) => tageBis(c.updated) > 2), halb = L.filter((c) => !c.full);
   if (!D.dienst.ok) l.push(esc(D.dienst.fehler));
@@ -27,11 +30,11 @@ function probleme() {
   return l;
 }
 export function teile() {
-  const L = D.laender, dl = [...D.artikel.values()].filter((a) => lebt(a) && !a.istSet).length, wer = meine(), cc = meineLaender(), p = probleme(), nachName = (a, b) => a.text.localeCompare(b.text, "de");
+  const L = D.laender, zahlen = produktzahlen(), wer = meine(), cc = meineLaender(), p = probleme(), nachName = (a, b) => a.text.localeCompare(b.text, "de");
   const zeile = ([k, w, was]) => `<dt>${k}</dt><dd>${w} <span class="still">${was}</span></dd>`, orte = [...D.maerkte.keys()];
   return {
     summe: `Zuletzt aktualisiert ${zeitpunkt(D.meta.updated)}`,
-    stand: `${zwischentitel("Stand")}<dl>${[["Fundgrube", zeitpunkt(D.meta.updated), `${zahl(D.angebote.length)} Angebote`], ["Deutschland", tag([...D.artikel.values()].reduce((m, a) => (a.last_seen > m ? a.last_seen : m), "")).split("-").reverse().join("."), `${zahl(dl)} Artikelnummern`], L && ["Andere Länder", zeitpunkt(L.updated), `${zahl(L.ids.length)} Artikelnummern in ${L.countries.length} Ländern`], D.bestand && ["Märkte", zeitpunkt(D.bestand.stand), `Sortiment von ${D.bestand.maerkte.length} Märkten`]].filter(Boolean).map(zeile).join("")}</dl>`,
+    stand: `${zwischentitel("Stand")}<dl>${[["Fundgrube", zeitpunkt(D.meta.updated), `${zahl(D.angebote.length)} Angebote`], ["Deutschland", tag([...D.artikel.values()].reduce((m, a) => (a.last_seen > m ? a.last_seen : m), "")).split("-").reverse().join("."), `${zahl(zahlen.de)} Produkte`], L && ["Andere Länder", zeitpunkt(L.updated), `${L.countries.length} Länder; mit Deutschland zusammen ${zahl(zahlen.alle)} Produkte, davon ${zahl(zahlen.ausland)} nicht in Deutschland`], D.bestand && ["Märkte", zeitpunkt(D.bestand.stand), `Sortiment von ${D.bestand.maerkte.length} Märkten`]].filter(Boolean).map(zeile).join("")}</dl>`,
     probleme: `${zwischentitel("Mögliche Probleme")}${p.length ? `<ul class="punktliste">${p.map((x) => `<li>${x}</li>`).join("")}</ul>` : `<p class="still">Keine.</p>`}`,
     maerkte: `${zwischentitel(`Meine Märkte (${wer.length})`)}${reihe("markt", "Meine Märkte", [orte.map((id) => ({ wert: id, text: marktName(id), an: wer.includes(id), immer: true })).sort(nachName)], "breit")}`,
     laender: L ? `${zwischentitel(`Meine Länder (${cc.length})`)}${reihe("land", "Meine Länder", [L.countries.map((c) => ({ wert: c.cc, text: `${flagge(c.cc)} ${land(c.cc)}`, name: land(c.cc), an: cc.includes(c.cc), immer: true })).sort((a, b) => a.name.localeCompare(b.name, "de"))], "breit")}` : "",

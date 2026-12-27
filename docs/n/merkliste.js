@@ -1,24 +1,24 @@
 // Neubau, Seite Merkliste: gemerkte Artikel, Suchaufträge und Nachrichten an einem Ort. Entfernen immer doppelt bestätigt.
 import { ZC, HEUTE, esc, zahl, anzahl, fold, melde, zeitpunkt, tag, LS, lies, merke, doppeltBestaetigt } from "./basis.js";
-import { D, TECHNIK, meine, marktName, herzen, herzRegeln, speichereRegeln, neueId, meineLaender, fuehrt, ladeVerlauf, ladeArchiv, ladeProtokoll, fruehereStaende, frueherenStand } from "./daten.js";
+import { D, TECHNIK, meine, marktName, herzen, herzRegeln, speichereRegeln, neueId, meineLaender, designerVon, fuehrt, ladeVerlauf, ladeArchiv, ladeProtokoll, fruehereStaende, frueherenStand } from "./daten.js";
 import { auswerten, ausAdresse, alsAdresse } from "./filter.js";
 import { ware, kategorieName, land, bildVon } from "./waren.js";
 import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, alarme, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
 import { warenKarte, zielVon, zuAngebot, zuArtikel } from "./karten.js";
-import { filterknopf, merkmale, feld, gewaehlt, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
+import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Merkliste";
-const VORGABE = { teil: "artikel", wo: "", kat: "", technik: "", ort: "", sort: "zuletzt", art: "suche", stand: "", fuer: "", q: "" }, SCHRITT = 60, OHNE = "ohne";
+const VORGABE = { teil: "artikel", wo: "", kat: "", technik: "", designer: "", ort: "", sort: "zuletzt", art: "suche", stand: "", fuer: "", q: "" }, SCHRITT = 60, OHNE = "ohne";
 const SORTIERUNG = [["zuletzt", "Zuletzt"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["name", "Name"]];
-let z = { ...VORGABE }, gezeigt = SCHRITT, offen = "", filter = false, staende = null, seit = "";
+let z = { ...VORGABE }, gezeigt = SCHRITT, offen = "", filter = "", ganz = "", staende = null, seit = "";
 
-export function oeffne(p, shown) { z = ausAdresse(p, VORGABE); gezeigt = Math.max(SCHRITT, shown || 0); offen = ""; seit = lies(LS.notes, null) || "9999"; ladeMeldungen(); if (!D.verlauf) ladeVerlauf().then((d) => d && document.dispatchEvent(new Event("nachgeladen"))); }
+export function oeffne(p, shown) { ganz = "";  z = ausAdresse(p, VORGABE); gezeigt = Math.max(SCHRITT, shown || 0); offen = ""; seit = lies(LS.notes, null) || "9999"; ladeMeldungen(); if (!D.verlauf) ladeVerlauf().then((d) => d && document.dispatchEvent(new Event("nachgeladen"))); }
 export const lage = () => gezeigt;
 export const adresse = () => alsAdresse("merkliste", z, VORGABE);
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
 export const sucht = () => !!z.q;
 export const neuGeladen = () => { meldungen = null; ladeMeldungen(); };
-export const geruest = () => `<div class="titel"><div><h1>Merkliste</h1><p data-teil="summe"></p></div>${suchfeld(z.q, "In der Merkliste suchen")}</div>
+export const geruest = () => `${kopfzeile("Merkliste", suchfeld(z.q, "In der Merkliste suchen"))}
   <div data-teil="hinweise"></div><div data-teil="teile"></div><div data-teil="alarme"></div><div data-teil="ort"></div>
   <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="wahl"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
@@ -27,6 +27,7 @@ const AUSWAHL = {
   wo: { trifft: (w, v) => w.wo.includes(v), werte: (w) => ["", ...w.wo] },
   kat: { trifft: (w, v) => (w.kat || OHNE) === v, werte: (w) => ["", w.kat || OHNE] },
   technik: { trifft: (w, v) => w.technik.includes(v), werte: (w) => w.technik },
+  designer: { trifft: (w, v) => designerVon(w.id).includes(v), werte: (w) => designerVon(w.id) },
   ort: { trifft: (w, v) => w.orte.includes(v), werte: (w) => w.orte },
 };
 function gemerkte() {
@@ -44,14 +45,14 @@ function artikelTeile() {
   const wahl = (k, wert, text, rest = {}) => ({ wert, text, n: n(k, wert), an: z[k] === wert, ...rest }), orte = [...new Set([...werte("ort"), ...(z.ort ? [z.ort] : [])])], nach = (a, b) => a.text.localeCompare(b.text, "de");
   const markt = (id) => wahl("ort", `m:${id}`, id === "meine" ? "Meine Märkte" : marktName(id)), kats = [...new Set(alle.map((w) => w.kat))].filter(Boolean).sort((a, b) => kategorieName(a).localeCompare(kategorieName(b), "de"));
   const laender = orte.filter((o) => o.startsWith("c:")), meinLand = (o) => meineLaender().includes(o.slice(2)), landWahl = (o) => wahl("ort", o, land(o.slice(2))), mein = (o) => o === "m:meine" || eigene.includes(o.slice(2)), fremdeOrte = laender.filter((o) => !meinLand(o));
-  const katWahl = [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...kats.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], maerkte1 = orte.filter((o) => o.startsWith("m:") && !mein(o)).map((o) => markt(o.slice(2))).sort(nach);
+  const katWahl = [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...kats.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], woWahl = [["de", "In Deutschland"], ["ausland", "Nur im Ausland"], ["fund", "In der Fundgrube"], ["neu", "Neu"], ["weg", "Nicht mehr erhältlich"]].map(([w, t]) => ({ ...wahl("wo", w, t), wert: `wo|${w}` })), technikWahl = TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` })), maerkte1 = orte.filter((o) => o.startsWith("m:") && !mein(o)).map((o) => markt(o.slice(2))).sort(nach);
   return {
     summe: l.length < alle.length ? `${zahl(l.length)} von ${anzahl(alle.length, "Artikel", "Artikeln")}` : anzahl(alle.length, "Artikel", "Artikel"),
     alarme: alarmreihe(alarme()),
     ort: reihe("ort", "Markt oder Land", [[wahl("ort", "", "Überall", { immer: true, n: n("wo", z.wo) }), ...(eigene.length > 1 ? [markt("meine")] : []), ...eigene.map(markt)], [...laender.filter(meinLand).map(landWahl).sort(nach), ...(z.ort && !mein(z.ort) && !(z.ort.startsWith("c:") && meinLand(z.ort)) ? [z.ort.startsWith("c:") ? landWahl(z.ort) : markt(z.ort.slice(2))] : [])]], "linie"),
     kat: reihe("kat", "Kategorie", katWahl, "senkrecht"),
-    feld: `${feld(filter, [["Kategorie", reihe("kat", "Kategorie", katWahl, "breit"), "schmal"], ["Land", reihe("ort", "Land", [fremdeOrte.map(landWahl).sort(nach)], "breit")], ["Andere Märkte", reihe("ort", "Markt", [maerkte1], "breit")]])}${gewaehlt([z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }].filter(Boolean))}`,
-    wahl: merkmale(filterknopf(filter, 0), reihe("wahl", "Merkmale", [[["de", "In Deutschland"], ["ausland", "Nur im Ausland"], ["fund", "In der Fundgrube"], ["neu", "Neu"], ["weg", "Nicht mehr erhältlich"]].map(([w, t]) => ({ ...wahl("wo", w, t), wert: `wo|${w}` })), TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }))])),
+    feld: `${feld(filter, [["Merkmale", reihe("wahl", "Merkmale", [technikWahl, woWahl], "breit"), "schmal"], ["Designer", langeReihe("wahl", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), filter === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", katWahl, "breit"), "schmal"], ["Land", reihe("ort", "Land", [fremdeOrte.map(landWahl).sort(nach)], "breit")], ["Andere Märkte", reihe("ort", "Markt", [maerkte1], "breit")]])}${gewaehlt([z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.designer && { tu: "wahl", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean))}`,
+    wahl: merkmale(filterknopf(filter, werte("designer").length > 0 || !!z.designer), reihe("wahl", "Merkmale", [technikWahl, woWahl])),
     sort: `<div class="leiste">${reiter("sort", "Sortieren", SORTIERUNG, z.sort)}${darstellung("merk")}</div>`,
     liste: !alle.length ? leer("Noch nichts gemerkt. Das Herz an einem Artikel merkt ihn hier.") : l.length ? liste(l.slice(0, gezeigt).map((w) => w.karte), herzen(), alsKacheln("merk")) : leer("Dazu ist nichts gemerkt. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
@@ -127,7 +128,7 @@ export function teile() {
 /* ---------- Antippen ---------- */
 const setze = (k) => (w) => { z[k] = z[k] === w ? VORGABE[k] : w; gezeigt = SCHRITT; }, regel = (id) => D.regeln.find((r) => r.id === id);
 export const tu = {
-  filter() { filter = !filter; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
+  alleWerte(w) { ganz += `|${w}`; }, filter(w) { filter = filterWechsel(filter, w); ganz = ""; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
   teil(w) { z = { ...VORGABE, teil: w }; gezeigt = SCHRITT; offen = ""; }, wahl(w) { const [k, v] = w.split("|"); setze(k)(v); },
   ort: setze("ort"), kat: setze("kat"), stand: setze("stand"), fuer: setze("fuer"), art(w) { z.art = w; offen = ""; }, sort(w) { z.sort = w; gezeigt = SCHRITT; },
   ansicht(w) { setzeDarstellung("merk", w); }, mehr() { gezeigt += SCHRITT; }, bearbeiten(id) { offen = offen === id ? "" : id; },

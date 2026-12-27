@@ -82,6 +82,9 @@ function kollektionenErgaenzen(d) {
   }
 }
 // Designer, Material, dazu fehlende Kategorien und Farben
+export const designerVon = (id) => D.merkmale?.personen.get(id) || [];
+/** Alle Schreibweisen, unter denen IKEA diesen Designer nennt */
+export const designerRoh = (name) => [...new Set([...(D.merkmale?.personen || [])].filter(([, l]) => l.includes(name)).map(([id]) => D.merkmale.roh.get(id)))];
 function merkmaleErgaenzen(d) {
   if (!d) return null;
   const roh = new Map(), material = new Map(), personen = new Map(), des = d.designer || {}, ios = /ikea of sweden/i;
