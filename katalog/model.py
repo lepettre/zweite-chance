@@ -28,6 +28,23 @@ def item_id(item_no: str, item_type: str) -> str:
     return ("s" if item_type == "SPR" else "") + str(item_no)
 
 
+def world_id(v: dict) -> tuple[str, str]:
+    """(deutsche Nummer, IKEAs weltweite Nummer) eines Eintrags oder einer Variante; leer, wenn IKEA sie nicht nennt"""
+    no, g, t = str(v.get("itemNo") or str(v.get("id") or "").lstrip("s")), str(v.get("itemNoGlobal") or ""), v.get("itemType", "ART")
+    return (item_id(no, t), item_id(g, t)) if no.isdigit() and g.isdigit() else ("", "")
+
+
+def world_ids(page: dict) -> dict[str, str]:
+    """Weltweite Nummern aller Artikel und Varianten einer Liste"""
+    out = {}
+    for it in page.get("productWindow") or []:
+        for v in [it, *((it.get("gprDescription") or {}).get("variants") or [])]:
+            i, g = world_id(v)
+            if i:
+                out[i] = g
+    return out
+
+
 def parse_item(it: dict) -> dict | None:
     """Ein Eintrag der Listenantwort (productWindow) -> Katalogsatz (ohne Verlaufsfelder)."""
     no = str(it.get("itemNo") or it.get("itemNoGlobal") or "")
@@ -54,6 +71,7 @@ def parse_item(it: dict) -> dict | None:
         "pa": (it.get("businessStructure") or {}).get("productAreaName", ""),
         "nvar": int((it.get("gprDescription") or {}).get("numberOfVariants") or 0),
         "vars": ",".join(str(v.get("id")) for v in ((it.get("gprDescription") or {}).get("variants") or []) if v.get("id")),
+        "glob": world_id(it)[1],                   # IKEAs weltweite Nummer; verbindet mit anderen Ländern
         "chk": "",                                 # Tag der letzten Einzelpruefung (pruef.check_rest)
     }
 
@@ -101,7 +119,7 @@ def merge(db: dict, items: list[dict], day: str, complete: bool, only_listed: bo
 
 # ---- kompaktes Speicherformat (Zeilen + gemeinsame Zeichenketten-Tabelle), im Browser: docs/app.js (unpackK) ----
 STR = ["id", "no", "type", "name", "kind", "measure", "slug", "img", "cat", "vfrom", "vto", "tag",
-       "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars", "chk"]
+       "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars", "chk", "glob"]
 NUM = ["price", "prev", "last", "online", "missing", "rating", "rcount", "nvar"]
 
 

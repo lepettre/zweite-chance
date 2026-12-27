@@ -1,4 +1,5 @@
 // Neubau, Seite Einstellungen: oben Stand und Probleme, dann meine Märkte und Länder, zuletzt Sicherung und Rohdaten.
+import { weltweit } from "./filter.js";
 import { ZC, LS, HEUTE, esc, zahl, anzahl, lies, merke, melde, tag, tageBis, zeitpunkt, doppeltBestaetigt } from "./basis.js";
 import { D, einmal, meine, meineLaender, marktName, veraltet, speichereRegeln, inMaerkten } from "./daten.js";
 import { land, flagge, inEuro } from "./waren.js";
@@ -10,7 +11,7 @@ export const oeffne = () => {};
 export const bereich = () => "einstellungen";
 export const lage = () => 0;
 export const adresse = () => "#/einstellungen";
-export const suche = () => {};
+export const suche = weltweit;
 export const neuGeladen = () => {};
 export const geruest = () => `<div class="titel eins"><div><h1>Einstellungen</h1><p data-teil="summe"></p></div></div>
   <div data-teil="stand"></div><div data-teil="probleme"></div><div data-teil="maerkte"></div><div data-teil="laender"></div><div data-teil="sicherung"></div>

@@ -1,11 +1,11 @@
 // Neubau, Seite Analyse: vier Fragen, je Frage zuerst die Antwort in einem Satz, dann die Zahlen mit Namen. Alles antippbar.
 import { esc, zahl, anzahl, tageBis, euro, tag } from "./basis.js";
 import { D, einmal, herzen, meine, meineLaender, marktName, TECHNIK, technikVon, kategorieZu, ladeArchiv, inMaerkten } from "./daten.js";
-import { ausAdresse, alsAdresse } from "./filter.js";
+import { ausAdresse, alsAdresse, weltweit } from "./filter.js";
 import { land, flagge, kategorieName, laenderVon, vergleichbar, klasse, RANG, fehltHier, auslandNach, lateinisch, artIn, bildVon, ware } from "./waren.js";
 import { zuArtikel, warenKarte } from "./karten.js";
 import { punktreihe, balken } from "./bilder.js";
-import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, reihe, reiter, liste, leer, alsKacheln, darstellung, setzeDarstellung, mehr } from "./bausteine.js";
+import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, reihe, unterseiten, liste, leer, alsKacheln, darstellung, setzeDarstellung, mehr } from "./bausteine.js";
 
 export const titel = "Analyse";
 const FRAGEN = [["neu", "Neu", "Was ist neu und wo zuerst?"], ["preise", "Preise", "Was kostet es wo?"], ["sortiment", "Sortiment", "Woraus besteht das Sortiment?"], ["fundgrube", "Fundgrube", "Was läuft in der Fundgrube?"]];
@@ -14,7 +14,7 @@ let z = { ...VORGABE }, gezeigt = SCHRITT, offen = "";
 export function oeffne(p, shown) { z = ausAdresse(p, VORGABE); if (!FRAGEN.some(([f]) => f === z.frage)) z.frage = "neu"; gezeigt = Math.max(SCHRITT, shown || 0); if (!D.archiv) ladeArchiv().then(() => document.dispatchEvent(new Event("nachgeladen"))); }
 export const lage = () => gezeigt;
 export const adresse = () => alsAdresse("analyse", z, VORGABE);
-export const suche = () => {};
+export const suche = weltweit;
 export const neuGeladen = () => { ladeArchiv().then(() => document.dispatchEvent(new Event("nachgeladen"))); };
 export const geruest = () => `<h1 class="vorlesen">Analyse</h1><div data-teil="frage"></div><h2 class="vorlesen" data-teil="wort"></h2><p class="vorlesen" data-teil="summe"></p><div data-teil="technik"></div><div data-teil="kat"></div><div data-teil="antwort"></div><div class="umfeld" data-teil="bilder"></div><div data-teil="liste"></div><div data-teil="mehr"></div>`;
 
@@ -115,7 +115,7 @@ function fundgrube() {
 const SEITE = { neu: neues, preise, sortiment, fundgrube };
 export function teile() {
   const t = SEITE[z.frage]();
-  return { ...t, frage: reiter("frage", "Frage", FRAGEN, z.frage), wort: esc(FRAGEN.find(([f]) => f === z.frage)[2]), liste: t.liste ? t.liste.replace("<h2>", `<div class="listenkopf"><h2>`).replace("</h2>", `</h2>${darstellung("ana")}</div>`) : "" };
+  return { ...t, frage: unterseiten("frage", "Frage", [FRAGEN.map(([wert, text]) => ({ wert, text, an: wert === z.frage, immer: true }))]), wort: esc(FRAGEN.find(([f]) => f === z.frage)[2]), liste: t.liste ? t.liste.replace("<h2>", `<div class="listenkopf"><h2>`).replace("</h2>", `</h2>${darstellung("ana")}</div>`) : "" };
 }
 const setze = (k) => (w) => { z[k] = z[k] === w ? "" : w; gezeigt = SCHRITT; };
 export const tu = { filter(w) { offen = filterWechsel(offen, w); }, ganz(k) { ganz = k; }, frage(w) { ganz = ""; z = { ...VORGABE, frage: w }; gezeigt = SCHRITT; }, kat: setze("kat"), technik: setze("technik"), land: setze("land"), ansicht(w) { setzeDarstellung("ana", w); }, mehr() { gezeigt += SCHRITT; } };

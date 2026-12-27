@@ -1,7 +1,7 @@
 // Neubau, Start: Anmeldung, Seitenwahl, Klicks, Zurück-Stellung. Jede Seite liefert titel, oeffne, adresse, geruest, teile, tu, suche.
 import { $, ZC, LS, esc, merke, lies, melde, doppeltBestaetigt } from "./basis.js";
 import { D, FalschesPasswort, anmelden, schonAngemeldet, ladeAlles, gibtNeues, ladeProtokoll, neueNachrichten, herzRegeln, speichereRegeln, neueId, gesichertesFoto } from "./daten.js";
-import { kopf, zeichne } from "./bausteine.js";
+import { kopf, zeichne, suchfeld } from "./bausteine.js";
 import * as start from "./start.js";
 import * as fundgrube from "./fundgrube.js";
 import * as merkliste from "./merkliste.js";
@@ -11,11 +11,14 @@ import * as fuerdich from "./fuerdich.js";
 import * as einstellungen from "./einstellungen.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.97";
+export const VERSION = "2.98";
 const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich, einstellungen }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
-const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
+const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) { el.innerHTML = el._html = h; $("[data-platz]", el).replaceWith(feldImKopf); } };
+/** Ein Suchfeld für alle Seiten: bleibt beim Neuzeichnen des Kopfs stehen, damit nichts Getipptes verloren geht */
+const feldImKopf = (() => { const d = document.createElement("div"); d.innerHTML = suchfeld(); return d.firstElementChild; })();
+const zeigeSuche = () => { const i = $("input", feldImKopf), ort = seite.suchort || "Weltweit"; i.placeholder = ort; i.setAttribute("aria-label", `${ort} suchen`); i.value = seite.sucht?.() || ""; };
 const zeige = () => { zeichne($("#seite"), seite.teile()); document.title = `${seite.titel} · Överblick`; };
 const staende = () => { try { return JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { return {}; } };
 const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ ...staende(), [seite.adresse()]: { y: scrollY, gezeigt: seite.lage() } })); } catch { /* privater Modus */ } };
@@ -24,7 +27,7 @@ function oeffne(zurueck) {
   bereich = SEITEN[name] ? name : "start"; seite = SEITEN[bereich];
   const hier = zurueck && staende()[location.hash];
   seite.oeffne(new URLSearchParams(frage || ""), hier ? hier.gezeigt : 0);
-  $("#seite").innerHTML = seite.geruest(); zeigeKopf(); zeige();
+  $("#seite").innerHTML = seite.geruest(); zeigeKopf(); zeigeSuche(); zeige();
   history.replaceState(null, "", seite.adresse());
   scrollTo(0, hier ? hier.y : 0);
   for (const b of document.querySelectorAll('.reihe [aria-pressed="true"]')) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - 16; }   // Gewähltes sichtbar
@@ -43,7 +46,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tu]"); if (!b || !seite) return;
   const { tu, wert, name } = b.dataset;
   try { await (tu === "herz" ? herz(wert, name) : seite.tu[tu]?.(wert)); } catch (f) { melde(`<b>Nicht gespeichert.</b> ${esc(f.message)}`, 8000); }
-  history.replaceState(null, "", seite.adresse()); zeige();
+  history.replaceState(null, "", seite.adresse()); if (tu === "suchwort") zeigeSuche(); zeige();
 });
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-form]"); if (!f) return; e.preventDefault();
@@ -79,17 +82,27 @@ function anmeldung() {
     catch (x) { $("p", f).textContent = x instanceof FalschesPasswort ? "Passwort stimmt nicht." : `Fehler: ${x.message}`; $("button", f).disabled = false; feld.select(); }
   }; });
 }
+/** Eine offene App bekam bisher nur neue Daten, nie die neue Version. Beim Zurückkehren wird sie geladen, Seite und Stelle bleiben. */
+const meineFassung = /app\.js\?v=(\w+)/.exec(import.meta.url)?.[1];
+async function neueVersion() {
+  if (!meineFassung || !navigator.onLine) return;
+  const da = /n\/app\.js\?v=(\w+)/.exec(await fetch("neubau.html", { cache: "no-store" }).then((r) => (r.ok ? r.text() : "")))?.[1];
+  if (!da || da === meineFassung || sessionStorage.getItem("zc.n.geladen") === da) return;
+  if (feldImKopf.contains(document.activeElement) || document.querySelector("form :focus")) return;      // nie beim Tippen
+  sessionStorage.setItem("zc.n.geladen", da); merkeStand(); location.reload();
+}
 async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles(); for (const s of Object.values(SEITEN)) s.neuGeladen(); zeige(); melde("Neue Daten geladen."); }
 
 (async () => {
   history.scrollRestoration = "manual";
   if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
+  neueVersion().catch(() => {});
   if (!(await schonAngemeldet())) await anmeldung();
   await ladeAlles();
   oeffne(performance.getEntriesByType("navigation")[0]?.type !== "navigate");
   ladeProtokoll().then(() => { if (D.protokoll && lies(LS.notes, null) == null) merke(LS.notes, D.protokoll.sent?.at(-1)?.ts || new Date().toISOString()); zeigeKopf(); });
   const besuch = () => merke(LS.lastVisit, new Date().toISOString());
   setTimeout(besuch, 60000);
-  document.addEventListener("visibilitychange", () => { if (document.hidden) besuch(); else auffrischen().catch(() => {}); });
+  document.addEventListener("visibilitychange", () => { if (document.hidden) besuch(); else neueVersion().catch(() => {}).then(auffrischen).catch(() => {}); });
   setInterval(() => auffrischen().catch(() => {}), 6e5);
 })().catch((e) => { $("#seite").innerHTML = `<p class="hinweis"><b>Start fehlgeschlagen:</b> ${esc(e.message)}</p>`; });

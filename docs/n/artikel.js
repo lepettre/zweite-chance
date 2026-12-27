@@ -7,6 +7,7 @@ import { meldet } from "./auftraege.js";
 import { warenKarte, inLaendern, spanne } from "./karten.js";
 import { punktreihe, verlaufsbild } from "./bilder.js";
 import { herz, liste, leer, hinweis, zwischentitel } from "./bausteine.js";
+import { weltweit } from "./filter.js";
 
 export let titel = "Artikel";
 const reiheVoll = innerWidth < 700 ? 4 : 12;                       // eine Reihe, der Rest auf Wunsch
@@ -20,13 +21,13 @@ export function oeffne(p) {
 }
 function finde() {
   o = z.angebot ? [...D.angebote, ...(D.archiv || [])].find((x) => x.id === z.angebot) || null : null;
-  const no = o ? o.no : (D.artikel.get(z.id)?.no || z.no || z.id.replace(/^s/, "")); w = no ? ware(no) : null;
+  const no = o ? o.no : (D.artikel.get(D.laender?.gl?.[z.id] || z.id)?.no || z.no || z.id.replace(/^s/, "")); w = no ? ware(no) : null;
   titel = o?.name || w?.name || "Artikel";
 }
 export const bereich = () => (z.angebot ? "fundgrube" : "sortiment");
 export const lage = () => 0;
 export const adresse = () => `#/artikel?${new URLSearchParams(Object.entries(z).filter(([, v]) => v))}`;
-export const suche = () => {};
+export const suche = weltweit;
 export const neuGeladen = () => { finde(); };
 export const geruest = () => `<div data-teil="kopf"></div><div class="artikel"><div data-teil="fotos"></div><div data-teil="haupt"></div><div data-teil="details"></div></div>
   <div class="umfeld"><section data-teil="fund"></section><section data-teil="maerkte"></section><section data-teil="verlauf"></section><section data-teil="laender"></section></div><section data-teil="serie"></section><section data-teil="design"></section>`;
@@ -95,10 +96,10 @@ function angebot() {
     ["Zustand", esc([o.zustand, r.condition_description].filter(Boolean).join(": "))], ["Grund", esc(r.reason_discount)], ["Beschreibung", esc(r.offer_description)], ["Hinweis", esc(r.additional_info)], ["Angebot Nr.", esc(r.offer_number)]])}`;
 }
 function angaben() {
-  const { a, x } = w, d = details?.get(a?.id), leute = a && D.merkmale?.personen.get(a.id) || [];
+  const { a, x } = w, d = details?.get(a?.id), weltNr = a && (a.glob || D.laender?.welt.get(a.id)), leute = a && D.merkmale?.personen.get(a.id) || [];
   const neu = Object.keys(D.laender?.nw?.[w.id] || {}), erst = Object.entries(D.laender?.fs?.[w.id] || {}).sort((p, q) => p[1].localeCompare(q[1]));
   return `<h2>Details</h2>${d?.desc ? `<p class="text">${esc(d.desc)}</p>` : a && !details ? `<p class="still">Beschreibung lädt …</p>` : ""}${zeilen([
-    ["Artikelnummer", ZC.fmtArticle(w.no)], a && ["Design", leute.length ? leute.map((n) => verweis(`des:${n}`, n)).join(", ") : details ? (d ? "IKEA of Sweden, kein Name genannt" : "Produktseite noch nicht abgerufen") : ""],
+    ["Artikelnummer", ZC.fmtArticle(w.no)], weltNr && weltNr !== w.id && ["Nummer weltweit", ZC.fmtArticle(weltNr.replace(/^s/, ""))], a && ["Design", leute.length ? leute.map((n) => verweis(`des:${n}`, n)).join(", ") : details ? (d ? "IKEA of Sweden, kein Name genannt" : "Produktseite noch nicht abgerufen") : ""],
     ["Material", d?.material ? esc(d.material) : ""], ["Farbe", a?.col ? esc(a.col) : ""], ["Maße", esc([a?.measure, d?.w && `B ${d.w}`, d?.h && `H ${d.h}`, d?.d && `T ${d.d}`].filter(Boolean).join(" · "))], ["Gewicht", d?.kg ? `${esc(String(d.kg).replace(".", ","))} kg verpackt${+d.pk > 1 ? `, ${d.pk} Pakete` : ""}` : ""],
     ["Technik", w.technik.filter((t) => t !== "Elektro" || w.technik.length === 1).map((t) => `<a href="#/sortiment?technik=${t}">${t}</a>`).join(", ")],
     a && [a.set ? "Set aus" : "Serie", a.serien.map((s) => verweis(`serie:${s}`, s)).join(" + ")], a?.kollektionen.length && ["Kollektion", a.kollektionen.map((s) => verweis(`koll:${s}`, s)).join(", ")],

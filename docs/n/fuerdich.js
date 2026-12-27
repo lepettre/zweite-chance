@@ -1,4 +1,5 @@
 // Neubau, Vorlage „Für dich“: eine Liste, das Wichtigste zuerst. Jeder Eintrag sagt, warum er da steht, und zeigt den Weg des Produkts.
+import { weltweit } from "./filter.js";
 import { esc, euro, zahl, tag, anzahl, lies, merke, zeitpunkt } from "./basis.js";
 import { D, einmal, meine, marktName, herzen, technikVon, letzteAenderung, ladeArchiv } from "./daten.js";
 import { auslandAlle, laenderVon, land, EUROPA, vor, veraendert, befristet, geraet, fehltHier, kategorieName, ware, prozent, flagge } from "./waren.js";
@@ -6,7 +7,7 @@ import { alleTreffer, alarme } from "./auftraege.js";
 import { wegVon, nummernVon, kurz } from "./weg.js";
 import { strecke, punktreihe } from "./bilder.js";
 import { zuArtikel, zuNummer, spanne } from "./karten.js";
-import { suchfeld, reihe, herz, leer, mehr, alarmreihe, hinweis } from "./bausteine.js";
+import { reihe, herz, leer, mehr, alarmreihe, hinweis } from "./bausteine.js";
 import * as merkliste from "./merkliste.js";
 
 export let titel = "Für dich";
@@ -28,8 +29,8 @@ export const bereich = () => "start";
 export const lage = () => gezeigt;
 export const adresse = () => (weg ? `#/fuerdich?weg=${encodeURIComponent(weg)}` : regel ? `#/fuerdich?regel=${regel}` : "#/fuerdich");
 export const neuGeladen = () => {};
-export const suche = (text) => (text.trim().length > 1 ? `#/sortiment?q=${encodeURIComponent(text.trim())}` : "");
-export const geruest = () => (weg ? `<div data-teil="weg"></div>` : `<div class="titel"><div><h1>Für dich</h1><p data-teil="summe"></p></div>${suchfeld("", "In Sortiment, Fundgrube und 42 Ländern suchen")}</div><div data-teil="hinweis"></div><div data-teil="alarme"></div><div data-teil="wahl"></div><div data-teil="liste"></div><div data-teil="mehr"></div><div data-teil="regeln"></div>`);
+export const suche = weltweit;
+export const geruest = () => (weg ? `<div data-teil="weg"></div>` : `<div class="titel"><div><h1>Für dich</h1><p data-teil="summe"></p></div></div><div data-teil="hinweis"></div><div data-teil="alarme"></div><div data-teil="wahl"></div><div data-teil="liste"></div><div data-teil="mehr"></div><div data-teil="regeln"></div>`);
 
 /* ---------- Auswahl: je Produkt ein Eintrag mit allen Gründen ---------- */
 const techWort = (t) => { const l = t.filter((x) => x !== "Elektro" && x !== "Licht"); return l.length ? `mit ${l.join(", ")}` : ""; };

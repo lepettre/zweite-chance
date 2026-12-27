@@ -2,13 +2,21 @@
 // auswahl = { name: { trifft(x, wert), werte(x) } }; gezählt wird je Schlüssel (Produkt) nur einmal.
 import { fold } from "./basis.js";
 
+/** Suche auf Seiten ohne eigene Liste: öffnet das weltweite Sortiment */
+export const weltweit = (text) => (text.trim() ? `#/sortiment?q=${encodeURIComponent(text.trim())}` : "");
 export const worte = (frage) => fold(frage || "").split(/\s+/).filter(Boolean);
+/** Findet auch ohne Umlaute („kompishang“), aber nur, wenn es mit der genauen Schreibweise nichts gibt */
+const ohneUmlaut = (t) => t.replace(/([aou])e/g, "$1");
+export function gesucht(liste, frage) {
+  const w = worte(frage); if (!w.length) return liste;
+  const l = liste.filter((x) => w.every((t) => x.suche.includes(t))); if (l.length) return l;
+  const v = w.map(ohneUmlaut); return liste.filter((x) => { const s = ohneUmlaut(x.suche); return v.every((t) => s.includes(t)); });
+}
 /** Treffer und, je Filter, was bei jeder anderen Auswahl übrig bliebe. */
 export function auswerten(liste, z, auswahl, schluessel) {
-  const w = worte(z.q), namen = Object.keys(auswahl), treffer = [], zahlen = Object.fromEntries(namen.map((k) => [k, new Map()]));
+  const namen = Object.keys(auswahl), treffer = [], zahlen = Object.fromEntries(namen.map((k) => [k, new Map()]));
   const dazu = (k, x) => { for (const v of auswahl[k].werte(x)) (zahlen[k].get(v) || zahlen[k].set(v, new Set()).get(v)).add(schluessel(x)); };
-  for (const x of liste) {
-    if (!w.every((t) => x.suche.includes(t))) continue;
+  for (const x of gesucht(liste, z.q)) {
     const daneben = namen.filter((k) => z[k] && !auswahl[k].trifft(x, z[k]));
     if (!daneben.length) { treffer.push(x); for (const k of namen) dazu(k, x); } else if (daneben.length === 1) dazu(daneben[0], x);
   }

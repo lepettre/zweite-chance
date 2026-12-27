@@ -8,23 +8,23 @@ const HERZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3 14
 const GLOCKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a5 5 0 0 0-5 5v3.6L5.4 16h13.2L17 12.6V9a5 5 0 0 0-5-5zM10 18.5a2 2 0 0 0 4 0"/></svg>';
 const RAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
 const ZEILEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', KACHELN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';
-const UHR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>';
-export const zeitknopf = (an) => `<div class="reiter zeit"><button data-tu="zeit" aria-pressed="${an}">${UHR}<span>Time Machine</span></button></div>`;
 const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
 
 /** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
 export const ALT = (pfad) => `index.html#/${pfad}`;
-const BEREICHE = [["start", "Start", "#/start"], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["analyse", "Analyse", "#/analyse"]];
+const BEREICHE = [["start", "Start", "#/start"], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["zeit", "Time Machine", "#/sortiment?tag=neu"], ["analyse", "Analyse", "#/analyse"]];
 export function kopf(aktiv, version, neu = 0) {
-  return `<div class="kopf"><a class="marke" href="#/start"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
+  return `<div class="kopf"><a class="marke" href="#/start" aria-label="Überblick, zur Startseite"><img src="icons/icon.svg" alt="" width="22" height="22"><b>ÖVERBLICK</b> <small>${version}</small></a>
     <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
+    <div data-platz></div>
     <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="#/einstellungen" aria-label="Einstellungen"${aktiv === "einstellungen" ? ' aria-current="page"' : ""}>${RAD}</a></div></div>`;
 }
 
-export const suchfeld = (wert, text) => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
+/** Genau eines, im Kopf; app.js setzt je Seite, was es durchsucht */
+export const suchfeld = () => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche autocomplete="off" enterkeyhint="search"></label>`;
 
 /** Kopf einer Hauptseite: Der Name steht schon in der Navigation und die Trefferzahl an der Auswahl, beide werden hier nur vorgelesen */
-export const kopfzeile = (name, suche, dazu = "") => `<div class="titel${dazu ? " mit" : ""}"><h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>${suche}${dazu}</div>`;
+export const kopfzeile = (name) => `<h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>`;
 /** Lange Auswahl für das Feld: die häufigsten zuerst, der Rest auf Wunsch. werte = [{ wert, text, n, an }] */
 export function langeReihe(name, titel, werte, ganz) {
   const l = werte.filter((x) => x.n || x.an).sort((a, b) => b.n - a.n || a.text.localeCompare(b.text, "de")), kurz = ganz || l.length <= 14 ? l : l.filter((x, i) => i < 12 || x.an);
@@ -34,6 +34,8 @@ export function langeReihe(name, titel, werte, ganz) {
 /** Auswahl: gruppen = [[{ wert, text, n, an }]]. Einträge ohne Treffer fehlen, außer sie sind gewählt. */
 export const reihe = (name, titel, gruppen, art = "") => `<div class="reihe ${art}" role="group" aria-label="${esc(titel)}">${gruppen
   .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => (x.ziel ? `<a href="${esc(x.ziel)}">${esc(x.text)}</a>` : `<button data-tu="${x.tu || name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)}${x.n == null ? "" : ` <small>${zahl(x.n)}</small>`}</button>`)).join("")).filter(Boolean).join("<i></i>")}</div>`;
+/** Unterseiten eines Bereichs: Karteireiter direkt unter der Navigation, damit sie nie wie Filter (Knöpfe) oder Sortierung (Wörter) aussehen */
+export const unterseiten = (name, titel, gruppen) => reihe(name, titel, gruppen, "seiten");
 /** Alles, was im Alltag selten gebraucht wird, hinter einem Knopf am Anfang der Merkmalreihe. Offen bleibt offen, bis man es schließt. */
 export const filterknopf = (offen, designer = false) => `<button class="filter" data-tu="filter" data-wert="alles" aria-expanded="${offen === "alles"}">Filter</button>${designer ? `<button class="filter" data-tu="filter" data-wert="designer" aria-expanded="${offen === "designer"}">Designer</button>` : ""}`;
 /** Nächster Zustand des Felds: derselbe Knopf schließt, der andere wechselt */

@@ -92,6 +92,7 @@ def parse(it: dict, cc: str, lang: str) -> dict | None:
     if g.isdigit() and g != r["no"]:
         r["_lid"], r["no"] = r["id"], g
         r["id"] = model.item_id(g, it.get("itemType", "ART"))
+    r["glob"] = ""                                    # hier ist die Kennung selbst schon die weltweite Nummer
     return r
 
 
@@ -301,8 +302,50 @@ def learn_english(dbs: dict) -> dict[str, dict[str, str]]:
     return out
 
 
+def latin(o: dict) -> str:
+    return re.sub(r"[^a-zà-ÿ]+", "", (o.get("name") or "").lower())
+
+
+def german_numbers(dbs: dict, de_db: dict) -> dict[str, list[str]]:
+    """{weltweite Nummer: deutsche Artikel}, wo beide voneinander abweichen. Zuerst zählt, was IKEA Deutschland selbst nennt (glob).
+    Ist das nicht bekannt, etwa weil der Artikel hier ausgelistet ist: Ein anderes Land führt die weltweite Nummer unter der deutschen
+    als örtlicher Nummer. Das zählt nur bei gleichem Namen, wenn alle Länder dasselbe sagen und die weltweite Nummer hier kein eigener Artikel ist."""
+    usable = lambda i: i in de_db and de_db[i].get("status") not in ("moved", "stub")
+    out: dict[str, list[str]] = {}
+    for i in sorted(de_db):
+        g = de_db[i].get("glob")
+        if g and g != i and usable(i):
+            out.setdefault(g, []).append(i)
+    said: dict[str, set[str]] = {}
+    for db in dbs.values():
+        for g, o in db.items():
+            l = local_id(o)
+            if l != g and o.get("status") in ("active", "gone") and usable(l) and not de_db[l].get("glob") and not usable(g) and latin(o) and latin(o) == latin(de_db[l]):
+                said.setdefault(l, set()).add(g)
+    for l in sorted(said):
+        if len(said[l]) == 1:
+            out.setdefault(next(iter(said[l])), []).append(l)
+    return out
+
+
+def same_article(german: dict[str, list[str]], dbs: dict, de_db: dict) -> dict[str, str]:
+    """{weltweite Nummer: deutscher Artikel}, wenn es wirklich derselbe ist und Preise vergleichbar sind. IKEA gibt Bettwäsche
+    in landesüblichen Größen (150x200 statt 140x200) dieselbe weltweite Nummer; deshalb muss auch das Maß übereinstimmen."""
+    size = lambda o: re.findall(r"\d+(?:[.,]\d+)?", (o.get("measure") or "").replace(",", ".")) if "cm" in (o.get("measure") or "") else []
+    out = {}
+    for g, here in german.items():
+        if g in de_db and de_db[g].get("status") not in ("moved", "stub"):
+            continue
+        there = [size(db[g]) for db in dbs.values() if g in db and size(db[g])]
+        fit = [i for i in here if size(de_db[i]) and size(de_db[i]) in there]
+        if len(fit) == 1:
+            out[g] = fit[0]
+    return out
+
+
 def same_product(dbs: dict, de_db: dict) -> dict[str, str]:
-    """Welche Artikelnummern sind dasselbe Produkt? Zwei Belege von IKEA, sonst nichts:
+    """Welche Artikelnummern sind dasselbe Produkt? Drei Belege von IKEA, sonst nichts:
+    0. dieselbe weltweite Nummer (german_numbers);
     1. die Variantenliste (Farben und Größen) irgendeines Landes, bei gleichem Namen;
     2. dasselbe Produktfoto (gleiche Fotonummer) bei gleichem Namen und gleicher Art. So finden sich Ausführungen mit anderer
        Nummer, etwa mit anderem Stecker. Das Foto allein reicht nicht: Bezüge für Sofa und Hocker zeigen oft dasselbe Bild.
@@ -315,9 +358,6 @@ def same_product(dbs: dict, de_db: dict) -> dict[str, str]:
             up[i] = up[up[i]]
             i = up[i]
         return i
-
-    def latin(o: dict) -> str:
-        return re.sub(r"[^a-zà-ÿ]+", "", (o.get("name") or "").lower())
 
     def usable(o: dict) -> bool:
         return o.get("status") not in ("moved", "stub")
@@ -343,6 +383,11 @@ def same_product(dbs: dict, de_db: dict) -> dict[str, str]:
             m = PHOTO.search(o.get("img") or "")
             if m and i[:1] != "s":
                 photo.setdefault(m.group(1).lower(), set()).add(i)
+
+    for g, here in german_numbers(dbs, de_db).items():
+        for i in here:
+            if g in names and i in names:
+                up[root(g)] = root(i)
 
     def alike(a: str, b: str) -> bool:
         both = kinds.get(a, {}).keys() & kinds.get(b, {}).keys()
@@ -529,7 +574,7 @@ def build_matrix(index: dict, de_db: dict, found_here: dict | None = None) -> di
     return {"_past": {i: [de_kind(i) or de_db.get(mate.get(i), {}).get("kind", ""), de_cat(i) or de_db.get(mate.get(i), {}).get("cat", ""), mate.get(i, "")] for i in past},
             "wd": {i: v for i, v in siblings_de(group, de_db, foreign, "gone").items() if i not in sd},
             "updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "sd": sd, "pg": {i: group[i] for i in foreign if group.get(i, i) != i}, "la": running_out(dbs, foreign),
+            "ids": ids, "p": prices, "x": foreign, "sd": sd, "gl": same_article(german_numbers(dbs, de_db), dbs, de_db), "pg": {i: group[i] for i in foreign if group.get(i, i) != i}, "la": running_out(dbs, foreign),
             "wg": {i: n for i in foreign for n in [sum(1 for db in dbs.values() if db.get(i, {}).get("status") == "gone")] if n}, "nw": nw, "fs": fs, "hi": {i: v[1] for i, v in found_here.items() if v[1] and i in foreign}, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
 
 

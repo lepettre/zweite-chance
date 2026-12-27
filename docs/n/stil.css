@@ -12,7 +12,7 @@ svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.7;stroke
 #kopf,#seite{max-width:1440px;margin:auto;padding-inline:var(--rand)}#kopf{padding-top:env(safe-area-inset-top,0px)}#seite{padding-bottom:72px}
 
 /* Kopf: am Handy zwei Zeilen, alle Bereiche ohne Wischen sichtbar */
-.kopf{display:grid;grid-template-columns:1fr auto;align-items:center;border-bottom:1px solid var(--tinte)}
+.kopf{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:0 12px;border-bottom:1px solid var(--tinte)}
 .marke{display:flex;align-items:center;gap:8px;font-weight:700;font-size:var(--s3);height:48px;white-space:nowrap}.marke small{color:var(--leise)}
 .kopf nav{grid-column:1/-1;grid-row:2;display:flex;justify-content:space-between;gap:8px}
 .kopf nav a{font-size:var(--s2);font-weight:500;color:var(--leise);padding:8px 0;border-bottom:3px solid transparent;margin-bottom:-1px}.kopf nav a[aria-current]{color:var(--tinte);font-weight:700;border-color:var(--tinte)}
@@ -29,8 +29,6 @@ h1{font-size:var(--s5);line-height:1.05;letter-spacing:-.03em}.titel p{color:var
 .reihe button{flex:none;min-height:36px;padding:0 12px;border-radius:18px;background:var(--flaeche);white-space:nowrap}.reihe small{color:var(--leise)}
 .reihe button[aria-pressed=true]{background:var(--tinte);color:#fff;font-weight:600}.reihe button[aria-pressed=true] small{color:#d0d0d0}
 .reihe>i{flex:none;width:1px;background:var(--linie);margin:8px 0}
-.reihe.linie{gap:20px;padding-block:0}.reihe.linie button{background:none;border-radius:0;padding:0;min-height:40px;color:var(--leise);border-bottom:2px solid transparent}
-.reihe.linie button[aria-pressed=true]{color:var(--tinte);border-color:var(--tinte)}.reihe.linie button[aria-pressed=true] small{color:var(--leise)}
 /* Sortieren ist keine Auswahl: abgesetzt von den Filtern, mit Beschriftung */
 .leiste{display:flex;align-items:center;gap:14px;border-top:1px solid var(--tinte);margin-top:12px}.leiste .wonach{flex:none;color:var(--leise);font-size:var(--s1)}.leiste .reiter:last-child{margin-left:auto}
 .titel.mit{grid-template-columns:minmax(0,1fr) auto}
@@ -54,14 +52,14 @@ article{position:relative}article a{display:block}.foto{display:grid;place-items
 #meldungen{position:fixed;inset:auto 16px calc(16px + env(safe-area-inset-bottom,0px));display:grid;gap:8px;justify-items:center;pointer-events:none;z-index:8}#meldungen div{background:var(--tinte);color:#fff;padding:12px 16px;border-radius:8px;max-width:480px}
 .zugang{max-width:320px;margin:20vh auto 0;display:grid;gap:12px}.zugang input{height:48px;border:1px solid var(--tinte);padding:0 12px;font-size:var(--s3)}.zugang button{height:48px;background:var(--tinte);color:#fff;font-weight:600}
 
-@media(hover:hover){article a:hover .name{text-decoration:underline}.reihe button:hover{color:var(--tinte)}.reihe:not(.linie) button:not([aria-pressed=true]):hover{background:var(--linie)}.reiter button:hover{color:var(--tinte)}}
+@media(hover:hover){article a:hover .name{text-decoration:underline}.reihe button:hover{color:var(--tinte)}.reihe:not(.seiten) button:not([aria-pressed=true]):hover{background:var(--linie)}.reiter button:hover{color:var(--tinte)}}
 @media(max-width:699px){.titel:not(.mit){grid-template-columns:minmax(0,auto) minmax(150px,1fr)}.titel p span{display:none}}
 @media(min-width:1000px){
   .kopf{grid-template-columns:auto 1fr auto;gap:40px}.kopf nav{grid-column:2;grid-row:1;justify-content:flex-start;gap:28px;align-self:stretch}.kopf nav a{font-size:var(--s3);display:grid;align-items:center}.marke{height:56px}
   .titel{padding-top:24px}.titel:not(.mit){grid-template-columns:1fr 360px}.titel p{font-size:var(--s2)}
   .spalten{display:grid;grid-template-columns:232px minmax(0,1fr);gap:32px;margin-top:12px}.spalten>aside{position:sticky;top:12px;align-self:start;max-height:calc(100vh - 24px);overflow:auto}
   .reihe.senkrecht{flex-direction:column;gap:0;margin:0;padding:0}.reihe.senkrecht button{display:flex;justify-content:space-between;align-items:center;background:none;border-radius:4px;padding:0 10px;min-height:34px;text-align:left;gap:8px;white-space:normal;line-height:1.2}.reihe.senkrecht button[aria-pressed=true]{background:var(--tinte)}
-  .spalten>div .reihe{flex-wrap:wrap;margin:0;padding:0 0 4px}.reihe.linie{flex-wrap:nowrap;border-bottom:1px solid var(--linie)}
+  .spalten>div .reihe{flex-wrap:wrap;margin:0;padding:0 0 4px}
   .kacheln{grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:32px 20px}.zeilen .fakten,.zeilen .kosten span:last-child{font-size:var(--s2)}
 }
 
@@ -127,7 +125,6 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 /* Filter: im Alltag eine Zeile; alles Übrige erst nach Antippen, ohne Kästchen */
 .suche button{display:grid;place-items:center;width:32px;height:44px;margin-left:-6px;flex:none}
 .reihe button.filter{background:none;box-shadow:inset 0 0 0 1px var(--tinte);font-weight:600}.reihe button.filter[aria-expanded=true]{background:var(--linie)}
-.reihe.linie a{background:none;border-radius:0;padding:0;line-height:40px;color:var(--blau)}
 .reihe.breit{flex-wrap:wrap;margin-inline:0;padding-inline:0;gap:6px}.reihe.breit button{min-height:36px}
 .feld{border-bottom:1px solid var(--linie);padding-bottom:4px}.feld h2{margin:12px 0 4px;font-size:var(--s2)}.feld .merken{padding:8px 0}
 .gewaehlt{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.gewaehlt button{min-height:36px;padding:0 12px;border-radius:18px;background:var(--tinte);color:#fff;font-weight:600}
@@ -136,11 +133,19 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 @media(max-width:999px){.spalten>aside{display:none}.kacheln .foto{aspect-ratio:4/3;padding:8px;margin-bottom:6px}.kacheln{gap:16px 12px}}
 @media(min-width:1000px){.schmal{display:none!important}.spalten>div .reihe.breit{padding:4px 0}}
 .kacheln .foto{position:relative}.kacheln .foto img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
-.zeit{margin-left:auto}@media(max-width:699px){.zeit button[aria-pressed=true]{color:#fff;background:var(--tinte);border-radius:16px;min-height:32px;align-self:center}.leiste{gap:6px}}
+@media(max-width:699px){.leiste{gap:6px}}
 /* Der Seitenname steht in der Navigation, die Zahl an der Auswahl: hier nur für Vorleseprogramme */
 .vorlesen{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
-.titel:has(>.vorlesen){grid-template-columns:1fr;padding:12px 0 4px}.titel.mit:has(>.vorlesen){grid-template-columns:minmax(0,1fr) auto}
-@media(min-width:1000px){.titel:has(>.vorlesen){padding-top:20px}.titel>.vorlesen~.suche{max-width:520px}.titel.mit:has(>.vorlesen){grid-template-columns:520px auto}}
 @media(max-width:999px){[data-teil]:has(+[data-teil=feld]>.feld) .reihe :not(.filter){display:none}}
 /* Handy: „Sortieren nach“ steht über den Wörtern, damit alle Platz haben */
 @media(max-width:699px){.leiste{position:relative;padding-top:16px}.leiste .wonach{position:absolute;top:6px;left:0}}
+/* Suche steht im Kopf */
+.kopf .suche{height:36px}.kopf .suche button{height:36px}.kopf .suche input{text-overflow:ellipsis}
+@media(max-width:999px){.marke b{display:none}.kopf nav a{font-size:var(--s1);font-weight:600}.kopf nav a[href="#/start"]{display:none}.kopf nav a{white-space:nowrap}.marke{gap:6px}}
+@media(min-width:500px) and (max-width:999px){.kopf nav a{font-size:var(--s2)}}
+@media(min-width:1000px){.kopf{grid-template-columns:auto auto minmax(180px,1fr) auto;gap:32px}.kopf nav{gap:24px}.kopf .suche{max-width:380px;justify-self:end;width:100%}}
+/* Unterseiten: Karteireiter auf grauem Band, der offene geht in die Seite über */
+.reihe.seiten{gap:0;background:var(--linie);padding-block:6px 0;margin-bottom:8px}
+.reihe.seiten :is(button,a){background:none;border-radius:6px 6px 0 0;padding:0 14px;min-height:38px;line-height:38px;font-size:var(--s2);font-weight:600;color:var(--tinte)}
+.reihe.seiten button[aria-pressed=true]{background:#fff;color:var(--tinte);font-weight:700}.reihe.seiten button[aria-pressed=true] small{color:var(--leise)}
+@media(min-width:1000px){.reihe.seiten{flex-wrap:nowrap}.reihe.seiten :is(button,a){font-size:var(--s3);padding:0 18px;min-height:42px;line-height:42px}}

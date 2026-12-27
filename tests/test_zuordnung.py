@@ -56,6 +56,23 @@ class Zuordnung(unittest.TestCase):
         self.assertEqual(laender.siblings_de(g, de, {"70628804": 1}), {})
         self.assertEqual(laender.siblings_de(g, de, {"70628804": 1}, "gone"), {"70628804": "20628806"})
 
+    def test_weltweite_nummer(self):
+        """IKEA Deutschland nennt die weltweite Nummer; ohne Angabe zählt die örtliche Nummer eines anderen Landes, nur bei gleichem Namen"""
+        eins = {"de": "20628806", "welt": "70628804"}
+        mit = lambda name, art, mass, **k: {**o(name, art, "", **k), "measure": mass}
+        ort = lambda name, art, mass, nr: {**mit(name, art, mass), "slug": f"https://www.ikea.com/at/de/p/x-{nr}/"}
+        de = {eins["de"]: mit("KOMPISHÄNG", "Aufhänger", "55 cm", status="gone"), "30608879": {**mit("ÄNGSLILJA", "Bettwäsche", "140x200/80x80 cm"), "glob": "70608882"},
+              "40608888": {**mit("ÄNGSLILJA", "Bettwäsche", "155x220/80x80 cm"), "glob": "70608882"}, "11111111": mit("BILLY", "Regal", "80 cm")}
+        dbs = {"at": {eins["welt"]: ort("KOMPISHÄNG", "Haken", "55 cm", eins["de"]), "22222222": ort("KALLAX", "Regal", "80 cm", "11111111")},
+               "se": {"70608882": ort("ÄNGSLILJA", "Påslakan", "150x200/50x60 cm", "70608882")}}
+        g = laender.german_numbers(dbs, de)
+        self.assertEqual(g, {"70628804": ["20628806"], "70608882": ["30608879", "40608888"]})
+        gruppe = laender.same_product(dbs, de)
+        self.assertEqual(gruppe["70628804"], gruppe["20628806"])
+        self.assertEqual(len({gruppe[i] for i in ("70608882", "30608879", "40608888")}), 1)
+        self.assertNotEqual(gruppe["22222222"], gruppe["11111111"])
+        self.assertEqual(laender.same_article(g, dbs, de), {"70628804": "20628806"})      # Bettwäsche in anderer Landesgröße: kein Preisvergleich
+
     def test_laeuft_aus(self):
         dbs = {"sg": {"1": o("VALLHORN", "x", last=1)}, "cl": {"1": o("VALLHORN", "x", tag="DISCONTINUED_PRODUCT")}, "se": {"1": o("VALLHORN", "x")}}
         self.assertEqual(laender.running_out(dbs, {"1": 1}), {"1": ["sg", "cl"]})

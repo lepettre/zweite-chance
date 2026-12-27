@@ -23,7 +23,7 @@ def now() -> str:
     return datetime.now(timezone.utc).replace(microsecond=0).isoformat()
 
 
-def collect(keys: list[str], workers: int = 3) -> tuple[list[dict], list[str], bool]:
+def collect(keys: list[str], workers: int = 3, world: dict | None = None) -> tuple[list[dict], list[str], bool]:
     """-> (Artikel, fehlgeschlagene Kategorien, gesperrt?)"""
     items, failed, blocked = [], [], threading.Event()
     lock = threading.Lock()
@@ -38,6 +38,8 @@ def collect(keys: list[str], workers: int = 3) -> tuple[list[dict], list[str], b
             got = [x for x in (model.parse_item(i) for i in page.get("productWindow") or []) if x]
             with lock:
                 items.extend(got)
+                if world is not None:
+                    world.update(model.world_ids(page))
         except api.Blocked as ex:
             blocked.set()
             print(f"[katalog] GESPERRT: {ex}")
@@ -154,7 +156,8 @@ def main(argv=None) -> int:
     if a.limit:
         keys = keys[: a.limit]
     print(f"[katalog] {len(keys)} Kategorien, bisher {before} Artikel")
-    items, failed, blocked = collect(keys, a.workers)
+    world: dict[str, str] = {}
+    items, failed, blocked = collect(keys, a.workers, world)
     # nur Artikel zaehlen, die je in den Kategorielisten standen; nachgeladene Sets/Einzelartikel ohne Kategorie nicht
     active_before = sum(1 for o in db.values() if o["status"] == "active" and o.get("cat"))
     uniq = {i["id"] for i in items}
@@ -228,6 +231,10 @@ def main(argv=None) -> int:
             print(f"[katalog] Nachgeholt: {len(got['found'])} Artikel aus {got['asked']} offenen Nummern")
         except Exception as ex:
             print(f"[katalog] Nachholen fehlgeschlagen: {ex}")
+    for i, g in {**pruef.WORLD, **world}.items():   # weltweite Nummern, auch der Varianten, die in keiner Liste vorn stehen
+        if i in db:
+            db[i]["glob"] = g
+    print(f"[katalog] Weltweite Nummern: {sum(1 for o in db.values() if o.get('glob'))} bekannt, {sum(1 for i, o in db.items() if o.get('glob') and o['glob'] != i)} weichen von der deutschen ab")
     version = store.save_db(db)
     if not blocked:                                 # Prüfung: Tagesabdruck, Stichprobe, Fotos sichern
         try:

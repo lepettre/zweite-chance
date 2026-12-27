@@ -5,7 +5,7 @@ import { auswerten, jeName } from "./filter.js";
 import { KATEGORIE, kategorieName } from "./waren.js";
 import { treffer as trefferZu, nameVon, verstanden, alleTreffer } from "./auftraege.js";
 import { zuArtikel, zuNummer, zuAngebot } from "./karten.js";
-import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, hinweis, leer, liste, mehr, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
+import { unterseiten, filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, reihe, hinweis, leer, liste, mehr, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Fundgrube";
 const OHNE = "ohne", ALLE = { alle: true }, SUCHEN = { suchen: true };
@@ -52,7 +52,7 @@ export function adresse() {
   return `#/fundgrube${p.size ? `?${p}` : ""}`;
 }
 
-export const geruest = () => `${kopfzeile("Fundgrube", suchfeld(z.q, "In der Fundgrube suchen"))}
+export const geruest = () => `${kopfzeile("Fundgrube")}
   <div data-teil="markt"></div><div data-teil="hinweise"></div>
   <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="merkmal"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="suche"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
@@ -71,7 +71,7 @@ export function teile() {
     summe: `${anzahl(alle.length, "Produkt", "Produkte")}<span>, ${anzahl(treffer.length, "Angebot", "Angebote")}</span>`,
     hinweise: [D.dienst.ok ? "" : hinweis(`${esc(D.dienst.fehler)} Herzen und Suchen lassen sich gerade nicht ändern.`), D.luecken.length ? hinweis(`Nicht geladen: ${esc(D.luecken.join(", "))}. Kategorien oder Namen können fehlen.`) : "",
       ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), gewaehlt([auftrag && { tu: "auftrag", wert: "", text: auftrag === ALLE ? "Treffer zu deiner Merkliste" : auftrag === SUCHEN ? "Treffer deiner Suchaufträge" : `Suchauftrag „${nameVon(auftrag)}“` }, z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.zustand && { tu: "merkmal", wert: `zustand|${z.zustand}`, text: z.zustand === OHNE ? "Zustand unbekannt" : z.zustand }, z.designer && { tu: "merkmal", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean)), eigene.length ? "" : hinweis(`<a href="#/einstellungen">Meine Märkte festlegen</a>`)].join(""),
-    markt: reihe("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : []), ...(andere.includes(z.markt) ? [wahl("markt", z.markt, marktName(z.markt))] : [])]], "linie"),
+    markt: unterseiten("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : []), ...(andere.includes(z.markt) ? [wahl("markt", z.markt, marktName(z.markt))] : [])]]),
     kat: reihe("kat", "Kategorie", kats, "senkrecht"),
     feld: feld(offen, [["Technik", reihe("merkmal", "Technik", [technikWahl], "breit"), "schmal"], ["Neu, Rabatt und Bestand", reihe("merkmal", "Neu, Rabatt und Bestand", [merkmalWahl], "breit"), "schmal"], ["Designer", langeReihe("merkmal", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), offen === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Zustand", reihe("merkmal", "Zustand", [zustaende.map((t) => ({ ...wahl("zustand", t, t === OHNE ? "Unbekannt" : t), wert: `zustand|${t}` }))], "breit")], [eigene.length ? "Andere Märkte" : "Markt", reihe("markt", "Markt", [andere.map((id) => wahl("markt", id, marktName(id)))], "breit")]]),
     merkmal: merkmale(filterknopf(offen, werte("designer").length > 0 || !!z.designer), reihe("merkmal", "Merkmale", [technikWahl, merkmalWahl])),
@@ -121,7 +121,7 @@ export const tu = {
       (p) => { merke(LS.geo, { lat: p.coords.latitude, lng: p.coords.longitude }); z.sort = "nah"; fertig(); },
       () => { melde("Standort nicht freigegeben. Nach Nähe sortieren geht nur damit."); fertig(); }, { timeout: 15000, maximumAge: 36e5 }));
   },
-  alleWerte(w) { ganz += `|${w}`; }, filter(w) { offen = filterWechsel(offen, w); ganz = ""; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
+  alleWerte(w) { ganz += `|${w}`; }, filter(w) { offen = filterWechsel(offen, w); ganz = ""; }, suchwort() { z.q = ""; gezeigt = SCHRITT; },
   auftrag() { z.auftrag = ""; gezeigt = SCHRITT; },
   ansicht(w) { setzeDarstellung("fund", w); },
   mehr() { gezeigt += SCHRITT; },
@@ -133,5 +133,6 @@ export const tu = {
   },
 };
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
-export const sucht = () => !!z.q;
+export const sucht = () => z.q;
+export const suchort = "In Fundgrube";
 export const neuGeladen = () => { katFolge = null; };

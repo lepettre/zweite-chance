@@ -5,7 +5,7 @@ import { auswerten, ausAdresse, alsAdresse } from "./filter.js";
 import { ware, kategorieName, land, bildVon } from "./waren.js";
 import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, alarme, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
 import { warenKarte, zielVon, zuAngebot, zuArtikel } from "./karten.js";
-import { filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, suchfeld, reihe, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
+import { unterseiten, filterknopf, filterWechsel, merkmale, feld, gewaehlt, kopfzeile, langeReihe, reihe, hinweis, leer, liste, mehr, eintrag, knopf, alarmreihe, zwischentitel, alsKacheln, sortierzeile, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Merkliste";
 const VORGABE = { teil: "artikel", wo: "", kat: "", technik: "", designer: "", ort: "", sort: "zuletzt", art: "suche", stand: "", fuer: "", q: "" }, SCHRITT = 60, OHNE = "ohne";
@@ -16,9 +16,10 @@ export function oeffne(p, shown) { ganz = "";  z = ausAdresse(p, VORGABE); gezei
 export const lage = () => gezeigt;
 export const adresse = () => alsAdresse("merkliste", z, VORGABE);
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
-export const sucht = () => !!z.q;
+export const sucht = () => z.q;
+export const suchort = "In Merkliste";
 export const neuGeladen = () => { meldungen = null; ladeMeldungen(); };
-export const geruest = () => `${kopfzeile("Merkliste", suchfeld(z.q, "In der Merkliste suchen"))}
+export const geruest = () => `${kopfzeile("Merkliste")}
   <div data-teil="hinweise"></div><div data-teil="teile"></div><div data-teil="alarme"></div><div data-teil="ort"></div>
   <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="wahl"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
@@ -49,7 +50,7 @@ function artikelTeile() {
   return {
     summe: l.length < alle.length ? `${zahl(l.length)} von ${anzahl(alle.length, "Artikel", "Artikeln")}` : anzahl(alle.length, "Artikel", "Artikel"),
     alarme: alarmreihe(alarme()),
-    ort: reihe("ort", "Markt oder Land", [[wahl("ort", "", "Überall", { immer: true, n: n("wo", z.wo) }), ...(eigene.length > 1 ? [markt("meine")] : []), ...eigene.map(markt)], [...laender.filter(meinLand).map(landWahl).sort(nach), ...(z.ort && !mein(z.ort) && !(z.ort.startsWith("c:") && meinLand(z.ort)) ? [z.ort.startsWith("c:") ? landWahl(z.ort) : markt(z.ort.slice(2))] : [])]], "linie"),
+    ort: reihe("ort", "Markt oder Land", [[wahl("ort", "", "Überall", { immer: true, n: n("wo", z.wo) }), ...(eigene.length > 1 ? [markt("meine")] : []), ...eigene.map(markt)], [...laender.filter(meinLand).map(landWahl).sort(nach), ...(z.ort && !mein(z.ort) && !(z.ort.startsWith("c:") && meinLand(z.ort)) ? [z.ort.startsWith("c:") ? landWahl(z.ort) : markt(z.ort.slice(2))] : [])]]),
     kat: reihe("kat", "Kategorie", katWahl, "senkrecht"),
     feld: `${feld(filter, [["Technik", reihe("wahl", "Technik", [technikWahl], "breit"), "schmal"], ["Wo erhältlich", reihe("wahl", "Wo erhältlich", [woWahl], "breit"), "schmal"], ["Designer", langeReihe("wahl", "Designer", [...new Set([...werte("designer"), ...(z.designer ? [z.designer] : [])])].map((d) => ({ ...wahl("designer", d, d), wert: `designer|${d}` })), filter === "designer" || ganz.includes("Designer"))], ["Kategorie", reihe("kat", "Kategorie", katWahl, "breit"), "schmal"], ["Land", reihe("ort", "Land", [fremdeOrte.map(landWahl).sort(nach)], "breit")], ["Andere Märkte", reihe("ort", "Markt", [maerkte1], "breit")]])}${gewaehlt([z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.designer && { tu: "wahl", wert: `designer|${z.designer}`, text: `Designer: ${z.designer}` }].filter(Boolean))}`,
     wahl: merkmale(filterknopf(filter, werte("designer").length > 0 || !!z.designer), reihe("wahl", "Merkmale", [technikWahl, woWahl])),
@@ -122,13 +123,13 @@ export function teile() {
   const t = (w, text, n) => ({ wert: w, text, n, an: z.teil === w, immer: true });
   return { ...(TEILE[z.teil] || artikelTeile)(),
     hinweise: D.dienst.ok ? "" : hinweis(`${esc(D.dienst.fehler)} Gezeigt wird der letzte gesicherte Stand; Änderungen gehen gerade nicht.`),
-    teile: reihe("teil", "Bereich der Merkliste", [[t("artikel", "Artikel", herzen().size), t("auftraege", "Suchen und Telegram", D.regeln.length), t("nachrichten", "Nachrichten", meldungen?.length)]]) };
+    teile: unterseiten("teil", "Bereich der Merkliste", [[t("artikel", "Artikel", herzen().size), t("auftraege", "Suchen und Telegram", D.regeln.length), t("nachrichten", "Nachrichten", meldungen?.length)]]) };
 }
 
 /* ---------- Antippen ---------- */
 const setze = (k) => (w) => { z[k] = z[k] === w ? VORGABE[k] : w; gezeigt = SCHRITT; }, regel = (id) => D.regeln.find((r) => r.id === id);
 export const tu = {
-  alleWerte(w) { ganz += `|${w}`; }, filter(w) { filter = filterWechsel(filter, w); ganz = ""; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
+  alleWerte(w) { ganz += `|${w}`; }, filter(w) { filter = filterWechsel(filter, w); ganz = ""; }, suchwort() { z.q = ""; gezeigt = SCHRITT; },
   teil(w) { z = { ...VORGABE, teil: w }; gezeigt = SCHRITT; offen = ""; }, wahl(w) { const [k, v] = w.split("|"); setze(k)(v); },
   ort: setze("ort"), kat: setze("kat"), stand: setze("stand"), fuer: setze("fuer"), art(w) { z.art = w; offen = ""; }, sort(w) { z.sort = w; gezeigt = SCHRITT; },
   ansicht(w) { setzeDarstellung("merk", w); }, mehr() { gezeigt += SCHRITT; }, bearbeiten(id) { offen = offen === id ? "" : id; },

@@ -47,7 +47,7 @@ export const veraltet = (ids) => (D.meta?.stores || []).filter((m) => (!ids.leng
 
 /* ---------- Sortiment, Länder, Fundgrube ---------- */
 // Gegenstück zu katalog/model.py. Preisverlauf (ph) und Ereignisse (log) werden erst beim Zugriff gelesen.
-const TEXTE = ["id", "no", "type", "name", "kind", "measure", "slug", "img", "cat", "vfrom", "vto", "tag", "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars"], WERTE = ["price", "prev", "last", "online", "rating", "rcount", "nvar"];
+const TEXTE = ["id", "no", "type", "name", "kind", "measure", "slug", "img", "cat", "vfrom", "vto", "tag", "first_seen", "last_seen", "status", "ph", "log", "col", "ctx", "hfb", "pa", "vars", "glob"], WERTE = ["price", "prev", "last", "online", "rating", "rcount", "nvar"];
 export function lesenSortiment(d) {
   if (!d) return [];
   const ix = Object.fromEntries(d.f.map((f, i) => [f, i])), T = d.s;
@@ -207,7 +207,7 @@ export async function ladeAlles() {
   const sort = lesenSortiment(items);
   D.artikel = new Map(sort.map((a) => [a.id, a])); D.nummern = new Map(sort.filter((a) => !a.huelle).map((a) => [a.no, a]));
   produkteBilden(sort); neuheitenBestimmen(sort, kmeta?.baseline_until);
-  D.laender = intl?.ids ? { ...intl, pos: new Map(intl.ids.map((x, i) => [x, i])), inPruefung: new Set(Object.keys(gaps?.map || {})) } : null;
+  D.laender = intl?.ids ? { ...intl, welt: new Map(Object.entries(intl.gl || {}).map(([g, i]) => [i, g])), pos: new Map(intl.ids.map((x, i) => [x, i])), inPruefung: new Set(Object.keys(gaps?.map || {})) } : null;
   D.bestand = bestandLesen(range); D.merkmale = merkmaleErgaenzen(facets); kollektionenErgaenzen(coll); technikMerker.clear();
   D.roh = auspacken(cur); D.archiv = null; D.protokoll = undefined;
   const basis = startbestand(D.roh), lernen = kategorieLerner(sort);

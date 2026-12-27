@@ -4,7 +4,8 @@ import { D, meine, herzen, veraltet, einmal } from "./daten.js";
 import { alarme, suchauftraege, treffer, nameVon, verstanden } from "./auftraege.js";
 import * as fundgrube from "./fundgrube.js";
 import * as sortiment from "./sortiment.js";
-import { kopfzeile, suchfeld, reihe, hinweis, abschnitt } from "./bausteine.js";
+import { kopfzeile, reihe, hinweis, abschnitt } from "./bausteine.js";
+import { weltweit } from "./filter.js";
 
 export const titel = "Start";
 const K = 20;
@@ -13,8 +14,8 @@ export function oeffne(p) { auftrag = p.get("auftrag") || "suchen"; }
 export const lage = () => 0;
 export const adresse = () => `#/start${auftrag === "suchen" ? "" : `?auftrag=${encodeURIComponent(auftrag)}`}`;
 export const neuGeladen = () => {};
-export const suche = (text) => (text.trim() ? `#/sortiment?q=${encodeURIComponent(text.trim())}` : "");
-export const geruest = () => `${kopfzeile("Start", suchfeld("", "Name, Art, Designer oder Artikelnummer, weltweit"))}
+export const suche = weltweit;
+export const geruest = () => `${kopfzeile("Start")}
   <div data-teil="hinweise"></div><div data-teil="fremd"></div><div data-teil="de"></div><div data-teil="suchen"></div>`;
 
 const neu = einmal(() => ({ neu: sortiment.vorschau({ ort: "ausland", stand: "neu" }, K), ikeaneu: sortiment.vorschau({ ort: "ausland", stand: "ikeaneu" }, K), de: sortiment.vorschau({ ort: "de", stand: "neu" }, K) }));

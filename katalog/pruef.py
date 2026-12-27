@@ -31,11 +31,17 @@ def json_price(art: str):
     return (p or {}).get("priceNumeral")
 
 
+WORLD: dict[str, str] = {}                            # nebenbei erfahrene weltweite Nummern, run.py speichert sie
+
+
 def live_price(art: str):
     """Gibt es den Artikel bei IKEA? Preis, NO_PRICE oder None. Es entscheiden Suche und Produktseite; None nur, wenn beide ihn
     nicht kennen. Die Produkt-JSON taugt nicht als Beleg: Sie fehlt bei normal verkauften Artikeln und bleibt bei manchen
     verschwundenen stehen. Fehler werden weitergereicht: ungeprüft, nie "weg"."""
     v = api.search_article(art)
+    i, g = model.world_id(v or {})
+    if i == art:
+        WORLD[i] = g
     n = ((v or {}).get("salesPrice") or {}).get("numeral")
     if n is not None:
         return float(n)

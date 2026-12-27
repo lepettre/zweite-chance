@@ -16,16 +16,17 @@ export const inEuro = (c, v) => { if (v == null) return null; if (c.cur === "EUR
 export const inLandeswaehrung = (c, v) => new Intl.NumberFormat("de-DE", { style: "currency", currency: c.cur || "EUR", maximumFractionDigits: v >= 1000 ? 0 : 2 }).format(v);
 // Mehr als doppelt oder weniger als halb so teuer ist fast immer ein Fehler der Quelle (Stück- statt Packungspreis): nicht vergleichen
 export const vergleichbar = (e, p) => e != null && e >= 0.05 && p > 0 && e / p >= 0.5 && e / p <= 2;
-/** Alle Länder, die den Artikel führen: [{ c, cc, v (Landeswährung), e (Euro oder null) }] */
+/** Alle Länder, die den Artikel führen, auch unter IKEAs weltweiter Nummer, wenn sie von der deutschen abweicht: [{ c, cc, v (Landeswährung), e (Euro oder null) }] */
 export function laenderVon(id) {
-  const L = D.laender, i = L?.pos.get(id); if (i == null) return [];
-  return L.countries.filter((c) => L.p[c.cc]?.[i] != null).map((c) => { const v = L.p[c.cc][i], e = inEuro(c, v); return { c, cc: c.cc, v, e: e != null && e >= 0.05 ? e : null }; });
+  const L = D.laender, i = L?.pos.get(id), j = L?.pos.get(L.welt.get(id)), preis = (c) => L.p[c.cc]?.[i] ?? L.p[c.cc]?.[j]; if (i == null && j == null) return [];
+  return L.countries.filter((c) => preis(c) != null).map((c) => { const v = preis(c), e = inEuro(c, v); return { c, cc: c.cc, v, e: e != null && e >= 0.05 ? e : null }; });
 }
 
 /** Länder, die den Artikel geführt haben und heute nicht mehr: [{ c, cc, am (zuletzt gesehen), e }], jüngste zuerst */
-export const frueherIn = (id) => (D.laender?.countries || []).filter((c) => D.verlauf?.fr?.[c.cc]?.[id]).map((c) => { const [am, v] = D.verlauf.fr[c.cc][id]; return { c, cc: c.cc, am, v, e: inEuro(c, v) }; }).sort((a, b) => b.am.localeCompare(a.am));
+const dort = (id, cc) => D.verlauf?.fr?.[cc]?.[id] || D.verlauf?.fr?.[cc]?.[D.laender?.welt.get(id)];
+export const frueherIn = (id) => (D.laender?.countries || []).filter((c) => dort(id, c.cc)).map((c) => { const [am, v] = dort(id, c.cc); return { c, cc: c.cc, am, v, e: inEuro(c, v) }; }).sort((a, b) => b.am.localeCompare(a.am));
 /** IKEAs Seite des Artikels in einem Land; in Asien, Australien und Amerika gelten dort eigene Nummern */
-export const beiIkea = (id, cc) => (cc === "de" ? `https://www.ikea.com/de/de/p/-${id}/` : `https://www.ikea.com/${cc}/${D.laender?.countries.find((c) => c.cc === cc)?.lang || "en"}/p/-${D.verlauf?.lo?.[cc]?.[id] || id}/`);
+export const beiIkea = (id, cc) => (cc === "de" ? `https://www.ikea.com/de/de/p/-${id}/` : `https://www.ikea.com/${cc}/${D.laender?.countries.find((c) => c.cc === cc)?.lang || "en"}/p/-${D.verlauf?.lo?.[cc]?.[id] || D.verlauf?.lo?.[cc]?.[D.laender?.welt.get(id)] || D.laender?.welt.get(id) || id}/`);
 
 /** Art auf Deutsch: gelernt, aus Österreich oder der Schweiz, sonst IKEAs deutsche Kategorie; nur zur Not in der Landessprache */
 export const artIn = (x) => (!x ? "" : x[8] || (["at", "ch"].includes(x[3]) ? x[1] : "") || (x[9] || "").split(" › ").pop() || lateinisch(x[1]));
@@ -82,7 +83,7 @@ export function klasse(id) {
 export const auslandAlle = einmal(() => {
   const L = D.laender, m = new Map(); if (!L) return [];
   L.ids.forEach((id) => {
-    const x = L.x[id]; if (id[0] === "s" || !x || inDe(D.artikel.get(id)) || L.inPruefung.has(id)) return;
+    const x = L.x[id]; if (id[0] === "s" || !x || inDe(D.artikel.get(id)) || inDe(D.artikel.get(L.gl?.[id])) || L.inPruefung.has(id)) return;
     if (!nameK(x[0])) return;
     const k = gruppe(id), kl = klasse(id), p = m.get(k) || m.set(k, { k, id, ids: [], laender: new Set(), euro: [], maerkte: 0, ungeprueft: 0, klasse: kl, kat: kategorieZu(id), x }).get(k);
     p.ids.push(id); if (RANG[kl] > RANG[p.klasse]) p.klasse = kl; const z = inMaerkten(id) || nochImMarkt(id)?.n || inMaerkten(id); if (z) p.maerkte += z; else if (z == null) p.ungeprueft++;
@@ -114,7 +115,7 @@ export function ware(no) {
   const maerkte = inMaerkten(id), art = !a && L?.pos.has(id) ? klasse(id) : "";
   const stand = (a && !a.weg) || maerkte || (!a && nochImMarkt(id)) || art === "ausfuehrung" || art === "hier" ? "de" : l.length ? "ausland" : "weg", fs = Object.values(L?.fs?.[id] || {});
   return { no, id, a, x, laender: l, frueher: frueherIn(id), maerkte, klasse: art, stand, name: a?.name || lateinisch(x?.[0]) || "", art: a?.kind || artIn(x), bild: bildVon(a) || x?.[2] || "", kat: kategorieZu(id), technik: technikVon(id),
-    neu: (a?.neuAm && a.neuAm >= vor(30)) || fs.some((d) => d >= vor(30)), preis: a && !a.weg ? a.price : e.length ? Math.min(...e) : a ? a.price : null, ab: !(a && !a.weg) && e.length > 1, euro: e };
+    neu: (a?.neuAm && a.neuAm >= vor(30)) || fs.some((d) => d >= vor(30)), preis: a && (!a.weg || maerkte) ? a.price : e.length ? Math.min(...e) : a ? a.price : null, ab: !(a && (!a.weg || maerkte)) && e.length > 1, euro: e };
 }
 /** Suchtext eines deutschen Artikels */
 export const suchtext = (a) => (a._s ||= fold(`${a.name} ${a.kind} ${a.no} ${ZC.fmtArticle(a.no)} ${a.col} ${a.cat}`));
