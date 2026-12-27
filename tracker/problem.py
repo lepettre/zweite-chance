@@ -16,7 +16,8 @@ from . import watch
 
 
 def report(text: str) -> None:
-    print(f"[problem] {text}")
+    # PROBLEM_LEISE: Der Text enthält Daten und darf nicht ins öffentliche Lauf-Protokoll
+    print("[problem] gemeldet" if os.environ.get("PROBLEM_LEISE") else f"[problem] {text}")
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN", ""), os.environ.get("TELEGRAM_CHAT_ID", "")
     if not (token and chat):
         return

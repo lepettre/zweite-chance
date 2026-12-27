@@ -49,5 +49,7 @@ jobs:
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          PROBLEM_LEISE: "1"
         run: |
+          echo "Befunde stehen nur in der Telegram-Nachricht, nie hier."
           python -m tracker.problem "Prüfung ${{ matrix.teil }} mit Befund (${{ github.event_name == 'workflow_run' && 'nach Datenlauf, veröffentlichte App und Daten prüfen' || 'App wird nicht veröffentlicht' }}). $(grep -v 'ohne Befund\|Bildschirm\|^gleich' pruefung.log 2>/dev/null | tail -n 5 | cut -c1-300)"

@@ -87,7 +87,7 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 .angebote>*{display:grid;grid-template-columns:minmax(0,auto) minmax(0,1fr) auto;gap:8px;align-items:center;min-height:40px;border-bottom:1px solid var(--linie)}.angebote .still{padding:0}.angebote [aria-current]{background:var(--flaeche);box-shadow:-8px 0 var(--flaeche),8px 0 var(--flaeche)}
 /* Schaubilder */
 
-:is(.punkte,.balken)>*{display:grid;grid-template-columns:minmax(104px,34%) minmax(40px,1fr) auto;gap:8px;align-items:center;min-height:30px}.punkte>*{grid-template-columns:minmax(104px,34%) minmax(40px,1fr) 72px 48px}
+:is(.punkte,.balken)>*{display:grid;grid-template-columns:minmax(104px,34%) minmax(40px,1fr) auto;gap:8px;align-items:center;min-height:30px}.punkte>*{grid-template-columns:minmax(104px,34%) minmax(40px,1fr) minmax(72px,max-content) 48px}
 .wer{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.wert,.dazu{text-align:right;white-space:nowrap}.bahn{position:relative;height:12px;display:block}.punkte .bahn{border-bottom:1px solid var(--linie);height:6px;margin-bottom:6px}
 .punkte i{position:absolute;top:0;width:11px;height:11px;margin-left:-5px;border-radius:50%;background:var(--leise)}.punkte .gut i{background:var(--gruen)}.punkte .teurer i{background:var(--rot)}.punkte .hier i{background:var(--tinte)}.punkte .hier{font-weight:700}.punkte :is(.gut,.teurer):is(a,p){color:inherit;font-weight:400}.punkte u{position:absolute;top:-10px;height:30px;border-left:1px dashed #a5a7ab}
 .balken i{position:absolute;inset:0 auto 0 0;background:var(--tinte);border-radius:0 3px 3px 0}
@@ -109,7 +109,7 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 .listenkopf{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-top:16px}.listenkopf h2{margin:0}.fragekopf{padding:12px 0 4px}.fragekopf h2{margin:0;font-size:var(--s4)}.fragekopf .still{padding:0}
 @media(min-width:700px){.breit{column-span:all}.breit .punkte{columns:2;column-gap:48px}.breit .punkte>*{break-inside:avoid}}
 @media(max-width:699px){.antwort{font-size:var(--s3)}}
-.breit .punkte>*{grid-template-columns:minmax(104px,34%) minmax(40px,1fr) 56px}.breit .dazu{display:none}
+.breit .punkte>*{grid-template-columns:minmax(104px,34%) minmax(40px,1fr) minmax(56px,max-content)}.breit .dazu{display:none}
 @media(max-width:699px){:is(.balken,.punkte) .wer{white-space:normal;line-height:1.2}.balken>*{grid-template-columns:minmax(140px,38%) minmax(40px,1fr) 84px}}
 .balken button{width:100%;text-align:left}.balken [aria-pressed=true]{font-weight:700}.balken [aria-pressed=true] i{background:var(--blau)}
 
