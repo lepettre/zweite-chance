@@ -110,7 +110,7 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 @media(min-width:700px){.breit{column-span:all}.breit .punkte{columns:2;column-gap:48px}.breit .punkte>*{break-inside:avoid}}
 @media(max-width:699px){.antwort{font-size:var(--s3)}}
 .breit .punkte>*{grid-template-columns:minmax(104px,34%) minmax(40px,1fr) 56px}.breit .dazu{display:none}
-@media(max-width:699px){.balken .wer{white-space:normal;line-height:1.2;overflow-wrap:anywhere}}
+@media(max-width:699px){:is(.balken,.punkte) .wer{white-space:normal;line-height:1.2}.balken>*{grid-template-columns:minmax(140px,38%) minmax(40px,1fr) 84px}}
 .balken button{width:100%;text-align:left}.balken [aria-pressed=true]{font-weight:700}.balken [aria-pressed=true] i{background:var(--blau)}
 
 /* Vorlage „Für dich“ und Weg eines Produkts */
@@ -121,3 +121,17 @@ dl{display:grid;grid-template-columns:112px minmax(0,1fr);margin:8px 0;border-to
 .strecke.lang{display:block;width:auto}.strecke.lang li{width:auto;display:grid;grid-template-columns:52px 24px minmax(0,1fr);padding:0 0 20px;font-size:var(--s2)}.strecke.lang i{margin:4px 0 0;height:auto}.strecke.lang i::before{inset:0 auto -24px 5px;border-top:0;border-left:2px solid var(--linie)}.strecke.lang li>span span{display:block}
 .wegkopf{display:grid;grid-template-columns:120px minmax(0,1fr);gap:16px}.wegkopf .foto{aspect-ratio:1;padding:8px;align-self:start}.wegkopf h1{margin:0}.still a{color:var(--blau);font-weight:600}
 @media(min-width:1000px){.tipps{display:grid;grid-template-columns:1fr 1fr;gap:0 40px}.tipp{grid-template-columns:120px minmax(0,1fr) 44px}.tipp>.foto{grid-row:1/3}.wegzeile{grid-column:2/4}.wegkopf{grid-template-columns:220px minmax(0,1fr);gap:32px}}
+
+/* Filter: im Alltag eine Zeile; alles Übrige erst nach Antippen, ohne Kästchen */
+.suche button{display:grid;place-items:center;width:32px;height:44px;margin-left:-6px;flex:none}
+.reihe button.filter{background:none;box-shadow:inset 0 0 0 1px var(--tinte);font-weight:600}.reihe button.filter[aria-expanded=true]{background:var(--linie)}
+.reihe.linie a{background:none;border-radius:0;padding:0;line-height:40px;color:var(--blau)}
+.reihe.breit{flex-wrap:wrap;margin-inline:0;padding-inline:0;gap:6px}.reihe.breit button{min-height:36px}
+.feld{border-bottom:1px solid var(--linie);padding-bottom:4px}.feld h2{margin:12px 0 4px;font-size:var(--s2)}.feld .merken{padding:8px 0}
+.gewaehlt{display:flex;flex-wrap:wrap;gap:6px;padding:4px 0 8px}.gewaehlt button{min-height:36px;padding:0 12px;border-radius:18px;background:var(--tinte);color:#fff;font-weight:600}
+.punktliste{margin:4px 0;padding-left:18px}.punktliste li{padding:2px 0}.tasten input[type=file]{max-width:100%;align-self:center}dd .still{margin-left:8px}
+.eintrag form .reihe button:not([aria-pressed=true]){background:#fff}
+@media(max-width:999px){.spalten>aside{display:none}.kacheln .foto{aspect-ratio:4/3;padding:8px;margin-bottom:6px}.kacheln{gap:16px 12px}}
+@media(min-width:1000px){.schmal{display:none!important}.spalten>div .reihe.breit{padding:4px 0}}
+.kacheln .foto{position:relative}.kacheln .foto img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px)}
+.zeit{margin-left:auto}@media(max-width:699px){.zeit button[aria-pressed=true]{color:#fff;background:var(--tinte);border-radius:16px;min-height:32px;align-self:center}.leiste{gap:6px}}

@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.93";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.94";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -948,7 +948,7 @@
     if (/\bsmart|dirigera|zigbee/i.test(`${t} ${pa}`)) f.push("smart");
     return f;
   }
-  const isElektro = (id) => { const i = S.intl?.pos.get(id), h = (i != null ? hfbAt(i) : "") || S.kat.byId.get(id)?.hfb || S.intl?.x?.[id]?.[6] || ""; return h === "Lighting & Home electronics" || flagsOf(id).length > 0; };
+  const isElektro = (id) => { const i = S.intl?.pos.get(id), h = (i != null ? hfbAt(i) : "") || S.kat.byId.get(id)?.hfb || S.intl?.x?.[id]?.[6] || ""; return h === "Lighting & Home electronics" || flagsOf(id).length > 0 || /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry)/.test(S.kat.byId.get(id)?.pa || S.intl?.x?.[id]?.[7] || ""); };
   const flagOk = (id, F) => !F || (F === "elektro" ? isElektro(id) : flagsOf(id).includes(F));
   // Technik als direkt anklickbare Auswahl für Sortiment und Fundgrube (nutzt den Filter „tech“ des Filtersystems)
   const techRow = (tab) => { const cur = (S.f[tab].tech || [])[0] || ""; return `<div class="chips1" role="group" aria-label="Technik"><span class="chl">Technik</span>${["Elektro", "USB", "Bluetooth", "Matter", "LED/Licht", "Smart"].map((l) => `<button data-techset="${tab}|${esc(l)}" aria-pressed="${cur === l}">${esc(l)}</button>`).join("")}</div>`; };

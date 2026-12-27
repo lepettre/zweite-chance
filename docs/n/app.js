@@ -8,10 +8,11 @@ import * as merkliste from "./merkliste.js";
 import * as sortiment from "./sortiment.js";
 import * as analyse from "./analyse.js";
 import * as fuerdich from "./fuerdich.js";
+import * as einstellungen from "./einstellungen.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.93";
-const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich }, STAND = "zc.n.stand";
+export const VERSION = "2.94";
+const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich, einstellungen }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
 const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) el.innerHTML = el._html = h; };
@@ -38,6 +39,7 @@ async function herz(no, name) {
 
 document.addEventListener("click", async (e) => {
   if (e.target.closest('a[href^="#/"]')) { vorwaerts = true; setTimeout(() => { vorwaerts = false; }, 500); }
+  const an = e.target.closest("[data-an]"); if (an) { an.setAttribute("aria-pressed", an.getAttribute("aria-pressed") !== "true"); return; }      // Auswahl in einem Formular, gilt erst mit Speichern
   const b = e.target.closest("[data-tu]"); if (!b || !seite) return;
   const { tu, wert, name } = b.dataset;
   try { await (tu === "herz" ? herz(wert, name) : seite.tu[tu]?.(wert)); } catch (f) { melde(`<b>Nicht gespeichert.</b> ${esc(f.message)}`, 8000); }
@@ -45,17 +47,20 @@ document.addEventListener("click", async (e) => {
 });
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-form]"); if (!f) return; e.preventDefault();
-  try { await seite.tu[f.dataset.form](f.dataset.wert, new FormData(f)); } catch (x) { melde(`<b>Nicht gespeichert.</b> ${esc(x.message)}`, 8000); return; }
+  const werte = new FormData(f); for (const b of f.querySelectorAll('[data-an][aria-pressed="true"]')) werte.append(b.dataset.an, b.value);
+  try { await seite.tu[f.dataset.form](f.dataset.wert, werte); } catch (x) { melde(`<b>Nicht gespeichert.</b> ${esc(x.message)}`, 8000); return; }
   f.reset(); zeige();
 });
 document.addEventListener("nachgeladen", () => { if (seite) { zeigeKopf(); zeige(); } });      // eine Seite hat Daten nachgeladen
-let warte;
-document.addEventListener("input", (e) => { if (!e.target.matches("[data-suche]")) return; clearTimeout(warte); warte = setTimeout(() => {
-  const text = e.target.value, ziel = seite.suche(text);
+// Gesucht wird erst mit Eingabetaste oder Lupe, nie beim Tippen; ein geleertes Feld hebt die Suche auf
+function suche(feld) {
+  const text = feld.value, ziel = seite.suche(text); feld.blur();
   if (!ziel) { history.replaceState(null, "", seite.adresse()); zeige(); return; }
-  merkeStand(); history.pushState(null, "", ziel); oeffne(false); const f = $("[data-suche]"); f.focus(); f.value = text; f.setSelectionRange(text.length, text.length);      // Suche der Startseite geht im Sortiment weiter
-}, 120); });
-document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) e.target.blur(); });
+  merkeStand(); history.pushState(null, "", ziel); oeffne(false);
+}
+document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) { e.preventDefault(); suche(e.target); } });
+document.addEventListener("click", (e) => { const l = e.target.closest("[data-suchen]"); if (l) { e.preventDefault(); suche($("[data-suche]", l.parentElement)); } });
+document.addEventListener("input", (e) => { if (e.target.matches("[data-suche]") && !e.target.value && seite.sucht?.()) { seite.suche(""); history.replaceState(null, "", seite.adresse()); zeige(); } });
 document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht mehr da: gesichertes Foto, sonst leere Fläche
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;
   im.dataset.ersatz = "1"; const b = await gesichertesFoto(im.src).catch(() => null); if (b) im.src = b; else im.hidden = true;

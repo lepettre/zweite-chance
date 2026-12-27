@@ -5,10 +5,10 @@ import { auswerten, jeName } from "./filter.js";
 import { KATEGORIE, kategorieName } from "./waren.js";
 import { treffer as trefferZu, nameVon, verstanden, alleTreffer } from "./auftraege.js";
 import { zuArtikel, zuNummer, zuAngebot } from "./karten.js";
-import { ALT, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
+import { filterknopf, merkmale, feld, gewaehlt, suchfeld, reihe, reiter, hinweis, leer, liste, mehr, alsKacheln, darstellung, setzeDarstellung } from "./bausteine.js";
 
 export const titel = "Fundgrube";
-const OHNE = "ohne", ALLE = { alle: true };
+const OHNE = "ohne", ALLE = { alle: true }, SUCHEN = { suchen: true };
 const merkmalTrifft = (o, v) => (v === "neu" ? o.alter !== null && o.alter < 3 : v === "rabatt" ? (o.rabatt ?? 0) >= 50 : o.weg);
 const SORTIERUNG = [["neu", "Neueste"], ["preis", "Preis ↑"], ["teuer", "Preis ↓"], ["rabatt", "Rabatt"], ["nah", "Nähe"]];
 const SCHRITT = innerWidth < 700 ? 40 : 120;
@@ -37,7 +37,7 @@ function karte({ os, o }) {
 }
 
 /* ---------- Zustand der Seite steht in der Adresse: Zurück und Lesezeichen führen genau hierher ---------- */
-let z = {}, gezeigt = SCHRITT;
+let z = {}, gezeigt = SCHRITT, offen = false;
 export function oeffne(p, shown) {
   z = { markt: p.get("markt") || (meine().length ? "meine" : "alle"), kat: p.get("kat") || "", merkmal: p.get("merkmal") || "", technik: p.get("technik") || "", zustand: p.get("zustand") || "", q: p.get("q") || "", auftrag: p.get("auftrag") || "", sort: VERGLEICH[p.get("sort")] ? p.get("sort") : "neu" };
   gezeigt = Math.max(SCHRITT, shown || 0);
@@ -50,28 +50,29 @@ export function adresse() {
 }
 
 export const geruest = () => `<div class="titel"><div><h1>Fundgrube</h1><p data-teil="summe"></p></div>${suchfeld(z.q, "In der Fundgrube suchen")}</div>
-  <div data-teil="hinweise"></div><div data-teil="markt"></div>
-  <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="merkmal"></div><div data-teil="sort"></div><div data-teil="suche"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
+  <div data-teil="markt"></div><div data-teil="hinweise"></div>
+  <div class="spalten"><aside data-teil="kat"></aside><div><div data-teil="merkmal"></div><div data-teil="feld"></div><div data-teil="sort"></div><div data-teil="suche"></div><div data-teil="liste"></div><div data-teil="mehr"></div></div></div>`;
 
 let katFolge;
 export function teile() {
-  const auftrag = z.auftrag === "alle" ? ALLE : z.auftrag && D.regeln.find((r) => r.id === z.auftrag && verstanden(r)), { treffer, n, werte } = auswerten(auftrag ? (auftrag === ALLE ? alleTreffer() : trefferZu(auftrag)) : D.angebote, z, AUSWAHL, (o) => o.produkt), alle = produkte(treffer, z.sort), eigene = meine();
+  const auftrag = z.auftrag === "alle" ? ALLE : z.auftrag === "suchen" ? SUCHEN : z.auftrag && D.regeln.find((r) => r.id === z.auftrag && verstanden(r)), { treffer, n, werte } = auswerten(auftrag ? (auftrag === ALLE || auftrag === SUCHEN ? alleTreffer(auftrag === SUCHEN) : trefferZu(auftrag)) : D.angebote, z, AUSWAHL, (o) => o.produkt), alle = produkte(treffer, z.sort), eigene = meine();
   if (!auftrag) z.auftrag = "";
   const wahl = (k, wert, text, rest = {}) => ({ wert, text, n: n(k, wert), an: z[k] === wert, ...rest });
   const nachName = (x, y) => marktName(x).localeCompare(marktName(y), "de"), andere = [...new Set((D.meta.stores || []).map((m) => m.id))].filter((id) => !eigene.includes(id)).sort(nachName);
   katFolge ||= [...D.angebote.reduce((m, o) => m.set(o.kat, (m.get(o.kat) || new Set()).add(o.produkt)), new Map())].filter(([k]) => k).sort((x, y) => y[1].size - x[1].size).map(([k]) => k);   // feste Reihenfolge, damit beim Filtern nichts wandert
   const zustaende = [...new Set([...werte("zustand"), ...(z.zustand ? [z.zustand] : [])])].sort((x, y) => (x === OHNE) - (y === OHNE) || x.localeCompare(y, "de"));
+  const kats = [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...katFolge.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]];
   const alt = veraltet(z.markt === "alle" ? [] : z.markt === "meine" ? eigene : z.markt.split(","));
   return {
     summe: `${anzahl(alle.length, "Produkt", "Produkte")}<span>, ${anzahl(treffer.length, "Angebot", "Angebote")}</span>`,
     hinweise: [D.dienst.ok ? "" : hinweis(`${esc(D.dienst.fehler)} Herzen und Suchen lassen sich gerade nicht ändern.`), D.luecken.length ? hinweis(`Nicht geladen: ${esc(D.luecken.join(", "))}. Kategorien oder Namen können fehlen.`) : "",
-      ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), auftrag ? `<p class="merken">${auftrag === ALLE ? "Treffer zu deiner Merkliste" : `Suchauftrag „${esc(nameVon(auftrag))}“`} <button data-tu="auftrag">aufheben</button></p>` : "", eigene.length ? "" : hinweis(`<a href="${ALT("einstellungen")}">Meine Märkte festlegen</a>`)].join(""),
-    markt: reihe("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : [])], andere.map((id) => wahl("markt", id, marktName(id)))], "linie"),
-    kat: reihe("kat", "Kategorie", [[wahl("kat", "", "Alle Kategorien", { immer: true }), ...katFolge.map((k) => wahl("kat", k, kategorieName(k))), wahl("kat", OHNE, "Ohne Kategorie")]], "senkrecht"),
-    merkmal: reihe("merkmal", "Merkmale", [
+      ...alt.map((m) => hinweis(`<b>${esc(m.name)}:</b> Stand vom ${zeitpunkt(m.last_ok)}. IKEA liefert dort seitdem keine Angebote.`)), gewaehlt([auftrag && { tu: "auftrag", wert: "", text: auftrag === ALLE ? "Treffer zu deiner Merkliste" : auftrag === SUCHEN ? "Treffer deiner Suchaufträge" : `Suchauftrag „${nameVon(auftrag)}“` }, z.q && { tu: "suchwort", wert: "", text: `„${z.q}“` }, z.kat && { tu: "kat", wert: z.kat, text: z.kat === OHNE ? "Ohne Kategorie" : kategorieName(z.kat), art: "schmal" }, z.zustand && { tu: "merkmal", wert: `zustand|${z.zustand}`, text: z.zustand === OHNE ? "Zustand unbekannt" : z.zustand }].filter(Boolean)), eigene.length ? "" : hinweis(`<a href="#/einstellungen">Meine Märkte festlegen</a>`)].join(""),
+    markt: reihe("markt", "Markt", [[...(eigene.length ? [wahl("markt", "meine", "Meine Märkte", { immer: true })] : []), wahl("markt", "alle", "Alle Märkte", { immer: true }), ...(eigene.length > 1 ? eigene.map((id) => wahl("markt", id, marktName(id))) : []), ...(andere.includes(z.markt) ? [wahl("markt", z.markt, marktName(z.markt))] : [])]], "linie"),
+    kat: reihe("kat", "Kategorie", kats, "senkrecht"),
+    feld: feld(offen, [["Kategorie", reihe("kat", "Kategorie", kats, "breit"), "schmal"], ["Zustand", reihe("merkmal", "Zustand", [zustaende.map((t) => ({ ...wahl("zustand", t, t === OHNE ? "Unbekannt" : t), wert: `zustand|${t}` }))], "breit")], [eigene.length ? "Andere Märkte" : "Markt", reihe("markt", "Markt", [andere.map((id) => wahl("markt", id, marktName(id)))], "breit")]]),
+    merkmal: merkmale(filterknopf(offen, 0), reihe("merkmal", "Merkmale", [
       [["neu", "Neu"], ["rabatt", "Ab 50 % Rabatt"], ["weg", "Ausgelistet"]].map(([w, t]) => ({ ...wahl("merkmal", w, t), wert: `merkmal|${w}` })),
-      TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` })),
-      zustaende.map((t) => ({ ...wahl("zustand", t, t === OHNE ? "Zustand unbekannt" : t), wert: `zustand|${t}` }))]),
+      TECHNIK.map((t) => ({ ...wahl("technik", t, t), wert: `technik|${t}` }))])),
     sort: `<div class="leiste">${reiter("sort", "Sortieren", SORTIERUNG, z.sort)}${darstellung("fund")}</div>`,
     suche: suchenZeile(),
     liste: alle.length ? liste(alle.slice(0, gezeigt).map(karte), herzen(), alsKacheln("fund")) : leer("Dazu gibt es gerade nichts. Tippe eine Auswahl noch einmal an, um sie zu entfernen."),
@@ -82,7 +83,7 @@ export function teile() {
 /** Dieselbe Auswahl für die Startseite */
 export function vorschau(auswahl, k) {
   const vorher = z; z = { markt: meine().length ? "meine" : "alle", sort: "neu", ...auswahl };
-  try { const t = auswerten(z.auftrag ? alleTreffer() : D.angebote, z, AUSWAHL, (o) => o.produkt).treffer, l = produkte(t, z.sort); return { n: l.length, treffer: t, karten: jeName(l, (x) => x.o.name, k).map(karte), ziel: adresse() }; } finally { z = vorher; }
+  try { const t = auswerten(z.auftrag ? (z.auftrag.length > 6 ? trefferZu(D.regeln.find((r) => r.id === z.auftrag)) : alleTreffer(z.auftrag === "suchen")) : D.angebote, z, AUSWAHL, (o) => o.produkt).treffer, l = produkte(t, z.sort); return { n: l.length, treffer: t, karten: jeName(l, (x) => x.o.name, k).map(karte), ziel: adresse() }; } finally { z = vorher; }
 }
 
 /* ---------- Als Suche merken: Telegram kennt nur Suchwort, Markt, Zustand und Rabatt ---------- */
@@ -91,7 +92,7 @@ const ohneTelegram = () => [z.kat && "kat", z.technik && "technik", ["neu", "weg
 function suchenZeile() {
   if (z.auftrag || (!z.q && !z.kat && !z.technik && !z.merkmal && !z.zustand)) return "";
   const o = ohneTelegram();
-  return `<p class="merken"><button data-tu="merken">Als Suche merken</button> ${o.length ? `ohne Nachricht, denn Telegram kann noch nicht nach ${esc(o.join(" und "))} filtern` : "Telegram meldet neue Treffer"}${z.q ? ` · <a href="#/sortiment?ort=alle&q=${encodeURIComponent(z.q)}">„${esc(z.q)}“ im Sortiment und im Ausland</a>` : ""}</p>`;
+  return `<p class="merken"><button data-tu="merken">Als Suche merken</button> ${o.length ? `ohne Nachricht, denn Telegram kann noch nicht nach ${esc(o.join(" und "))} filtern` : "Telegram meldet neue Treffer"}${z.q ? ` · <a href="#/sortiment?q=${encodeURIComponent(z.q)}">„${esc(z.q)}“ im weltweiten Sortiment</a>` : ""}</p>`;
 }
 export function alsRegel(z, eigene) {
   const markt = z.markt === "alle" ? [] : z.markt === "meine" ? [...eigene] : z.markt.split(","), ui = {};
@@ -116,6 +117,7 @@ export const tu = {
       (p) => { merke(LS.geo, { lat: p.coords.latitude, lng: p.coords.longitude }); z.sort = "nah"; fertig(); },
       () => { melde("Standort nicht freigegeben. Nach Nähe sortieren geht nur damit."); fertig(); }, { timeout: 15000, maximumAge: 36e5 }));
   },
+  filter() { offen = !offen; }, suchwort() { z.q = ""; document.querySelector("[data-suche]").value = ""; gezeigt = SCHRITT; },
   auftrag() { z.auftrag = ""; gezeigt = SCHRITT; },
   ansicht(w) { setzeDarstellung("fund", w); },
   mehr() { gezeigt += SCHRITT; },
@@ -126,4 +128,5 @@ export const tu = {
   },
 };
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
+export const sucht = () => !!z.q;
 export const neuGeladen = () => { katFolge = null; };

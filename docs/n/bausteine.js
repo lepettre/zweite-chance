@@ -7,6 +7,8 @@ const HERZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3 14
 const GLOCKE = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4a5 5 0 0 0-5 5v3.6L5.4 16h13.2L17 12.6V9a5 5 0 0 0-5-5zM10 18.5a2 2 0 0 0 4 0"/></svg>';
 const RAD = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M17 7h3M4 17h3M11 17h9"/><circle cx="15" cy="7" r="2"/><circle cx="9" cy="17" r="2"/></svg>';
 const ZEILEN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg>', KACHELN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h6.5v6.5H4zM13.5 4H20v6.5h-6.5zM4 13.5h6.5V20H4zM13.5 13.5H20V20h-6.5z"/></svg>';
+const UHR = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="8"/><path d="M12 7.5V12l3 2"/></svg>';
+export const zeitknopf = (an) => `<div class="reiter zeit"><button data-tu="zeit" aria-pressed="${an}">${UHR}<span>Time Machine</span></button></div>`;
 const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></svg>';
 
 /** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
@@ -15,14 +17,21 @@ const BEREICHE = [["start", "Start", "#/start"], ["fundgrube", "Fundgrube", "#/f
 export function kopf(aktiv, version, neu = 0) {
   return `<div class="kopf"><a class="marke" href="#/start"><img src="icons/icon.svg" alt="" width="22" height="22">ÖVERBLICK <small>Neubau ${version}</small></a>
     <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
-    <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="${ALT("einstellungen")}" aria-label="Einstellungen">${RAD}</a></div></div>`;
+    <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="#/einstellungen" aria-label="Einstellungen"${aktiv === "einstellungen" ? ' aria-current="page"' : ""}>${RAD}</a></div></div>`;
 }
 
-export const suchfeld = (wert, text) => `<label class="suche">${LUPE}<input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
+export const suchfeld = (wert, text) => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche value="${esc(wert)}" placeholder="Suchen" aria-label="${esc(text)}" autocomplete="off" enterkeyhint="search"></label>`;
 
 /** Auswahl: gruppen = [[{ wert, text, n, an }]]. Einträge ohne Treffer fehlen, außer sie sind gewählt. */
 export const reihe = (name, titel, gruppen, art = "") => `<div class="reihe ${art}" role="group" aria-label="${esc(titel)}">${gruppen
-  .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => `<button data-tu="${name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)}${x.n == null ? "" : ` <small>${zahl(x.n)}</small>`}</button>`).join("")).filter(Boolean).join("<i></i>")}</div>`;
+  .map((g) => g.filter((x) => x.n || x.an || x.immer).map((x) => (x.ziel ? `<a href="${esc(x.ziel)}">${esc(x.text)}</a>` : `<button data-tu="${x.tu || name}" data-wert="${esc(x.wert)}" aria-pressed="${!!x.an}">${esc(x.text)}${x.n == null ? "" : ` <small>${zahl(x.n)}</small>`}</button>`)).join("")).filter(Boolean).join("<i></i>")}</div>`;
+/** Alles, was im Alltag selten gebraucht wird, hinter einem Knopf am Anfang der Merkmalreihe. Offen bleibt offen, bis man es schließt. */
+export const filterknopf = (offen, n) => `<button class="filter" data-tu="filter" aria-expanded="${offen}">Filter${n ? ` <small>${n} gewählt</small>` : ""}</button>`;
+export const merkmale = (knopf, inhalt) => (inhalt || `<div class="reihe" role="group"></div>`).replace(/^(<div[^>]*>)/, `$1${knopf}`);
+/** Das geöffnete Feld: bereiche = [[Überschrift, reihe(…), Art]] */
+export const feld = (offen, bereiche) => (offen ? `<div class="feld">${bereiche.filter((b) => b[1].includes("<button")).map(([t, h, art]) => `<section class="${art || ""}"><h2>${esc(t)}</h2>${h}</section>`).join("")}<p class="merken"><button data-tu="filter">Filter schließen</button></p></div>` : "");
+/** Was aus dem Feld gewählt ist, bleibt sichtbar und lässt sich mit einem Tippen entfernen: l = [{ tu, wert, text, art }] */
+export const gewaehlt = (l) => (l.length ? `<p class="gewaehlt">${l.map((x) => `<button class="${x.art || ""}" data-tu="${x.tu}" data-wert="${esc(x.wert)}" aria-label="${esc(x.text)} entfernen">${esc(x.text)} ×</button>`).join("")}</p>` : "");
 export const reiter = (name, titel, werte, aktiv) => `<div class="reiter" role="group" aria-label="${esc(titel)}">${werte.map(([w, t]) => `<button data-tu="${name}" data-wert="${w}" aria-pressed="${w === aktiv}">${t}</button>`).join("")}</div>`;
 export const hinweis = (html) => `<p class="hinweis">${html}</p>`;
 export const leer = (text) => `<p class="leer">${esc(text)}</p>`;

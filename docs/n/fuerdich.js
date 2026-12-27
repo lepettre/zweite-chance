@@ -28,7 +28,7 @@ export const bereich = () => "start";
 export const lage = () => gezeigt;
 export const adresse = () => (weg ? `#/fuerdich?weg=${encodeURIComponent(weg)}` : regel ? `#/fuerdich?regel=${regel}` : "#/fuerdich");
 export const neuGeladen = () => {};
-export const suche = (text) => (text.trim().length > 1 ? `#/sortiment?ort=alle&q=${encodeURIComponent(text.trim())}` : "");
+export const suche = (text) => (text.trim().length > 1 ? `#/sortiment?q=${encodeURIComponent(text.trim())}` : "");
 export const geruest = () => (weg ? `<div data-teil="weg"></div>` : `<div class="titel"><div><h1>Für dich</h1><p data-teil="summe"></p></div>${suchfeld("", "In Sortiment, Fundgrube und 42 Ländern suchen")}</div><div data-teil="hinweis"></div><div data-teil="alarme"></div><div data-teil="wahl"></div><div data-teil="liste"></div><div data-teil="mehr"></div><div data-teil="regeln"></div>`);
 
 /* ---------- Auswahl: je Produkt ein Eintrag mit allen Gründen ---------- */

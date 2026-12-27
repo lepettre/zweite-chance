@@ -1,18 +1,20 @@
 // Neubau, Artikelseite: Angebot, Produkt und Artikel aus dem Ausland auf einer Seite. Zuerst alle Details, danach das Umfeld.
 import { ZC, esc, zahl, anzahl, euro, preis, vorTagen, melde, tag } from "./basis.js";
-import { D, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
-import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN } from "./waren.js";
+import { D, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, ladeVerlauf, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
+import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, beiIkea } from "./waren.js";
 import { meldet } from "./auftraege.js";
 import { warenKarte, inLaendern, spanne } from "./karten.js";
 import { punktreihe, verlaufsbild } from "./bilder.js";
 import { herz, liste, leer, hinweis, zwischentitel } from "./bausteine.js";
 
 export let titel = "Artikel";
+const reiheVoll = innerWidth < 700 ? 4 : 12;                       // eine Reihe, der Rest auf Wunsch
 let z = {}, offen = {}, details = null, w = null, o = null;
 export function oeffne(p) {
   z = Object.fromEntries(["id", "no", "angebot"].map((k) => [k, p.get(k) || ""])); offen = {};
   finde();
   if (!details) ladeDetails().then((d) => { details = d || new Map(); document.dispatchEvent(new Event("nachgeladen")); });
+  if (!D.verlauf) ladeVerlauf().then((d) => { if (d) { finde(); document.dispatchEvent(new Event("nachgeladen")); } });
   if (!D.archiv) ladeArchiv().then(() => { finde(); document.dispatchEvent(new Event("nachgeladen")); });
 }
 function finde() {
@@ -61,6 +63,7 @@ function stand() {
   if (w.klasse === "ausfuehrung") return `In Deutschland als andere Ausführung erhältlich (Stecker, Netzspannung oder Anschluss).${hin}`;
   if (w.klasse === "farbe") return `Das Produkt gibt es in Deutschland, aber nicht in dieser Farbe oder Größe.${hin}`;
   if (a) return `In Deutschland ausgelistet am ${datum(wegSeit(a))}.${w.laender.length ? ` Noch ${esc(inLaendern(w.laender.map((l) => l.cc)))}.` : ""}`;
+  if (!w.laender.length && w.frueher.length) return `Nicht mehr erhältlich. Zuletzt ${w.frueher.slice(0, 3).map((f) => `in ${esc(land(f.cc))} bis ${datum(f.am)}`).join(", ")}.`;
   if (!x) return "In keinem Sortiment erfasst, nur als Angebot in der Fundgrube.";
   return `Nicht in Deutschland, weder online noch im Markt${w.maerkte == null ? " (Märkte noch nicht geprüft)" : ""}. ${KLASSEN.find(([k]) => k === w.klasse)?.[1].replace(/^./, (c) => c.toUpperCase()) || ""}, ${esc(inLaendern(w.laender.map((l) => l.cc)))}.`;
 }
@@ -72,7 +75,7 @@ function haupt() {
   return `<h1>${esc(titel)}</h1><p class="unter">${esc([art, a?.col, a?.measure].filter(Boolean).join(", "))}</p>${kosten}
     <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? "Telegram meldet Angebote" : "Bei Angebot per Telegram melden"}</button></p>${s ? hinweis(s) : ""}
     ${o ? angebot() : ""}
-    ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Farbe oder Größe", "Farben und Größen")}</h2><div class="varianten">${varianten.slice(0, offen.varianten ? 999 : 12).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > 12 && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
+    ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Farbe oder Größe", "Farben und Größen")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
     <p class="tasten">${o?.aktiv && o.roh.link ? `<a href="${esc(o.roh.link)}" target="_blank" rel="noopener">Angebot bei IKEA öffnen</a>` : ""}${a && !a.weg ? `<a href="https://www.ikea.com/de/de/p/${esc(a.slug)}/" target="_blank" rel="noopener">Artikel bei IKEA öffnen</a>` : !a && w.x?.[4] ? `<a href="${esc(w.x[4])}" target="_blank" rel="noopener">Bei IKEA ${esc(land(w.x[3]))} öffnen</a>` : ""}</p>`;
 }
 // Farbe, und wenn sie sich wiederholt, die Größe dazu
@@ -117,12 +120,13 @@ function preisverlauf() {
   return `<h2>Preisverlauf</h2><p class="still">${ph.length ? `<i class="linie"></i>regulärer Preis, ${ph.length > 1 ? anzahl(ph.length - 1, "Änderung", "Änderungen") : "unverändert"}` : ""}${alle.length ? ` <i class="linie fund"></i>Angebote der Fundgrube` : ""}</p>${verlaufsbild(ph, w.a?.weg ? wegSeit(w.a) : null, alle.map((x) => ({ von: x.seit || D.ersterTag, bis: x.bis, preis: x.preis, name: marktName(x.markt) })), D.ersterTag)}`;
 }
 function laender() {
-  const l = w.laender; if (!l.length) return w.a && D.laender ? `<h2>In anderen Ländern</h2><p class="still">Diese Artikelnummer gibt es in keinem der ${D.laender.countries.length} anderen Länder.</p>` : "";
+  const l = w.laender, fr = w.frueher, frueher = fr.length ? `<h2>Früher auch in</h2><div class="angebote">${fr.slice(0, offen.frueher ? 99 : 6).map((x) => `<a href="${esc(beiIkea(w.id, x.cc))}" target="_blank" rel="noopener"><b>${flagge(x.cc)} ${esc(land(x.cc))}</b><span class="still">bis ${datum(x.am)}</span><span>${x.e == null ? inLandeswaehrung(x.c, x.v) : euro(x.e)}</span></a>`).join("")}</div>${fr.length > 6 && !offen.frueher ? `<p class="merken"><button data-tu="alle" data-wert="frueher">alle ${fr.length} zeigen</button></p>` : ""}` : "";
+  if (!l.length) return frueher || !w.a || !D.laender ? frueher : w.a && D.laender ? `<h2>In anderen Ländern</h2><p class="still">Diese Artikelnummer gibt es in keinem der ${D.laender.countries.length} anderen Länder.</p>` : "";
   const de = w.a && !w.a.weg ? w.a.price : null, gut = l.filter((x) => x.e != null && (de == null || vergleichbar(x.e, de))).sort((x, y) => x.e - y.e), rest = l.filter((x) => !gut.includes(x)), mitte = de ?? gut[Math.floor((gut.length - 1) / 2)]?.e;
-  const zeile = (x) => { const p = Math.round((x.e / mitte - 1) * 100); return { name: `${flagge(x.cc)} ${land(x.cc)}`, wert: x.e, text: euro(x.e), dazu: `<b class="${p < 0 ? "gut" : p > 0 ? "teurer" : ""}">${prozent(p)}</b>`, ziel: `#/sortiment?ort=${x.cc}`, art: p <= -5 ? "gut" : p >= 5 ? "teurer" : "" }; };
+  const zeile = (x) => { const p = Math.round((x.e / mitte - 1) * 100); return { name: `${flagge(x.cc)} ${land(x.cc)}`, wert: x.e, text: euro(x.e), dazu: `<b class="${p < 0 ? "gut" : p > 0 ? "teurer" : ""}">${prozent(p)}</b>`, ziel: beiIkea(w.id, x.cc), extern: true, art: p <= -5 ? "gut" : p >= 5 ? "teurer" : "" }; };
   const alle = [...gut.map(zeile), ...(de != null ? [{ name: `${flagge("de")} Deutschland`, wert: de, text: euro(de), art: "hier", dazu: "" }] : [])].sort((x, y) => x.wert - y.wert), kurz = alle.length > 12 && !offen.laender, zeigen = kurz ? alle.filter((x, i) => i < 5 || i >= alle.length - 3 || x.art === "hier") : alle, billiger = de == null ? 0 : gut.filter((x) => x.e < de * 0.995).length;
-  return `<h2>${w.a ? "In anderen Ländern" : "Preise je Land"}</h2><p class="still">${de == null ? `in ${anzahl(l.length, "Land", "Ländern")}, verglichen mit dem mittleren Land` : billiger ? `in ${billiger} von ${gut.length} Ländern günstiger als in Deutschland` : `in keinem von ${anzahl(gut.length, "Land", "Ländern")} günstiger`}, umgerechnet nach EZB-Kurs</p>
-    ${alle.length ? punktreihe(zeigen, mitte) : ""}${kurz ? `<p class="merken"><button data-tu="alle" data-wert="laender">alle ${alle.length} Länder zeigen</button></p>` : ""}${rest.length ? `<p class="still">Preis nicht vergleichbar: ${rest.map((x) => `${land(x.cc)} ${inLandeswaehrung(x.c, x.v)}`).join(", ")}</p>` : ""}`;
+  return `<h2>${w.a ? "In anderen Ländern" : "Preise je Land"}</h2><p class="still">${de == null ? `in ${anzahl(l.length, "Land", "Ländern")}, verglichen mit dem mittleren Land` : billiger ? `in ${billiger} von ${gut.length} Ländern günstiger als in Deutschland` : `in keinem von ${anzahl(gut.length, "Land", "Ländern")} günstiger`}, umgerechnet nach EZB-Kurs. Antippen öffnet den Artikel bei IKEA im jeweiligen Land.</p>
+    ${alle.length ? punktreihe(zeigen, mitte) : ""}${kurz ? `<p class="merken"><button data-tu="alle" data-wert="laender">alle ${alle.length} Länder zeigen</button></p>` : ""}${rest.length ? `<p class="still">Preis nicht vergleichbar: ${rest.map((x) => `${land(x.cc)} ${inLandeswaehrung(x.c, x.v)}`).join(", ")}</p>` : ""}${frueher}`;
 }
 const gruppe = (name, l, nur) => (l.length ? `${zwischentitel(name)}<div class="einreihig">${liste(l.slice(0, innerWidth < 700 ? 4 : 8).map((a) => warenKarte(ware(a.no))), herzen(), true)}</div><p class="merken">${nur ? `<a href="#/sortiment?nur=${encodeURIComponent(nur)}">${l.length > 1 ? `alle ${anzahl(l.length, "Produkt", "Produkte")} ansehen` : "im Sortiment ansehen"}</a>` : ""}</p>` : "");
 function serie() {

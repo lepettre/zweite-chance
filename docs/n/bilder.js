@@ -5,7 +5,7 @@ const lage = (v, von, bis) => `${Math.max(0, Math.min(100, ((v - von) / (bis - v
 /** Punktreihe: zeilen = [{ name, wert, text, dazu (HTML), ziel, art: gut | teurer | hier }], strich = Vergleichswert */
 export function punktreihe(zeilen, strich, achse = null) {
   const w = [...zeilen.map((z) => z.wert), ...(strich != null ? [strich] : [])], lo = achse ? achse[0] : Math.min(...w), hi = achse ? achse[1] : Math.max(...w), rand = achse ? 0 : (hi - lo) * 0.05 || hi * 0.05 || 1, a = lo - rand, b = hi + rand;
-  return `<div class="punkte">${zeilen.map((z) => `<${z.ziel ? `a href="${esc(z.ziel)}"` : "p"} class="${z.art || ""}"><span class="wer">${esc(z.name)}</span><span class="bahn">${strich != null ? `<u style="left:${lage(strich, a, b)}"></u>` : ""}<i style="left:${lage(z.wert, a, b)}"></i></span><span class="wert">${esc(z.text)}</span><span class="dazu">${z.dazu || ""}</span></${z.ziel ? "a" : "p"}>`).join("")}</div>`;
+  return `<div class="punkte">${zeilen.map((z) => `<${z.ziel ? `a href="${esc(z.ziel)}"${z.extern ? ' target="_blank" rel="noopener"' : ""}` : "p"} class="${z.art || ""}"><span class="wer">${esc(z.name)}</span><span class="bahn">${strich != null ? `<u style="left:${lage(strich, a, b)}"></u>` : ""}<i style="left:${lage(z.wert, a, b)}"></i></span><span class="wert">${esc(z.text)}</span><span class="dazu">${z.dazu || ""}</span></${z.ziel ? "a" : "p"}>`).join("")}</div>`;
 }
 /** Balken: zeilen = [{ name, n, text, ziel }], vom größten Wert aus gemessen */
 export function balken(zeilen, max = Math.max(...zeilen.map((z) => z.n), 1)) {

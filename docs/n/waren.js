@@ -22,6 +22,11 @@ export function laenderVon(id) {
   return L.countries.filter((c) => L.p[c.cc]?.[i] != null).map((c) => { const v = L.p[c.cc][i], e = inEuro(c, v); return { c, cc: c.cc, v, e: e != null && e >= 0.05 ? e : null }; });
 }
 
+/** Länder, die den Artikel geführt haben und heute nicht mehr: [{ c, cc, am (zuletzt gesehen), e }], jüngste zuerst */
+export const frueherIn = (id) => (D.laender?.countries || []).filter((c) => D.verlauf?.fr?.[c.cc]?.[id]).map((c) => { const [am, v] = D.verlauf.fr[c.cc][id]; return { c, cc: c.cc, am, v, e: inEuro(c, v) }; }).sort((a, b) => b.am.localeCompare(a.am));
+/** IKEAs Seite des Artikels in einem Land; in Asien, Australien und Amerika gelten dort eigene Nummern */
+export const beiIkea = (id, cc) => (cc === "de" ? `https://www.ikea.com/de/de/p/-${id}/` : `https://www.ikea.com/${cc}/${D.laender?.countries.find((c) => c.cc === cc)?.lang || "en"}/p/-${D.verlauf?.lo?.[cc]?.[id] || id}/`);
+
 /** Art auf Deutsch: gelernt, aus Österreich oder der Schweiz, sonst IKEAs deutsche Kategorie; nur zur Not in der Landessprache */
 export const artIn = (x) => (!x ? "" : x[8] || (["at", "ch"].includes(x[3]) ? x[1] : "") || (x[9] || "").split(" › ").pop() || lateinisch(x[1]));
 
@@ -51,8 +56,7 @@ export const zwillingArtikel = (id) => { const g = D.artikel.get(D.laender?.sd?.
 const GERAET = /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i;
 /** Gleicher Name und gleicher Produktbereich gibt es in Deutschland: bei Technik fast immer nur anderer Stecker oder andere Spannung */
 export const hierVerwandt = (id) => { const x = D.laender?.x?.[id]; return !!x?.[7] && deutsch().bereich.has(`${nameK(x[0])}|${x[7]}`); };
-/** Elektrisches Küchengerät (Backofen, Mikrowelle …): fehlt bisher in „Elektro“ */
-export const geraet = (id) => kategorieZu(id) === "Kitchen & appliances" && GERAET.test(D.artikel.get(id)?.pa || D.laender?.x?.[id]?.[7] || "");
+export { geraet } from "./daten.js";
 export const KLASSEN = [["serie", "neue Serie"], ["einzel", "neues Einzelprodukt"], ["artikel", "neuer Artikel, Serie in DE"], ["farbe", "neue Farbe oder Größe"], ["ausfuehrung", "andere Ausführung, in DE erhältlich"]];
 export const RANG = Object.fromEntries(KLASSEN.map(([k], i) => [k, i]));
 /** Einordnung eines Artikels, den es unter dieser Nummer in Deutschland nicht gibt */
@@ -92,10 +96,10 @@ export const prozent = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v
 export const befristet = (a) => a.tag === "TIME_RESTRICTED_OFFER" || (!!a.vto && a.vto <= vor(-90));
 /** Was zu einer Nummer bekannt ist, egal ob in Deutschland oder nur anderswo */
 export function ware(no) {
-  const a = D.nummern.get(no) || null, L = D.laender, id = a ? a.id : L?.pos.has(no) ? no : `s${no}`, x = L?.x?.[id] || null, l = laenderVon(id), e = l.map((y) => y.e).filter((y) => y != null);
+  const a = D.nummern.get(no) || null, L = D.laender, V = D.verlauf, id = a ? a.id : L?.pos.has(no) || V?.x?.[no] ? no : `s${no}`, x = L?.x?.[id] || V?.x?.[id] || null, l = laenderVon(id), e = l.map((y) => y.e).filter((y) => y != null);
   const maerkte = inMaerkten(id), art = !a && L?.pos.has(id) ? klasse(id) : "";
   const stand = (a && !a.weg) || maerkte || art === "ausfuehrung" ? "de" : l.length ? "ausland" : "weg", fs = Object.values(L?.fs?.[id] || {});
-  return { no, id, a, x, laender: l, maerkte, klasse: art, stand, name: a?.name || lateinisch(x?.[0]) || "", art: a?.kind || artIn(x), bild: bildVon(a) || x?.[2] || "", kat: kategorieZu(id), technik: technikVon(id),
+  return { no, id, a, x, laender: l, frueher: frueherIn(id), maerkte, klasse: art, stand, name: a?.name || lateinisch(x?.[0]) || "", art: a?.kind || artIn(x), bild: bildVon(a) || x?.[2] || "", kat: kategorieZu(id), technik: technikVon(id),
     neu: (a?.neuAm && a.neuAm >= vor(30)) || fs.some((d) => d >= vor(30)) || !!L?.nw?.[id], preis: a && !a.weg ? a.price : e.length ? Math.min(...e) : a ? a.price : null, ab: !(a && !a.weg) && e.length > 1, euro: e };
 }
 /** Suchtext eines deutschen Artikels */

@@ -21,7 +21,7 @@ export const vorTagen = (n) => (n <= 0 ? "heute" : n === 1 ? "gestern" : `vor ${
 export const zeitpunkt = (ts) => (ts ? `${new Intl.DateTimeFormat("de-DE", { timeZone: "Europe/Berlin", day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" }).format(new Date(ts))} Uhr` : "–");
 
 // Dieselben Schlüssel wie die bisherige App: Anmeldung, Märkte und Einstellungen gelten in beiden.
-export const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v3.view", notes: "zc.notes", geo: "zc.geo" };
+export const LS = { key: "zc.k", pw: "zc.p", rules: "zc.rules", lastVisit: "zc.lastVisit", mine: "zc.mymarkets", workerUrl: "zc.w", view: "zc.v3.view", notes: "zc.notes", geo: "zc.geo", countries: "zc.mycountries" };
 export const lies = (k, d) => { try { const v = localStorage.getItem(k); return v === null ? d : JSON.parse(v); } catch { return d; } };
 export const merke = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* privater Modus */ } };
 

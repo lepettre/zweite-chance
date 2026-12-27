@@ -32,6 +32,7 @@ export async function schonAngemeldet() {
 
 /* ---------- Märkte ---------- */
 export const meine = () => lies(LS.mine, []);
+export const meineLaender = () => lies(LS.countries, []).filter((cc) => D.laender?.p[cc]);
 export const marktName = (id) => D.maerkte.get(id)?.name || id;
 export const standort = () => lies(LS.geo, null);
 export function entfernung(id) {
@@ -124,7 +125,7 @@ const ohneMass = (t) => String(t || "").split(",")[0].trim().toLowerCase();
 /** IKEAs weltweite Kategorie eines Artikels; "" = von IKEA nicht angegeben */
 export function kategorieZu(id) {
   const a = D.artikel.get(id), L = D.laender, i = L?.pos.get(id);
-  return a?.hfb || (i != null && L.h ? L.hl[L.h[i]] || "" : "") || L?.x?.[id]?.[6] || "";
+  return a?.hfb || (i != null && L.h ? L.hl[L.h[i]] || "" : "") || L?.x?.[id]?.[6] || D.verlauf?.x?.[id]?.[6] || "";
 }
 // Angebote ohne Kategorie: gleiche Nummer im Ausland, sonst Produktart oder Serie, wenn mindestens 90 % davon in EINER Kategorie liegen.
 export function kategorieLerner(liste, hole = (a) => kategorieZu(a.id)) {
@@ -152,12 +153,15 @@ function technik(text, kat, bereich) {
   if (/\bsmart|dirigera|zigbee/i.test(`${text} ${bereich}`)) f.push("Smart");
   return f.length || kat === LICHT ? ["Elektro", ...f] : f;
 }
+/** Kühlen, Kochen, Waschen: IKEA führt diese Geräte unter Küche, nicht unter Elektronik */
+const KUECHENGERAET = /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry)/;
+export const geraet = (id) => KUECHENGERAET.test(D.artikel.get(id)?.pa || D.laender?.x?.[id]?.[7] || D.verlauf?.x?.[id]?.[7] || "");
 const technikMerker = new Map();
 export function technikVon(id) {
   if (technikMerker.has(id)) return technikMerker.get(id);
-  const a = D.artikel.get(id), x = D.laender?.x?.[id];
-  const t = technik(a && !a.huelle ? `${a.name} ${a.kind} ${a.cat}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "", kategorieZu(id), a?.pa || x?.[7] || "");
-  technikMerker.set(id, t); return t;
+  const a = D.artikel.get(id), x = D.laender?.x?.[id] || D.verlauf?.x?.[id];
+  const t0 = technik(a && !a.huelle ? `${a.name} ${a.kind} ${a.cat}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "", kategorieZu(id), a?.pa || x?.[7] || "");
+  const t = !t0.length && geraet(id) ? ["Elektro"] : t0; technikMerker.set(id, t); return t;
 }
 
 // Angebote, die beim allerersten Abruf schon da waren, tragen denselben Zeitstempel und gelten nie als neu
@@ -203,6 +207,7 @@ export async function ladeAlles() {
   bilden = (o) => angebotBilden(o, basis, lernen);
   D.angebote = D.roh.filter((o) => o.status === "active").map(bilden);
   await regeln;
+  einzeln.delete("verlauf"); D.verlauf = null;
   D.fassung = (D.fassung || 0) + 1;                      // Merker anderer Module gelten nur für eine Fassung
 }
 /** Einmal je Datenstand berechnen, danach wiederverwenden */
@@ -217,6 +222,8 @@ const einzeln = new Map();
 const nurEinmal = (k, f) => { if (!einzeln.has(k)) einzeln.set(k, f().then((v) => { if (!v) einzeln.delete(k); return v; })); return einzeln.get(k); };
 /** Angaben der Produktseiten (Beschreibung, Maße, Fotos), nur für Artikelseiten */
 export const ladeDetails = () => nurEinmal("details", async () => { const d = await wennDa("k/details.bin"); if (!d) return null; const T = d.s; return new Map(d.r.map((r) => [r[0], Object.fromEntries(d.f.slice(1).map((f, i) => [f, T[r[i + 1]]]))])); });
+/** Zu- und Abgänge, frühere Preise und nicht mehr geführte Artikel aller Länder; nur für Time Machine, Suche und Artikelseiten */
+export const ladeVerlauf = () => (D.verlauf ? Promise.resolve(D.verlauf) : nurEinmal("verlauf", async () => { const d = await wennDa("k/verlauf.bin"); if (d) { D.verlauf = d; technikMerker.clear(); D.fassung++; } return d; }));
 /** Vollständiges Sortiment eines anderen Landes */
 export const ladeLand = (cc) => nurEinmal(`land-${cc}`, async () => { const d = await wennDa(`k/intl-${cc}.bin`); return d ? lesenSortiment(d) : null; });
 // true, wenn es seit dem letzten Laden einen neuen Stand gibt
