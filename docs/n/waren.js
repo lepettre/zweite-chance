@@ -38,6 +38,7 @@ const deutsch = einmal(() => {
 const serienImAusland = einmal(() => { const m = new Map(); for (const [id, x] of Object.entries(D.laender?.x || {})) if (id[0] !== "s") { const k = nameK(x[0]); m.set(k, (m.get(k) || 0) + 1); } return m; });
 /** Dasselbe Produkt gibt es in Deutschland unter anderer Nummer: gleicher Name, gleicher Produktbereich, gleiche Art */
 export function zwilling(id) {
+  if (D.laender?.sd?.[id]) return true;                  // IKEA selbst führt ihn als Farbe oder Größe eines deutschen Artikels
   const x = D.laender?.x?.[id], n = nameK(x?.[0]), De = deutsch(); if (!n) return false;
   if (!De.mitBereich) return De.namen.has(n);
   if (!x[7]) return false;
@@ -46,7 +47,7 @@ export function zwilling(id) {
   const L = D.laender, i = L.pos.get(id);
   return i != null && (L.p.at?.[i] != null || L.p.ch?.[i] != null) && De.bereich.has(`${n}|${x[7]}`);
 }
-export const zwillingArtikel = (id) => { const x = D.laender?.x?.[id]; return x?.[7] ? deutsch().genau.get(`${nameK(x[0])}|${x[7]}|${artK(x[8] || x[1])}`) || null : null; };
+export const zwillingArtikel = (id) => { const g = D.artikel.get(D.laender?.sd?.[id]); if (inDe(g)) return g; const x = D.laender?.x?.[id]; return x?.[7] ? deutsch().genau.get(`${nameK(x[0])}|${x[7]}|${artK(x[8] || x[1])}`) || null : null; };
 const GERAET = /appliance|oven|hob|refrigerat|freez|dishwash|extractor|microwave|power|charg|sound/i;
 /** Gleicher Name und gleicher Produktbereich gibt es in Deutschland: bei Technik fast immer nur anderer Stecker oder andere Spannung */
 export const hierVerwandt = (id) => { const x = D.laender?.x?.[id]; return !!x?.[7] && deutsch().bereich.has(`${nameK(x[0])}|${x[7]}`); };

@@ -10,7 +10,7 @@ import * as analyse from "./analyse.js";
 import * as fuerdich from "./fuerdich.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.92";
+export const VERSION = "2.93";
 const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 

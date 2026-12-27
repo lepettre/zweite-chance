@@ -74,12 +74,13 @@ def revive(db: dict, day: str, fetch=live_price, workers: int = 3) -> list[str]:
     return sorted(found)
 
 
-def check_rest(db: dict, day: str, fetch=live_price, n: int = REST_DAY, workers: int = 3, limit: int = GONE_MAX) -> dict:
+def check_rest(db: dict, day: str, fetch=live_price, n: int = REST_DAY, workers: int = 3, limit: int = GONE_MAX, pages=None) -> dict:
     """Artikel ohne Kategorie stehen nie in den Listen und fielen deshalb nie auf, wenn IKEA sie streicht. Reihum prüfen:
     zuerst die, die zuletzt fehlten, dann die am längsten ungeprüften (Feld chk). Ausgelistet wird erst, wenn ein Artikel an
-    GONE_AFTER verschiedenen Tagen fehlt, und nie mehr als limit auf einmal (limit < 0: von Hand freigegeben)."""
+    GONE_AFTER verschiedenen Tagen fehlt, und nie mehr als limit auf einmal (limit < 0: von Hand freigegeben).
+    pages = IKEAs Seitenverzeichnis: Was dort nicht mehr steht, kommt täglich zuerst dran (es ist meist wirklich weg)."""
     todo = [i for i, o in db.items() if o["status"] == "active" and not o.get("cat") and (o.get("chk") or "") < day]
-    todo.sort(key=lambda i: (0 if db[i].get("missing") else 1, db[i].get("chk") or "", hashlib.md5(i.encode()).hexdigest()))   # gemischt, sonst fallen ganze Serien auf einen Tag
+    todo.sort(key=lambda i: (0 if db[i].get("missing") else 1 if pages and i not in pages else 2, db[i].get("chk") or "", hashlib.md5(i.encode()).hexdigest()))   # gemischt, sonst fallen ganze Serien auf einen Tag
     found, stop = {}, threading.Event()
 
     def one(i: str) -> None:
@@ -96,7 +97,9 @@ def check_rest(db: dict, day: str, fetch=live_price, n: int = REST_DAY, workers:
     with ThreadPoolExecutor(max_workers=workers) as ex:
         list(ex.map(one, todo[:n]))
     gone = sorted(i for i, p in found.items() if p is None and (db[i].get("missing") or 0) + 1 >= model.GONE_AFTER)
-    stopped = gone if 0 <= limit < len(gone) else []
+    # Bremse nur für Fälle mit Widerspruch: Suche, Produktseite UND Seitenverzeichnis kennen den Artikel nicht mehr -> kein Zweifel
+    doubt = [i for i in gone if not pages or i in pages]
+    stopped = doubt if 0 <= limit < len(doubt) else []
     prices = 0
     for i, p in sorted(found.items()):
         o = db[i]
@@ -114,7 +117,7 @@ def check_rest(db: dict, day: str, fetch=live_price, n: int = REST_DAY, workers:
             o.setdefault("ph", []).append([day, p])
             o["price"] = p
             prices += 1
-    return {"n": len(found), "miss": sorted(i for i, p in found.items() if p is None), "gone": [] if stopped else gone,
+    return {"n": len(found), "miss": sorted(i for i, p in found.items() if p is None), "gone": [i for i in gone if i not in set(stopped)],
             "prices": prices, "stopped": stopped}
 
 

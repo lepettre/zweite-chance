@@ -178,7 +178,14 @@ def main(argv=None) -> int:
     if revived:
         stats["back"] += len(revived)
         print(f"[katalog] {len(revived)} ausgelistete Artikel gibt es bei IKEA noch: wieder aktiv")
-    rest = {} if blocked or a.limit else pruef.check_rest(db, day, workers=a.workers, limit=-1 if a.viele_auslisten else pruef.GONE_MAX)
+    pages = None
+    if not blocked and not a.limit:
+        try:
+            pages = sitemap_ids()
+            pages = pages if len(pages) >= SITEMAP_MIN else None
+        except Exception as ex:
+            print(f"[katalog] Seitenverzeichnis nicht lesbar ({ex}): Reihenfolge ohne Vorrang")
+    rest = {} if blocked or a.limit else pruef.check_rest(db, day, workers=a.workers, pages=pages, limit=-1 if a.viele_auslisten else pruef.GONE_MAX)
     if rest:
         stats["gone"] += len(rest["gone"])
         stats["price_change"] += rest["prices"]

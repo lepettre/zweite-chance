@@ -110,6 +110,10 @@ class TestPruefFotos(unittest.TestCase):
         lauf("2026-12-27", "a", n=2); self.assertEqual((seen[0], len(seen)), ("a", 2), "fehlende zuerst"); self.assertEqual(db["a"]["status"], "active")
         self.assertEqual(lauf("2026-12-28", "a", n=1, limit=0)["stopped"], ["a"], "Bremse"); self.assertEqual(db["a"]["status"], "active")
         self.assertEqual(lauf("2026-12-29", "a", n=1)["gone"], ["a"]); self.assertEqual(db["a"]["log"], [["2026-12-29", "gone"]])
+        db["e"] = {**db["b"], "id": "e", "missing": 0, "chk": "2026-12-29"}                          # nicht im Seitenverzeichnis: zuerst, ohne Bremse
+        lauf("2026-12-29", n=0); seen.clear()
+        for t in ("2026-12-30", "2026-12-31", "2027-01-01"): r = lauf(t, "e", n=1, limit=0, pages={"b", "c", "d"}); self.assertEqual(seen, ["e"])
+        self.assertEqual((r["gone"], r["stopped"]), (["e"], [])); del db["e"]
         self.assertNotIn("chk", db["z"]); self.assertEqual(len(db), 5)
         def fehler(i): raise RuntimeError("Netz")
         self.assertEqual(self.pruef.check_rest(db, "2026-12-30", fetch=fehler)["n"], 0); self.assertEqual(db["b"]["missing"], 0)

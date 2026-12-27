@@ -31,6 +31,8 @@ COUNTRIES = [
     ("nz", "en"), ("cl", "es"), ("co", "es"),
 ]
 ECB = "https://www.ecb.europa.eu/stats/eurofxref/eurofxref-daily.xml"
+FILL = 900            # höchstens so viele Einzelabfragen je Land und Lauf für Artikel, die in keiner Liste stehen
+PAGES_MIN = 3000      # weniger Artikel im Seitenverzeichnis -> Lesefehler, nicht verwenden
 DUE_DAYS = 0.8        # ein Land ist fällig, wenn seine letzte Messung älter als ~19 Stunden ist (zwei Läufe am Tag -> je Land täglich)
 
 
@@ -47,6 +49,30 @@ def category_ids(cc: str, lang: str) -> list[str]:
         ids += re.findall(rf"/{cc}/{lang}/cat/[^<]*?-([0-9a-z]+)/</loc>", text)
         api.pause()
     return sorted(set(ids))
+
+
+def page_ids(cc: str, lang: str) -> set[str]:
+    """Alle Produktseiten des Landes laut IKEAs Seitenverzeichnis (örtliche Nummern, Sets mit s)."""
+    index = api.get(f"{api.BASE}/sitemaps/sitemap.xml").decode("utf-8", "replace")
+    maps = sorted(set(re.findall(rf"<loc>(https://www\.ikea\.com/sitemaps/prod-{lang}-{cc.upper()}_\d+\.xml)</loc>", index)))
+    out: set[str] = set()
+    for m in maps:
+        out |= set(re.findall(rf"/{cc}/{lang}/p/[^<]*?-(s?\d{{8}})/?</loc>", api.get(m, timeout=120).decode("utf-8", "replace")))
+        api.pause()
+    return out
+
+
+def fetch_number(cc: str, lang: str, local: str) -> list[dict]:
+    """IKEAs Suche nach einer Nummer: der Treffer samt allen Farben und Größen, leer = die Suche kennt sie nicht."""
+    d = api.get_json(f"https://sik.search.blue.cdtapps.com/{cc}/{lang}/search-result-page?types=PRODUCT&size=5&q={local.lstrip('s')}", retries=1, timeout=30)
+    main = ((d.get("searchResultPage") or {}).get("products") or {}).get("main")
+    if not isinstance(main, dict) or not isinstance(main.get("items"), list):
+        raise RuntimeError("Suche: unerwartete Antwort")
+    for it in main["items"]:
+        got = with_variants(it.get("product") or {}, cc, lang)
+        if any(local_id(x) == local for x in got):
+            return got
+    return []
 
 
 def fetch_category(cc: str, lang: str, key: str) -> dict:
@@ -69,6 +95,75 @@ def parse(it: dict, cc: str, lang: str) -> dict | None:
     return r
 
 
+def local_id(r: dict) -> str:
+    """Örtliche Nummer: IKEAs Adresse endet darauf"""
+    m = re.search(r"-(s?\d{8})/?$", r.get("slug") or "")
+    return m.group(1) if m else r.get("_lid") or r.get("id") or ""
+
+
+def with_variants(it: dict, cc: str, lang: str) -> list[dict]:
+    """IKEAs Listen zeigen je Produkt nur EINE Farbe oder Größe; die übrigen stehen vollständig (Preis, Bild, Adresse) unter
+    gprDescription.variants. Kategorie und Bereich nennt IKEA nur beim gezeigten Artikel, sie gelten für das ganze Produkt."""
+    first = parse(it, cc, lang) if it else None
+    if not first:
+        return []
+    vs = (it.get("gprDescription") or {}).get("variants") or []
+    # weltweite Nummern: In Asien, Australien und Amerika weichen die örtlichen ab, sonst fände der Vergleich die Geschwister nicht
+    ids = [model.item_id(str(v.get("itemNoGlobal") or str(v.get("id") or "").lstrip("s")), v.get("itemType", "ART")) for v in [it, *vs]]
+    first["vars"] = ",".join(i for i in ids[1:] if i)
+    out = [first]
+    for n, v in enumerate(vs, 1):
+        r = parse({**v, "categoryPath": it.get("categoryPath"), "businessStructure": it.get("businessStructure"),
+                   "colors": v.get("colors") or ([{"name": v["validDesignText"]}] if v.get("validDesignText") else []),
+                   "gprDescription": {"numberOfVariants": len(vs), "variants": [{"id": i} for k, i in enumerate(ids) if i and k != n]}}, cc, lang)
+        if r:
+            out.append(r)
+    return out
+
+
+def fill_rest(cc: str, lang: str, db: dict, items: list[dict], day: str, limit: int = FILL, workers: int = 3, budget_s: float = 1e9) -> tuple[list[dict], int]:
+    """Artikel mit Produktseite, die in keiner Liste stehen (auch nicht als Variante). Bekannte gelten durch ihre Seite als vorhanden;
+    unbekannte, zuletzt fehlende und am längsten nicht geprüfte werden einzeln nachgeschlagen (höchstens limit je Lauf).
+    Rückgabe: (weitere Artikel, noch nicht nachgeschlagene unbekannte)."""
+    pages = {i for i in page_ids(cc, lang) if i[0] != "s"}
+    if len(pages) < PAGES_MIN:
+        raise RuntimeError(f"Seitenverzeichnis unvollständig ({len(pages)} Artikel)")
+    seen = {local_id(r) for r in items}
+    known = {local_id(o): o for o in db.values() if o["status"] != "moved"}
+    rest = sorted(pages - seen)
+    due = [i for i in rest if i not in known or known[i]["status"] != "active" or known[i].get("missing")]
+    old = sorted((i for i in rest if i not in due), key=lambda i: (known[i].get("chk") or "", i))
+    ask = (due + old[: max(50, limit // 6)])[:limit]
+    out: dict[str, dict] = {}
+    asked, failed, stop, lock, t0 = set(), set(), threading.Event(), threading.Lock(), time.time()
+
+    def one(i: str) -> None:
+        if stop.is_set() or i in out or time.time() - t0 > budget_s:
+            return
+        try:
+            got = fetch_number(cc, lang, i)
+        except api.Blocked:
+            stop.set()
+            return
+        except Exception:
+            with lock:
+                failed.add(i)
+            return
+        with lock:
+            asked.add(i)
+            for r in got:
+                if local_id(r) not in seen:
+                    out.setdefault(local_id(r), {**r, "chk": day})
+        api.pause()
+
+    with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
+        list(ex.map(one, ask))
+    open_ = sum(1 for i in due if i not in known and i not in out and i not in asked)
+    keep = [i for i in rest if i in known and i not in out and i not in asked and known[i]["status"] == "active" and not (known[i].get("missing") and i not in failed)]
+    fields = [k for k in model.STR + model.NUM if k not in ("first_seen", "last_seen", "status", "ph", "log", "missing")]
+    return list(out.values()) + [{k: known[i].get(k) for k in fields} for i in keep], open_
+
+
 def migrate_ids(db: dict, items: list[dict], day: str) -> int:
     """Einträge, die bisher unter der örtlichen Nummer stehen, samt Preisverlauf unter die weltweite Nummer übernehmen.
     Der alte Eintrag bleibt erhalten und verweist im Protokoll auf den neuen."""
@@ -86,16 +181,17 @@ def migrate_ids(db: dict, items: list[dict], day: str) -> int:
 
 def measure_country(cc: str, lang: str, workers: int = 3, budget_s: float = 1e9) -> tuple[list[dict], int, bool]:
     keys = category_ids(cc, lang)
-    items, failed, blocked, lock, t0 = [], [0], threading.Event(), threading.Lock(), time.time()
+    items, others, failed, blocked, lock, t0 = [], [], [0], threading.Event(), threading.Lock(), time.time()
 
     def one(key: str) -> None:
         if blocked.is_set() or time.time() - t0 > budget_s:
             return
         try:
             page = fetch_category(cc, lang, key)
-            got = [x for x in (parse(i, cc, lang) for i in page.get("productWindow") or []) if x]
+            got = [g for g in (with_variants(i, cc, lang) for i in page.get("productWindow") or []) if g]
             with lock:
-                items.extend(got)
+                items.extend(g[0] for g in got)
+                others.extend(r for g in got for r in g[1:])
         except api.Blocked:
             blocked.set()
         except FileNotFoundError:
@@ -108,7 +204,7 @@ def measure_country(cc: str, lang: str, workers: int = 3, budget_s: float = 1e9)
     with ThreadPoolExecutor(max_workers=max(1, workers)) as ex:
         list(ex.map(one, keys))
     complete = not blocked.is_set() and failed[0] <= max(3, len(keys) // 50) and time.time() - t0 <= budget_s
-    return items, len(keys), complete
+    return items + others, len(keys), complete        # eigene Listeneinträge zuerst: sie sind am vollständigsten
 
 
 def ecb_rates() -> dict[str, float]:
@@ -174,6 +270,35 @@ def worldbank(ccs: list[str], old: dict) -> dict:
                     out[cc][key + "_y"] = str(r.get("date") or "")
         except Exception as ex:
             print(f"[laender] Weltbank {ind} nicht abrufbar ({ex}) - nutze die letzten bekannten Werte.")
+    return out
+
+
+def caught_up(o: dict) -> bool:
+    """Beim Umstieg auf die vollständige Erfassung nachgeholt: gab es schon, war nur nicht erfasst"""
+    return any(m == "nachgeholt" for _, m in (o.get("log") or []))
+
+
+def siblings_de(dbs: dict, de_db: dict, foreign) -> dict[str, str]:
+    """Artikel, die es hier nicht gibt, deren Produkt aber schon: IKEA führt sie in irgendeinem Land als Farbe oder Größe eines
+    Artikels, den es in Deutschland gibt. {Artikel: deutscher Artikel}"""
+    out: dict[str, str] = {}
+    here = {i for i, o in de_db.items() if o.get("status") == "active"}
+    for db in dbs.values():
+        world = {}
+        for i, o in db.items():
+            if o["status"] != "moved":
+                world[local_id(o)] = i
+        for i, o in db.items():
+            if o["status"] == "moved" or not o.get("vars"):
+                continue
+            # Nummer im Land unbekannt: nur bei gleichem Namen auch die deutsche nehmen (örtliche Nummern könnten zufällig gleich sein)
+            group = [i] + [v if v in db and db[v]["status"] != "moved" else world.get(v) or (v if v in here and de_db[v].get("name") == o.get("name") else "")
+                           for v in o["vars"].split(",")]
+            de = next((g for g in sorted(group) if g in here), None)
+            if de:
+                for g in group:
+                    if g in foreign and g not in here:
+                        out.setdefault(g, de)
     return out
 
 
@@ -264,7 +389,7 @@ def build_matrix(index: dict, de_db: dict) -> dict:
         for i, o in db.items():
             if o["status"] != "active":
                 continue
-            if (o.get("first_seen") or "") > first_day:
+            if (o.get("first_seen") or "") > first_day and not caught_up(o):
                 fs.setdefault(i, {})[c] = o["first_seen"]
             if not o.get("online"):
                 pre.setdefault(i, []).append(c)              # gelistet, aber online (noch) nicht bestellbar
@@ -274,19 +399,66 @@ def build_matrix(index: dict, de_db: dict) -> dict:
         first_day = min((o.get("first_seen") or "9999") for o in db.values()) if db else "9999"
         moved = [d for o in db.values() if o["status"] == "moved" for d, msg in (o.get("log") or []) if str(msg).startswith("weiter unter")]
         first_day = max([first_day] + moved)
-        old.update(i for i, o in db.items() if (o.get("first_seen") or "") <= first_day)
+        old.update(i for i, o in db.items() if (o.get("first_seen") or "") <= first_day or caught_up(o))
     de_base = (store.read_bin("meta.bin", {}) or {}).get("baseline_until") or "9999"
     old.update(i for i, o in de_db.items() if o.get("status") != "stub" and (o.get("first_seen") or "") <= de_base)
     fs = {i: m for i, m in fs.items() if i not in old}
     return {"updated": now(), "countries": [{"cc": c, **index["countries"][c]} for c in countries], "rates": index.get("rates", {}),
-            "ids": ids, "p": prices, "x": foreign, "nw": nw, "fs": fs, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
+            "ids": ids, "p": prices, "x": foreign, "sd": siblings_de(dbs, de_db, foreign), "nw": nw, "fs": fs, "pre": pre, "hl": hl, "h": h, "wb": index.get("wb", {})}
+
+
+def build_history(index: dict, de_db: dict) -> dict:
+    """Weltweiter Verlauf für die Time Machine, klein genug für die App.
+    ev: je Land [Tag-Nr., Artikel, Art, Preis vorher, Preis nachher]; Art 0 neu, 1 weg, 2 wieder da, 3 Preis.
+    fr: je Land {Artikel: [zuletzt gesehen, letzter Preis]} für dort nicht mehr geführte Artikel.
+    x:  Angaben zu Artikeln, die es heute nirgends mehr gibt und in Deutschland nie gab.
+    lo: je Land {Artikel: örtliche Nummer}, wo sie von der weltweiten abweicht (für den Link dorthin).
+    Zu- und Abgänge zählen erst nach dem Tag der vollständigen Erfassung (full); davor fehlte ein Teil der Farben und Größen."""
+    days, dn, ev, fr, lo, x, last = [], {}, {}, {}, {}, {}, {}
+    active: set[str] = set()
+
+    def day(d: str) -> int:
+        if d not in dn:
+            dn[d] = len(days)
+            days.append(d)
+        return dn[d]
+
+    for c, _ in COUNTRIES:
+        info = index.get("countries", {}).get(c)
+        if not info:
+            continue
+        full, rows, gone, local = info.get("full") or "9999", [], {}, {}
+        for i, o in model.unpack(store.read_bin(f"intl-{c}.bin")).items():
+            if o["status"] not in ("active", "gone"):
+                continue
+            if o["status"] == "active":
+                active.add(i)
+            if local_id(o) != i:
+                local[i] = local_id(o)
+            if (o.get("first_seen") or "") > full:
+                rows.append([day(o["first_seen"]), i, 0, None, o["ph"][0][1]])
+            for (_, a), (d, b) in zip(o["ph"], o["ph"][1:]):
+                if a != b:
+                    rows.append([day(d), i, 3, a, b])
+            for d, msg in o.get("log") or []:
+                if msg in ("gone", "back") and d > full:
+                    rows.append([day(d), i, 1 if msg == "gone" else 2, o["price"], o["price"]])
+            if o["status"] == "gone" and full != "9999":
+                gone[i] = [o.get("last_seen", ""), o["price"]]
+                if o.get("last_seen", "") >= last.get(i, ("",))[0]:
+                    last[i] = (o.get("last_seen", ""), [o.get("name", ""), o.get("kind", ""), o.get("img", ""), c, o.get("slug", ""), o.get("cat", ""), o.get("hfb", ""), o.get("pa", ""), "", ""])
+        ev[c], fr[c], lo[c] = sorted(rows, key=lambda r: (days[r[0]], r[1])), gone, local
+    for i, (_, v) in last.items():
+        if i not in active and (i not in de_db or de_db[i].get("status") == "stub"):
+            x[i] = v
+    return {"updated": now(), "days": days, "ev": ev, "fr": fr, "x": x, "lo": lo}
 
 
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser()
     ap.add_argument("--only", default="", help="Laenderkuerzel, kommagetrennt")
     ap.add_argument("--budget-min", type=int, default=100)
-    ap.add_argument("--workers", type=int, default=3)
+    ap.add_argument("--workers", type=int, default=4)
     a = ap.parse_args(argv)
     t0 = time.time()
     index = store.read_bin("intl-index.bin", {}) or {}
@@ -324,17 +496,31 @@ def main(argv=None) -> int:
         moved = migrate_ids(db, items, now()[:10])
         if moved:
             print(f"[laender] {cc}: {moved} Einträge auf IKEAs weltweite Artikelnummer übernommen")
-        stats = model.merge(db, items, now()[:10], complete)
+        day, info, open_ = now()[:10], index["countries"].get(cc, {}), -1
+        try:
+            more, open_ = fill_rest(cc, lang, db, items, day, workers=a.workers, budget_s=min(900, left - 60))
+            items = items + more
+        except Exception as ex:                          # ohne Seitenverzeichnis zählt nichts als fehlend
+            complete = False
+            print(f"[laender] {cc}: Artikel außerhalb der Listen nicht geprüft: {ex}")
+        full = info.get("full") or (day if complete and open_ == 0 else "")
+        fresh = {r["id"] for r in items if r["id"] not in db}
+        stats = model.merge(db, items, day, complete)
+        if not info.get("full"):                         # Startbestand der vollständigen Erfassung: nachgeholt, nicht neu
+            for i in fresh:
+                db[i]["log"].append([day, "nachgeholt"])
         if len(db) < before:
             raise SystemExit(f"Abbruch: {cc} wuerde schrumpfen")
         store.write_bin(f"intl-{cc}.bin", model.pack(db))
         cur = next((i["cur"] for i in items if i.get("cur")), "")
-        index["countries"][cc] = {"lang": lang, "cur": cur, "updated": now(), "categories": n_keys, "complete": int(complete),
+        index["countries"][cc] = {"lang": lang, "cur": cur, "updated": now(), "categories": n_keys, "complete": int(complete), "full": full, "open": open_,
                                   "active": sum(1 for o in db.values() if o["status"] == "active"), **stats}
         done.append(cc)
         print(f"[laender] {cc}: {index['countries'][cc]['active']} Artikel ({cur}), {stats}")
     store.write_bin("intl-index.bin", index)
-    store.write_bin("intl.bin", build_matrix(index, store.load_db()))
+    de_db = store.load_db()
+    store.write_bin("intl.bin", build_matrix(index, de_db))
+    store.write_bin("verlauf.bin", build_history(index, de_db))
     print(f"[laender] fertig: {', '.join(done) or 'nichts faellig'} in {round(time.time() - t0)} s")
     return 0
 

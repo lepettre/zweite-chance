@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.92";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.93";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -881,7 +881,7 @@
   const headKey = (k) => kindKey(k).split(" ")[0] || "";
   // dasselbe Produkt in Deutschland unter anderer Artikelnummer (Farbe, Größe, Länder-Ausführung): gleicher Name, gleicher IKEA-Produktbereich
   // und gleiche Art. Die Art ist nur vergleichbar, wenn sie aus Österreich oder der Schweiz (deutsch) stammt; sonst zählt es nicht als dasselbe.
-  const twinDe = (id) => { const x = S.intl?.x?.[id]; if (!x) return false; const D = deProd(), nk = nameKey(x[0]); if (!nk) return false;
+  const twinDe = (id) => { if (S.intl?.sd?.[id]) return true; const x = S.intl?.x?.[id]; if (!x) return false; const D = deProd(), nk = nameKey(x[0]); if (!nk) return false;
     if (!D.hasPa) return D.deNames.has(nk);                       // ältere Länderdaten ohne Produktbereich: nur nach Name
     if (!x[7]) return false;
     if (x[8]) return D.dePKK.has(nk + "|" + x[7] + "|" + headKey(x[8]));          // Art auf Deutsch, gelernt aus gemeinsamen Artikelnummern
