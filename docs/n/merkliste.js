@@ -114,7 +114,7 @@ function nachrichtenTeile() {
 }
 function nachricht(x) {
   const o = x.os.find((y) => y.aktiv) || x.os[0], n = x.os.filter((y) => y.aktiv).length, orte = [...new Set(x.os.map((y) => marktName(y.markt)))], wort = suchwortZu(x.fuer), weg = x.os.map((y) => y.bis).filter(Boolean).sort().pop();
-  return { ziel: !o ? "" : x.os.length > 1 && o.a ? zuArtikel(o.a.id) : zuAngebot(o.id), bild: o?.bild || "", name: o?.name || x.name, art: o?.art || "", preis: x.preis, ab: x.ab, no: o?.no || "", neu: x.ts > seit && !x.fehlte,
+  return { ziel: !o ? "" : x.os.length > 1 && o.a ? zuArtikel(o.a.id) : zuAngebot(o.id), bild: o?.bild || "", name: o?.name || x.name, art: o?.art || "", preis: x.preis, ab: x.ab, no: o?.no || "", zeichen: "ware", neu: x.ts > seit && !x.fehlte,
     fakten: [x.was ? `<b>${esc(x.was)}</b>` : "", !o ? "" : n ? `noch da${x.os.length > 1 ? `: ${n} von ${x.os.length}` : ""}` : `weg seit ${datum(weg)}`, esc(orte.slice(0, 3).join(", ")) + (orte.length > 3 ? ` und ${orte.length - 3} weitere` : ""), x.fuer ? `für „${esc(x.fuer)}“${wort ? `, Suchwort „${esc(wort)}“` : ""}` : ""].filter(Boolean).join(" · ") };
 }
 

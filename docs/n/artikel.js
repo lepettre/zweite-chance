@@ -6,7 +6,7 @@ import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, b
 import { meldet } from "./auftraege.js";
 import { warenKarte, inLaendern, spanne } from "./karten.js";
 import { punktreihe, verlaufsbild } from "./bilder.js";
-import { herz, liste, leer, hinweis, zwischentitel } from "./bausteine.js";
+import { herz, liste, leer, hinweis, zwischentitel, marken } from "./bausteine.js";
 import { weltweit } from "./filter.js";
 
 export let titel = "Artikel";
@@ -59,7 +59,7 @@ function fotos() {
 /* ---------- Name, Preis, Stand ---------- */
 function stand() {
   const { a, x } = w, z1 = !a && x ? zwillingArtikel(w.id) : null, hin = z1 ? ` <a href="#/artikel?id=${encodeURIComponent(z1.id)}">${esc(z1.name)} in Deutschland ansehen</a>` : "";
-  if (a && !a.weg) return a.last ? "Läuft in Deutschland aus." : "";
+  if (a && !a.weg) return "";
   const wo = w.maerkte ? `In Deutschland nur im Markt: in ${anzahl(w.maerkte, "Markt", "Märkten")} im Sortiment.` : "";
   if (wo) return wo;
   if (w.klasse === "hier") return `Diese Nummer hat eine <a href="https://www.ikea.com/de/de/p/-${esc(w.id)}/" target="_blank" rel="noopener">Produktseite bei IKEA Deutschland</a>. Preis und Details folgen mit der nächsten Erfassung.`;
@@ -78,7 +78,7 @@ function haupt() {
   const kosten = o ? `<p class="betrag">${preis(o.preis)}</p><p>${o.vorher > o.preis ? `regulär ${euro(o.vorher)}` : ""}${o.rabatt ? ` <b class="gut">−${o.rabatt} %</b>` : ""}${a && !a.weg && Math.abs(a.price - (o.vorher || 0)) > 0.01 ? ` · heute im Sortiment ${euro(a.price)}` : ""}</p>`
     : `<p class="betrag">${w.ab ? "<small>ab</small> " : ""}${preis(w.preis)}</p>${a && !a.weg ? `<p>${a.prev ? `<b class="gut">reduziert</b>, vorher ${euro(a.prev)}${a.vto ? `, gilt bis ${datum(a.vto)}${befristet(a) ? "" : " (dauerhafte Senkung)"}` : ""}` : c?.von ? `${c.auf < c.von ? `<b class="gut">gesenkt</b>` : `<b class="teurer">erhöht</b>`} am ${datum(c.am)}, vorher ${euro(c.von)}` : `<span class="still">seit ${datum(D.ersterTag)} unverändert</span>`}</p>` : w.euro.length > 1 ? `<p class="still">${spanne(w.euro)}, umgerechnet nach EZB-Kurs</p>` : ""}`;
   const s = stand(), art = o && !a ? o.art : w.art;
-  return `<h1>${esc(titel)}</h1><p class="unter">${esc([klartext(art), a?.col, a?.measure].filter(Boolean).join(", "))}</p>${kosten}
+  return `<h1>${esc(titel)}</h1><p class="unter">${esc([klartext(art), a?.col, a?.measure].filter(Boolean).join(", "))}</p>${marken(a, !o)}${kosten}
     <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? "Telegram meldet Angebote" : "Bei Angebot per Telegram melden"}</button></p>${s ? hinweis(s) : ""}
     ${o ? angebot() : ""}
     ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Variante", "Varianten")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}

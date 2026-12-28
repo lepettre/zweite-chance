@@ -32,7 +32,7 @@ export function produkte(treffer, sort) {
 }
 function karte({ os, o }) {
   const eigene = meine(), orte = [...new Set(os.map((x) => x.markt))].sort((x, y) => eigene.includes(y) - eigene.includes(x)), mehrere = new Set(os.map((x) => x.no)).size > 1;
-  return { ziel: os.length === 1 ? zuAngebot(o.id) : mehrere && o.a ? zuArtikel(o.a.id) : zuNummer(o.no), bild: o.bild, name: o.name, art: o.art, preis: o.preis, ab: os.some((x) => x.preis !== o.preis), vorher: o.vorher, rabatt: o.rabatt, no: o.no, neu: os.some((x) => x.neuFuerMich),
+  return { ziel: os.length === 1 ? zuAngebot(o.id) : mehrere && o.a ? zuArtikel(o.a.id) : zuNummer(o.no), bild: o.bild, name: o.name, art: o.art, preis: o.preis, ab: os.some((x) => x.preis !== o.preis), vorher: o.vorher, rabatt: o.rabatt, no: o.no, zeichen: "ware", neu: os.some((x) => x.neuFuerMich),
     fakten: `${os.length > 1 ? `<b>${os.length} Angebote</b> · ` : ""}${esc(orte.slice(0, 2).map(marktName).join(", "))}${orte.length > 2 ? ` und ${orte.length - 2} weitere` : ""}`,
     kurz: os.length > 1 ? `<b>${os.length} Angebote</b>${orte.length > 1 ? ` in ${orte.length} Märkten` : ""}` : esc(marktName(o.markt)),
     dazu: os.length === 1 ? [o.zustand, o.alter === null ? "" : vorTagen(o.alter)].filter(Boolean).join(" · ") : "" };

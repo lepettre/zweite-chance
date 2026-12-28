@@ -111,6 +111,15 @@ export const bildVon = (a) => (a?.img ? `https://www.ikea.com/de/de/images/produ
 export const veraendert = (a) => { const c = letzteAenderung(a); return c && c.von ? Math.round((c.auf / c.von - 1) * 100) : 0; };
 export const prozent = (v) => `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v)} %`;
 export const befristet = (a) => a.tag === "TIME_RESTRICTED_OFFER" || (!!a.vto && a.vto <= vor(-90));
+/** IKEAs eigene Kennzeichen. Die Preis-Kennzeichen gelten nur zum Sortimentspreis, nie neben einem Angebots-, Tages- oder Auslandspreis. */
+const KENNZEICHEN = { NEW_PRODUCT: ["Neu bei IKEA"], NEW_LOWER_PRICE: ["Neuer niedrigerer Preis", true], FAMILY_PRICE: ["Family-Preis", true], TIME_RESTRICTED_OFFER: ["Befristetes Angebot", true], LOWER_CURRENT_REGULAR_PRICE_IN_STORE: ["Im Markt günstiger", true], DISCONTINUED_PRODUCT: ["Läuft aus"] };
+export function kennzeichen(a, mitPreis = true) {
+  if (!a || a.weg) return [];
+  const [text, preis] = KENNZEICHEN[a.tag] || [], l = text && (mitPreis || !preis) ? [text] : [];
+  if (a.last) return [...l.filter((t) => t !== "Läuft aus"), "Letzte Chance"];
+  return l;
+}
+
 /** Was zu einer Nummer bekannt ist, egal ob in Deutschland oder nur anderswo */
 export function ware(no) {
   const a = D.nummern.get(no) || null, L = D.laender, V = D.verlauf, id = a ? a.id : L?.pos.has(no) || V?.x?.[no] ? no : `s${no}`, x = L?.x?.[id] || V?.x?.[id] || null, l = laenderVon(id), e = l.map((y) => y.e).filter((y) => y != null);

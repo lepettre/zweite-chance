@@ -2,6 +2,8 @@
 //   reihe()   Auswahl zum Antippen, immer mit Trefferzahl      reiter()  Sortierung und Darstellung
 //   liste()   Produkte als Kacheln oder Zeilen                 hinweis() Meldung auf der Seite
 import { klartext } from "./worte.js";
+import { D } from "./daten.js";
+import { kennzeichen } from "./waren.js";
 import { $, LS, esc, zahl, euro, preis, lies, merke } from "./basis.js";
 
 const HERZ = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 20.3S3 14.8 3 9.2C3 6.4 5.1 4.5 7.6 4.5c1.9 0 3.5 1.1 4.4 2.7.9-1.6 2.5-2.7 4.4-2.7 2.5 0 4.6 1.9 4.6 4.7 0 5.6-9 11.1-9 11.1z"/></svg>';
@@ -54,10 +56,13 @@ export const herz = (no, name, an) => (no ? `<button class="herz" data-tu="herz"
 /** Produkt p = { ziel, bild, name, art, preis, ab, vorher, rabatt, fakten (HTML), kurz (HTML), no, neu }; eine Kachel zeigt genau eine Zeile dazu: kurz, sonst den ersten Teil von fakten */
 const kosten = (p) => `${p.ab ? "<small>ab</small> " : ""}${preis(p.preis)}`;
 const nachlass = (p) => `${p.vorher > p.preis ? `<s>${euro(p.vorher)}</s>` : ""}${p.rabatt ? ` <b class="gut">−${p.rabatt} %</b>` : ""}`;
+/** p.zeichen: "" = alle, "ware" = ohne Preis-Kennzeichen (Angebote), "keine" = früherer Tag oder Auslandspreis */
+export const marken = (a, mitPreis) => { const l = kennzeichen(a, mitPreis); return l.length ? `<span class="zeichen">${l.join(" · ")}</span>` : ""; };
+const zeichen = (p) => (p.zeichen === "keine" ? "" : marken(D.nummern.get(p.no), p.zeichen !== "ware"));
 const foto = (p, groesse) => (p.bild ? `<img src="${esc(p.bild)}?f=${groesse}" alt="" loading="lazy" decoding="async">` : "");
 const punkt = (p) => (p.neu ? '<i class="neu" title="neu seit deinem letzten Besuch"></i>' : "");
-const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(klartext(p.art))}</span><span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.kurz ?? p.fakten.split(" · ")[0]}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
-const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(klartext(p.art))}</span><span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const kachel = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "s")}</span><b class="name">${punkt(p)}${esc(p.name)}</b><span class="art">${esc(klartext(p.art))}</span>${zeichen(p)}<span class="kosten">${kosten(p)} ${nachlass(p)}</span><span class="fakten">${p.kurz ?? p.fakten.split(" · ")[0]}</span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
+const zeile = (p, gemerkt) => `<article><a href="${esc(p.ziel)}"><span class="foto">${foto(p, "xs")}</span><span class="text"><span><b class="name">${punkt(p)}${esc(p.name)}</b> ${esc(klartext(p.art))}</span>${zeichen(p)}<span class="fakten">${p.fakten}${p.dazu ? ` · ${esc(p.dazu)}` : ""}</span></span><span class="kosten">${kosten(p)}<span>${nachlass(p)}</span></span></a>${herz(p.no, p.name, gemerkt.has(p.no))}</article>`;
 export const liste = (produkte, gemerkt, alsKacheln) => `<div class="${alsKacheln ? "kacheln" : "zeilen"}">${produkte.map((p) => (alsKacheln ? kachel : zeile)(p, gemerkt)).join("")}</div>`;
 export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button class="mehr" data-tu="mehr">${zahl(Math.min(schritt, gesamt - gezeigt))} weitere zeigen</button><p class="still">${zahl(gezeigt)} von ${zahl(gesamt)} gezeigt</p>` : "");
 

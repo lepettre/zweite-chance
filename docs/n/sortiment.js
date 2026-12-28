@@ -237,12 +237,11 @@ function karte(x) {
   else if (a?.weg) f.push(`ausgelistet am ${datum(tag(wegSeit(a)))}${w.markt ? `, noch in ${anzahl(w.markt, "Markt", "Märkten")}` : ""}`);
   else if (w.de && x.neuDe && !fremd) f.push(`<b>${ganzNeu(w) ? "neu" : "neue Farbe oder Größe"}</b> am ${datum(x.neuDe)}`);
   else if (c && c.am >= vor(30) && c.von) f.push(`${farbig(Math.round((c.auf / c.von - 1) * 100))} am ${datum(c.am)}`);
-  if (a?.last && w.de && !z.tag) f.push("<b>läuft aus</b>");
   if (n && !w.angebot) f.push(`<b>${n} in der Fundgrube</b>`);
   if (x.n > 1) f.push(`${x.n} Varianten`);
   // Eine Kachel hat nur eine Zeile dafür: was beim Wischen zählt
   const kurz = z.tag || fremd || w.de || !w.p ? undefined : w.markt ? `nur in ${anzahl(w.markt, "Markt", "Märkten")}` : HIER_KURZ[w.p.klasse] || `${w.p.auslauf ? "läuft aus, " : w.p.neuArt === "neu" ? "<b>neu</b> " : ""}${esc(inLaendern(w.p.laender))}`;
-  return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · "), kurz };
+  return { ziel: w.angebot ? zuAngebot(w.angebot.id) : w.de ? zuArtikel(w.id) : zielVon(w), bild: bildVon(a) || w.x?.[2] || w.angebot?.bild || "", name: w.name, art: w.art, no: w.no, zeichen: z.tag || fremd ? "keine" : w.angebot ? "ware" : "", preis: x.preis, ab: x.ab, vorher: w.de && !fremd && !z.tag ? a.prev : 0, fakten: f.join(" · "), kurz };
 }
 
 /** Dieselbe Auswahl für die Startseite: gleiche Zahl, gleiche Reihenfolge wie nach dem Antippen */

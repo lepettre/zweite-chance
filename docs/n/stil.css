@@ -41,10 +41,10 @@ h1{font-size:var(--s5);line-height:1.05;letter-spacing:-.03em}.titel p{color:var
 /* Produkte */
 article{position:relative}article a{display:block}.foto{display:grid;place-items:center;background:var(--flaeche)}.foto img{width:100%;height:100%;object-fit:contain;mix-blend-mode:multiply}
 .name{font-weight:700}.preis{font-size:var(--s4);font-weight:700;letter-spacing:-.02em;white-space:nowrap}.preis sup{font-size:.6em;vertical-align:.55em}.preis small{margin-left:1px;font-weight:700}
-.fakten{color:var(--leise)}.fakten b{color:var(--tinte);font-weight:600}.neu{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gelb);box-shadow:0 0 0 1px var(--tinte);margin-right:6px}
+.zeichen{display:block;font-size:var(--s1);font-weight:600}.fakten{color:var(--leise)}.fakten b{color:var(--tinte);font-weight:600}.neu{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--gelb);box-shadow:0 0 0 1px var(--tinte);margin-right:6px}
 .herz{position:absolute;display:grid;place-items:center;width:44px;height:44px;color:#8b8e92}.herz[aria-pressed=true]{color:var(--rot)}.herz[aria-pressed=true] path{fill:currentColor}
 .kacheln{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,164px),1fr));gap:24px 12px}
-.kacheln .foto{aspect-ratio:1;padding:12px;margin-bottom:8px}.kacheln :is(.name,.art,.fakten){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kacheln .kosten{display:block;white-space:nowrap}.kacheln .herz{top:0;right:0}
+.kacheln .foto{aspect-ratio:1;padding:12px;margin-bottom:8px}.kacheln :is(.name,.art,.zeichen,.fakten){display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.kacheln .kosten{display:block;white-space:nowrap}.kacheln .herz{top:0;right:0}
 .zeilen article{border-bottom:1px solid var(--linie);padding-right:40px}.zeilen a{display:grid;grid-template-columns:64px minmax(0,1fr) auto;gap:12px;align-items:center;padding:8px 0}
 .zeilen .foto{width:64px;height:64px;padding:4px}.zeilen .text>span{display:block}.zeilen .fakten{font-size:var(--s1)}.zeilen .kosten{text-align:right}.zeilen .kosten span:last-child{display:block;font-size:var(--s1)}.zeilen .kosten .preis{font-size:var(--s3)}
 .zeilen .herz{right:-11px;top:calc(50% - 22px)}
