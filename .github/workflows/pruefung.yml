@@ -51,5 +51,6 @@ jobs:
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
           PROBLEM_LEISE: "1"
         run: |
-          echo "Befunde stehen nur in der Telegram-Nachricht, nie hier."
+          echo "Einzelheiten stehen nur in der Telegram-Nachricht. Hier nur das Stichwort, ohne Zahlen und Daten:"
+          grep -v 'ohne Befund\|Bildschirm\|^gleich\|geprüft' pruefung.log 2>/dev/null | tail -n 8 | cut -d: -f1,2 | sed 's/[0-9]\+/#/g' | cut -c1-60 || true
           python -m tracker.problem "Prüfung ${{ matrix.teil }} mit Befund (${{ github.event_name == 'workflow_run' && 'nach Datenlauf, veröffentlichte App und Daten prüfen' || 'App wird nicht veröffentlicht' }}). $(grep -v 'ohne Befund\|Bildschirm\|^gleich' pruefung.log 2>/dev/null | tail -n 5 | cut -c1-300)"
