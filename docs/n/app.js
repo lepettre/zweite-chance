@@ -11,7 +11,7 @@ import * as fuerdich from "./fuerdich.js";
 import * as einstellungen from "./einstellungen.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.102";
+export const VERSION = "2.103";
 const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich, einstellungen }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
@@ -68,7 +68,7 @@ document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht 
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;
   im.dataset.ersatz = "1"; const b = await gesichertesFoto(im.src).catch(() => null); if (b) im.src = b; else im.hidden = true;
 }, true);
-addEventListener("hashchange", () => { merkeStand(); oeffne(!vorwaerts); });
+addEventListener("hashchange", () => { const vor = vorwaerts; vorwaerts = false; merkeStand(); oeffne(!vor); });      // gilt nur für diesen einen Wechsel
 addEventListener("pagehide", merkeStand);
 
 function anmeldung() {

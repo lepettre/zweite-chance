@@ -51,7 +51,7 @@ const zahl = (t) => +String(t).replace(/\D/g, "");
 
     // Zurück aus der bisherigen App
     await tippe("markt", "alle"); await tippe("kat", await p.evaluate(() => [...document.querySelectorAll("[data-tu=kat]")].filter((b) => b.dataset.wert).sort((x, y) => +y.querySelector("small").textContent.replace(/\D/g, "") - +x.querySelector("small").textContent.replace(/\D/g, ""))[0].dataset.wert)); await p.click('[data-tu="mehr"]').catch(() => say("mehr fehlt")); const vor = await p.locator("article").count(); await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY);
-    await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate((a) => a.click()); await p.waitForSelector(".zurueck", { timeout: 40000 }); await p.click(".zurueck"); await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
+    await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate(async (a) => { a.click(); for (let i = 0; i < 2000 && !document.querySelector(".zurueck"); i++) await new Promise((r) => setTimeout(r, 5)); document.querySelector(".zurueck")?.click(); });      // sofort zurück: auch dann bleibt die Stelle await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
     const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()}`);
 
     // Abgleich mit der bisherigen App: dieselben Angebote, dieselben Produkte

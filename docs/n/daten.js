@@ -161,14 +161,16 @@ function technik(text, kat, bereich) {
   return f.length || kat === LICHT ? ["Elektro", ...f] : f;
 }
 /** Kühlen, Kochen, Waschen: IKEA führt diese Geräte unter Küche, nicht unter Elektronik */
-const KUECHENGERAET = /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry)/;
+const KUECHENGERAET = /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry appliances)/;      // „Laundry & laundry accessories“ sind Körbe und Bügelbretter
+/** Zubehör ohne Strom (Schirme, Filter, Halter) ist keine Technik, auch wenn IKEA es unter Leuchten oder Geräten führt */
+const OHNE_STROM = /^(?!.*\+)(Hängeleuchtenschirm|Leuchtenschirm|Schirm für|Schirmring|Gasfilter|Partikelfilter|Filter-Set|Verlängerungsstange|Deckenhaken|Kabelhalter|Leuchtenhalter|Wandhalterung|Regalhalterung|Front für|Schranksperre)/;
 export const geraet = (id) => KUECHENGERAET.test(D.artikel.get(id)?.pa || D.laender?.x?.[id]?.[7] || D.verlauf?.x?.[id]?.[7] || "");
 const technikMerker = new Map();
 export function technikVon(id) {
   if (technikMerker.has(id)) return technikMerker.get(id);
   const a = D.artikel.get(id), x = D.laender?.x?.[id] || D.verlauf?.x?.[id];
   const t0 = technik(a && !a.huelle ? `${a.name} ${a.kind} ${a.cat}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "", kategorieZu(id), a?.pa || x?.[7] || "");
-  const t = !t0.length && geraet(id) ? ["Elektro"] : t0; technikMerker.set(id, t); return t;
+  const art = a && !a.huelle ? a.kind : x?.[8] || x?.[1] || "", t = OHNE_STROM.test(art) ? [] : !t0.length && geraet(id) ? ["Elektro"] : t0; technikMerker.set(id, t); return t;
 }
 
 // Angebote, die beim allerersten Abruf schon da waren, tragen denselben Zeitstempel und gelten nie als neu

@@ -2,7 +2,7 @@
    Datenschicht wie bisher (verschlüsselte Dateien unter d/ und k/, Merkliste über den Worker). Die alte Oberfläche liegt unter alt.html. */
 (function () {
   "use strict";
-  const APP_VERSION = "2.102";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
+  const APP_VERSION = "2.103";       // bei jeder Änderung erhöhen und im Handbuch-Changelog eintragen
   /* ================= Grundlagen ================= */
   const $ = (s, el = document) => el.querySelector(s);
   const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -930,7 +930,11 @@
 
   // Technik-Merkmale aus Name, Art, Kategorie (und bei deutschen Artikeln der Beschreibung); USB, Bluetooth, Matter heißen in allen Sprachen gleich
   const FLAGS = [["usb", "USB"], ["bt", "Bluetooth"], ["matter", "Matter"], ["licht", "LED/Licht"], ["smart", "Smart"]];
+  // Körbe, Bügelbretter, Schirme, Filter und Halter haben keinen Strom (wie in docs/n/daten.js)
+  const OHNE_STROM = /^(?!.*\+)(Hängeleuchtenschirm|Leuchtenschirm|Schirm für|Schirmring|Gasfilter|Partikelfilter|Filter-Set|Verlängerungsstange|Deckenhaken|Kabelhalter|Leuchtenhalter|Wandhalterung|Regalhalterung|Front für|Schranksperre)/;
+  const stromlos = (id) => { const a = S.kat.byId.get(id), x = S.intl?.x?.[id]; return OHNE_STROM.test((a && !a.stub ? a.kind : x?.[8] || x?.[1]) || ""); };
   function flagsOf(id) {
+    if (stromlos(id)) return [];
     const a = S.kat.byId.get(id), x = S.intl?.x?.[id], i = S.intl?.pos.get(id), h = (i != null && S.intl ? hfbAt(i) : "") || a?.hfb || x?.[6] || "", pa = a?.pa || x?.[7] || "";
     const t = a && !a.stub ? `${a.name} ${a.kind} ${a.cat || ""} ${S.details?.get(id)?.desc || ""}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "";
     return flagsFrom(t, h, pa);
@@ -948,7 +952,7 @@
     if (/\bsmart|dirigera|zigbee/i.test(`${t} ${pa}`)) f.push("smart");
     return f;
   }
-  const isElektro = (id) => { const i = S.intl?.pos.get(id), h = (i != null ? hfbAt(i) : "") || S.kat.byId.get(id)?.hfb || S.intl?.x?.[id]?.[6] || ""; return h === "Lighting & Home electronics" || flagsOf(id).length > 0 || /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry)/.test(S.kat.byId.get(id)?.pa || S.intl?.x?.[id]?.[7] || ""); };
+  const isElektro = (id) => { if (stromlos(id)) return false; const i = S.intl?.pos.get(id), h = (i != null ? hfbAt(i) : "") || S.kat.byId.get(id)?.hfb || S.intl?.x?.[id]?.[6] || ""; return h === "Lighting & Home electronics" || flagsOf(id).length > 0 || /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry appliances)/.test(S.kat.byId.get(id)?.pa || S.intl?.x?.[id]?.[7] || ""); };
   const flagOk = (id, F) => !F || (F === "elektro" ? isElektro(id) : flagsOf(id).includes(F));
   // Technik als direkt anklickbare Auswahl für Sortiment und Fundgrube (nutzt den Filter „tech“ des Filtersystems)
   const techRow = (tab) => { const cur = (S.f[tab].tech || [])[0] || ""; return `<div class="chips1" role="group" aria-label="Technik"><span class="chl">Technik</span>${["Elektro", "USB", "Bluetooth", "Matter", "LED/Licht", "Smart"].map((l) => `<button data-techset="${tab}|${esc(l)}" aria-pressed="${cur === l}">${esc(l)}</button>`).join("")}</div>`; };
