@@ -53,9 +53,11 @@ const zahl = (t) => +String(t).replace(/\D/g, "");
     await tippe("markt", "alle"); await tippe("kat", await p.evaluate(() => [...document.querySelectorAll("[data-tu=kat]")].filter((b) => b.dataset.wert).sort((x, y) => +y.querySelector("small").textContent.replace(/\D/g, "") - +x.querySelector("small").textContent.replace(/\D/g, ""))[0].dataset.wert)); await p.click('[data-tu="mehr"]').catch(() => say("mehr fehlt")); const vor = await p.locator("article").count(); await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100); const y = await p.evaluate(() => scrollY);
     for (let mal = 0; mal < 6; mal++) {      // der Fehler tritt nicht jedes Mal auf
     await p.evaluate(() => scrollTo(0, 2500)); await p.waitForTimeout(100);
-    await p.evaluate(() => { window.__weg = []; addEventListener("hashchange", (e) => __weg.push(`${e.newURL.split("#")[1].split(/[?&=]/)[0]} y${scrollY} ${Object.values(JSON.parse(sessionStorage.getItem("zc.n.stand") || "{}")).map((s) => `${s.y}/${s.gezeigt}`).join(",")}`)); });
+    await p.evaluate(() => { window.__weg = []; if (window.__spur) return; window.__spur = 1; const t0 = () => Math.round(performance.now()), h = () => document.documentElement.scrollHeight, m = (x) => __weg.push(`${t0() % 100000} ${x} y${Math.round(scrollY)} h${h()}`);
+      addEventListener("hashchange", (e) => m(`hash-${e.newURL.split("#")[1].split(/[?&=]/)[0]}`)); addEventListener("scroll", () => m("scroll")); document.addEventListener("nachgeladen", () => m("nachgeladen"));
+      const s = window.scrollTo.bind(window); window.scrollTo = (a, b) => { m(`scrollTo-${b}`); s(a, b); }; });
     await p.locator("article a").nth(w === 390 ? 18 : 30).evaluate(async (a) => { a.click(); for (let i = 0; i < 2000 && !document.querySelector(".zurueck"); i++) await new Promise((r) => setTimeout(r, 5)); document.querySelector(".zurueck")?.click(); });      // sofort zurück: auch dann bleibt die Stelle await p.waitForSelector("article", { timeout: 40000 }); await p.waitForTimeout(400);
-    const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()} [WEG ${await p.evaluate(() => (window.__weg ? window.__weg.join(" | ") : "neu geladen"))}]`);
+    const y2 = await p.evaluate(() => scrollY), nach = await p.locator("article").count(); if (Math.abs(y2 - y) > 4 || nach !== vor || !/kat=/.test(p.url())) say(`Zurück: ${y} -> ${y2}, ${vor} -> ${nach}, ${p.url()} [WEG ${await p.evaluate(() => (window.__weg ? window.__weg.slice(-40).join(" | ") : "neu geladen"))}]`);
     }
 
     // Abgleich mit der bisherigen App: dieselben Angebote, dieselben Produkte
