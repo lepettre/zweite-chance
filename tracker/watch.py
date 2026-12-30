@@ -323,9 +323,8 @@ def send_outbox(state: dict) -> tuple[int, int]:
         return 0, 0
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not (token and chat):
-        print(f"[watch] {len(box)} Nachrichten, aber TELEGRAM_BOT_TOKEN/CHAT_ID fehlen - verworfen.")
-        state["outbox"] = []
-        return 0, 0
+        print(f"[watch] {len(box)} Nachrichten warten: TELEGRAM_BOT_TOKEN/CHAT_ID fehlen.")
+        return 0, len(box)
     left, sent, done = [], 0, set()
     for m in box:
         if m["key"] in done:          # Sicherheitsnetz gegen Doppelte im Postausgang
@@ -339,7 +338,6 @@ def send_outbox(state: dict) -> tuple[int, int]:
         except Exception as ex:
             print(f"[watch] Telegram-Fehler: {ex}")
             m["tries"] = m.get("tries", 0) + 1
-            if m["tries"] < 5:
-                left.append(m)
+            left.append(m)                       # nichts verwerfen: bleibt liegen, bis es ankommt
     state["outbox"] = left
     return sent, len(left)

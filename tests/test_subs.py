@@ -87,3 +87,19 @@ class TestHandbuchReihenfolge(unittest.TestCase):
         docsec.main(["publish", str(tmp / "out.bin")])
         out = crypto.open_((tmp / "out.bin").read_bytes(), crypto.key_from_env())["docs"]["Changelog"]
         self.assertEqual(out, "## 2.17\n\n## 2.16\n\n## 2.15")
+
+
+class WartendeMeldungen(unittest.TestCase):
+    def test_nichts_wird_verworfen(self):
+        """Ungültiger Zugang (401) oder fehlende Zugangsdaten: Meldungen bleiben liegen, beliebig oft."""
+        from unittest import mock
+        from tracker import watch
+        state = {"outbox": [{"key": "a", "text": "x"}]}
+        with mock.patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}), \
+             mock.patch.object(watch, "send_telegram", side_effect=OSError("401")):
+            for _ in range(12):
+                watch.send_outbox(state)
+        self.assertEqual(len(state["outbox"]), 1)
+        with mock.patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""}):
+            watch.send_outbox(state)
+        self.assertEqual(len(state["outbox"]), 1)
