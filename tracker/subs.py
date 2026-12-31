@@ -124,6 +124,7 @@ def notify_catalog(db: dict, day: str, baseline: str | None = "") -> int:
             log.setdefault("sent", []).append({"ts": day, "text": m})     # Protokoll, wird nie gekuerzt
         except Exception as ex:
             print(f"[subs] Telegram-Fehler: {ex}")
+            log.setdefault("offen", []).append({"ts": day, "text": m})      # aufheben, nichts geht verloren
     store.write_bin("subsent.bin", log)
     print(f"[subs] {len(msgs)} Meldungen, {sent} gesendet")
     return sent

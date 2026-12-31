@@ -13,3 +13,7 @@ def _kein_netz(url, *a, **k):
 
 
 _api._open = _kein_netz
+
+# Die Tests prüfen das Senden selbst und hängen nicht am Schalter "telegram" in config/settings.json
+from tracker import watch as _watch
+_watch.telegram_aus = lambda: False

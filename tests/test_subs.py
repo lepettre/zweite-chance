@@ -89,6 +89,10 @@ class TestHandbuchReihenfolge(unittest.TestCase):
         self.assertEqual(out, "## 2.17\n\n## 2.16\n\n## 2.15")
 
 
+from tracker import watch as _watch
+_ECHT = _watch.send_telegram        # andere Tests ersetzen die Funktion dauerhaft
+
+
 class WartendeMeldungen(unittest.TestCase):
     def test_nichts_wird_verworfen(self):
         """Ungültiger Zugang (401) oder fehlende Zugangsdaten: Meldungen bleiben liegen, beliebig oft."""
@@ -96,6 +100,7 @@ class WartendeMeldungen(unittest.TestCase):
         from tracker import watch
         state = {"outbox": [{"key": "a", "text": "x"}]}
         with mock.patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}), \
+             mock.patch.object(watch, "telegram_aus", return_value=False), \
              mock.patch.object(watch, "send_telegram", side_effect=OSError("401")):
             for _ in range(12):
                 watch.send_outbox(state)
@@ -103,3 +108,13 @@ class WartendeMeldungen(unittest.TestCase):
         with mock.patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "", "TELEGRAM_CHAT_ID": ""}):
             watch.send_outbox(state)
         self.assertEqual(len(state["outbox"]), 1)
+
+    def test_ausgeschaltet_sendet_nichts(self):
+        from unittest import mock
+        from tracker import watch
+        state = {"outbox": [{"key": "a", "text": "x"}]}
+        with mock.patch.dict("os.environ", {"TELEGRAM_BOT_TOKEN": "t", "TELEGRAM_CHAT_ID": "1"}), \
+             mock.patch.object(watch, "telegram_aus", return_value=True), mock.patch("urllib.request.urlopen") as netz:
+            self.assertEqual(watch.send_outbox(state), (0, 1))
+            self.assertRaises(RuntimeError, _ECHT, "x", "t", "1")
+        netz.assert_not_called()

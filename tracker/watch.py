@@ -252,7 +252,15 @@ def format_hit(rule_name, why, o) -> str:
     return "\n".join(lines)
 
 
+def telegram_aus() -> bool:
+    """Schalter "telegram": false in config/settings.json: nichts wird gesendet, Meldungen bleiben liegen."""
+    from . import storage
+    return storage.read_json(storage.ROOT / "config" / "settings.json", {}).get("telegram") is False
+
+
 def send_telegram(text: str, token: str, chat_id: str, preview_url: str | None = None) -> None:
+    if telegram_aus():
+        raise RuntimeError("Telegram ist ausgeschaltet")
     body = {"chat_id": chat_id, "text": text[:4000], "parse_mode": "HTML",
             "link_preview_options": json.dumps({"is_disabled": not preview_url, "url": preview_url or "",
                                                 "prefer_small_media": True})}
@@ -321,6 +329,9 @@ def send_outbox(state: dict) -> tuple[int, int]:
     box = state.get("outbox") or []
     if not box:
         return 0, 0
+    if telegram_aus():
+        print(f"[watch] Telegram ist ausgeschaltet: {len(box)} Nachrichten warten.")
+        return 0, len(box)
     token, chat = os.environ.get("TELEGRAM_BOT_TOKEN"), os.environ.get("TELEGRAM_CHAT_ID")
     if not (token and chat):
         print(f"[watch] {len(box)} Nachrichten warten: TELEGRAM_BOT_TOKEN/CHAT_ID fehlen.")
