@@ -1,7 +1,7 @@
 // Neubau, Seite Sortiment: ein Katalog aller Produkte weltweit, heute und an jedem früheren Tag (Time Machine). Der Ort ist nur ein Filter:
 // alle, ausland (nicht in Deutschland), de, markt (meine Märkte), laender (meine Länder) oder ein einzelnes Land.
 import { HEUTE, esc, zahl, anzahl, euro, fold, melde, tag } from "./basis.js";
-import { D, TECHNIK, designerVon, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon, meine, meineLaender, fuehrt, ladeVerlauf } from "./daten.js";
+import { D, TECHNIK, designerVon, einmal, herzen, inMaerkten, letzteAenderung, verlauf, wegSeit, neueId, speichereRegeln, kategorieZu, technikVon, meine, meineLaender, fuehrt, ladeVerlauf, gleicheWare } from "./daten.js";
 import { gesucht, jeName, ausAdresse, alsAdresse } from "./filter.js";
 import { EUROPA, kategorieName, land, flagge, vor, inEuro, inLandeswaehrung, vergleichbar, lateinisch, artIn, auslandNach, gruppe, nochImMarkt, frueherIn, KLASSEN, fehltHier, bildVon, prozent, suchtext, suchtextAusland, angebotsNach } from "./waren.js";
 import { zuArtikel, zielVon, zuAngebot, inLaendern } from "./karten.js";
@@ -45,8 +45,9 @@ const alleWaren = einmal(() => {
   for (const id of L?.ids || []) if (id[0] !== "s" && !D.artikel.has(id)) dazu(id, null);
   // Früher irgendwo erhältlich, heute nirgends mehr
   for (const [id, x] of Object.entries(V?.x || {})) if (id[0] !== "s" && !(D.artikel.get(id) && !D.artikel.get(id).huelle) && !L?.pos.has(id)) l.push({ id, i: null, a: null, x, p: null, de: false, frueher: true, orte: new Set(), kat: kategorieZu(id), technik: technikVon(id), name: lateinisch(x[0]) || id, art: artIn(x), no: id, kD: -1, kA: nummer(gruppe(id)), kW: nummer(gruppe(id)), markt: 0, suche: fold(`${x[0]} ${x[1]} ${x[5]} ${id} ${id.replace(/(...)(...)(..)/, "$1.$2.$3")}`) });
-  // Angebote zu Nummern, die in keinem Sortiment stehen: nur bei „Weltweit“
-  for (const [no, os] of angebotsNach()) if (no && !D.nummern.has(no) && !L?.pos.has(no) && !L?.pos.has(`s${no}`)) { const o = os[0]; l.push({ id: no, i: null, a: null, x: null, p: null, de: false, orte: new Set(), kat: o.kat, technik: o.technik, name: o.name, art: o.art, no, kD: -1, kA: nummer(`o${o.produkt}`), kW: nummer(o.produkt.startsWith("v:") ? `d${o.produkt}` : `o${o.produkt}`), markt: 0, angebot: o, suche: o.suche }); }
+  // Angebote zu Nummern, die in keinem Sortiment stehen: nur bei „Weltweit“. Gleicher Name und gleiche Art wie eine Ware oben = dasselbe Produkt, keine zweite Kachel
+  const bekannt = new Map(); for (const w of l) { const g = gleicheWare(w.name, w.art); if (g && !bekannt.has(g)) bekannt.set(g, w.kW); }
+  for (const [no, os] of angebotsNach()) if (no && !D.nummern.has(no) && !L?.pos.has(no) && !L?.pos.has(`s${no}`)) { const o = os[0]; l.push({ id: no, i: null, a: null, x: null, p: null, de: false, orte: new Set(), kat: o.kat, technik: o.technik, name: o.name, art: o.art, no, kD: -1, kA: nummer(`o${o.produkt}`), kW: bekannt.get(gleicheWare(o.name, o.art)) ?? nummer(o.produkt.startsWith("v:") ? `d${o.produkt}` : `o${o.produkt}`), markt: 0, angebot: o, suche: o.suche }); }
   l.anzahl = nr.size; return l;
 });
 const schluessel = (w, ort) => (ort === "de" ? w.kD : ort === "ausland" ? w.kA : w.kW);

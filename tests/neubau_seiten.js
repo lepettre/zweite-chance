@@ -97,7 +97,7 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
     // „Nicht in Deutschland“: kein Produkt, das hier im Sortiment, in einem Markt zu haben ist; laut IKEA nur andere Farbe eines hiesigen Produkts heißt nie neue Serie
     { const F = await p.evaluate(async () => {      // Zuordnung: Serie ist kein Produkt, Auslaufendes nie neu, Andersnummeriertes und Ähnliches nie „nicht in Deutschland“
         const w = await import("/n/waren.js"), { klartext } = await import("/n/worte.js"), { D } = await import("/n/daten.js"), F = [], A = w.auslandAlle(), von = (n) => A.filter((q) => q.ids.some((i) => D.laender.x[i][0].includes(n))), sy = von("SYMFONISK");
-        if (new Set(sy.map((q) => D.laender.x[q.id][8])).size > 1 && sy.length < 4) F.push(`SYMFONISK nur ${sy.length} Produkt`);
+        if (sy.length < Math.min(4, new Set(sy.flatMap((q) => q.ids.map((i) => D.laender.x[i][8]))).size)) F.push(`SYMFONISK nur ${sy.length} Produkt`);
         for (const q of sy) { const a = new Set(q.ids.map((i) => D.laender.x[i][8] || D.laender.x[i][1])); if (a.size > 1) F.push(`SYMFONISK gemischt: ${[...a]}`); if (q.neuArt === "neu" || q.ikeaNeu) F.push(`SYMFONISK neu: ${q.id}`); }
         for (const q of von("YTBERG")) if (w.fehltHier(q.klasse)) F.push(`YTBERG ${q.ids}: ${q.klasse}`);
         for (const q of von("VALLHORN")) if (q.neuArt || q.ikeaNeu || (q.laender.length < 6 && !q.auslauf)) F.push(`VALLHORN ${q.id}: ${JSON.stringify({ neu: q.neuArt, war: q.war, auslauf: q.auslauf })}`);
