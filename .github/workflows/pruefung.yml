@@ -49,6 +49,7 @@ jobs:
         run: |
           echo "Einzelheiten stehen nur in der App unter Einstellungen. Hier nur das Stichwort, ohne Zahlen und Daten:"
           grep -o 'Zurück: [0-9]* -> [0-9]*, [0-9]* -> [0-9]*\|\[WEG [^]]*\]' pruefung.log 2>/dev/null || true      # nur Zahlen und Seitennamen
+          grep -oE 'angekündigt|verschwunden|gewählt|: leer|undefined/NaN|zu breit|Sortierung [a-z]+|ohne Name|überlappt|Abbruch: [A-Za-z.]+|Marke|sucht in|Karte|Technik: |Timeout|Error|Zuordnung: [A-Z]+' pruefung.log 2>/dev/null | sort | uniq -c || true      # nur die Art der Befunde
           grep -v 'ohne Befund\|Bildschirm\|^gleich\|geprüft' pruefung.log 2>/dev/null | tail -n 8 | cut -d: -f1,2 | sed 's/[0-9]\+/#/g' | cut -c1-60 || true
       - name: Ergebnis verschlüsselt übergeben
         if: always()

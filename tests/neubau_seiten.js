@@ -19,6 +19,7 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
   await new Promise((ok) => srv.listen(0, ok)); const wo = `http://localhost:${srv.address().port}`, b = await motoren[MOTOR].launch();
   await Promise.all((MOTOR === "webkit" ? [390] : [390, 1330]).map(async (w) => {
     const c = await b.newContext({ ...(w === 390 ? devices["iPhone 13"] : { viewport: { width: w, height: 900 } }), deviceScaleFactor: 1, serviceWorkers: "block" }), p = await c.newPage(), say = (t) => bad.push(`${w}px: ${t}`);
+    if (MOTOR === "webkit") await c.addInitScript(() => { window.LANGSAM = true; });      // zeichnet später als Chromium: länger warten, nichts auslassen
     await c.addInitScript(() => localStorage.setItem("zc.mymarkets", JSON.stringify(["146", "324", "325"])) || localStorage.setItem("zc.mycountries", JSON.stringify(["dk", "at", "jp"]))); p.on("pageerror", (e) => say(e.message)); p.on("console", (m) => { if (m.type() === "error" && !/Failed to load/.test(m.text())) say(m.text().slice(0, 200)); });
     let echt = REGELN.slice(), puts = 0; const kopf = { "access-control-allow-origin": "*", "access-control-allow-headers": "*", "access-control-allow-methods": "*" };
     await c.route("**/*workers.dev/**", (r) => { const q = r.request(), u = q.url(), ok = (x) => r.fulfill({ status: 200, headers: kopf, contentType: "application/json", body: JSON.stringify(x) });
@@ -29,7 +30,7 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
     let n = 0, lang = 0;
     for (const [i, h] of SEITEN.entries()) { if (i % VON !== TEIL - 1) continue;
       const r = await p.evaluate(async (h) => {
-        const F = [], zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), ruhe = (ms) => new Promise((r) => setTimeout(r, ms)), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]), auf = async () => { location.hash = "#/fundgrube?q=zzzz"; await ruhe(5); location.hash = h; await ruhe(30); const f = document.querySelector("[data-tu=filter][data-wert=alles][aria-expanded=false]"); if (f) { f.click(); await ruhe(0); } };
+        const F = [], zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), ruhe = (ms) => new Promise((r) => setTimeout(r, window.LANGSAM ? 40 + ms * 3 : ms)), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]), auf = async () => { location.hash = "#/fundgrube?q=zzzz"; await ruhe(5); location.hash = h; await ruhe(30); const f = document.querySelector("[data-tu=filter][data-wert=alles][aria-expanded=false]"); if (f) { f.click(); await ruhe(0); } };
         await auf(); let n = 0, lang = 0; const auftraege = h.includes("auftraege"), alle = [...document.querySelectorAll("#seite .reihe [data-tu]:not([data-tu=teil]):not([data-tu=entfernen]):not([data-tu=filter])")].map((x) => [x.dataset.tu, x.dataset.wert]);
         for (const [tu, wert] of alle) { if (wert === "tage") continue; const k = () => document.querySelector(`.reihe [data-tu="${tu}"][data-wert="${CSS.escape(wert)}"]`); let el = k(); if (!el) { F.push(`${tu} ${wert} verschwunden`); continue; }
           if (!el.querySelector("small")) { el.click(); await ruhe(0); n++; if (/\bundefined\b|\bNaN\b/.test(document.body.innerText)) F.push(`${tu} ${wert}: undefined/NaN`); await auf(); continue; }
@@ -45,7 +46,7 @@ const REGELN = [{ id: "rmx3aaaaaaaa", name: "KÄRRSÅNGARE 806.224.51", enabled:
     if (TEIL > 1) { info.push(`${w}px: Teil ${TEIL}/${VON}, ${n} Auswahlen, längste Antwort ${Math.round(lang)} ms`); return; }
     // Start und Analyse: jede verlinkte Zahl steht genauso auf der Seite, auf die sie führt
     const folge = await p.evaluate(async () => {
-      const F = [], ruhe = (ms) => new Promise((r) => setTimeout(r, ms)), zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]); let n = 0;
+      const F = [], ruhe = (ms) => new Promise((r) => setTimeout(r, window.LANGSAM ? 40 + ms * 3 : ms)), zahl = (t) => +String(t).split(",")[0].replace(/\D/g, ""), kopf = () => zahl(document.querySelector("[data-teil=summe]").textContent.split(" von ")[0]); let n = 0;
       const lies = () => [...document.querySelectorAll(".titelzeile")].map((a) => [a.getAttribute("href"), zahl(a.querySelector("b").textContent), a.querySelector("h2").textContent]).concat([...document.querySelectorAll(".abschnitt .reihe a")].map((a) => [a.getAttribute("href"), zahl(a.querySelector("small").textContent), a.textContent]));
       const pruefe = async (l) => { for (const [h, soll, was] of l) { location.hash = h; await ruhe(40); n++; if (kopf() !== soll) F.push(`${was}: angekündigt ${soll}, gezeigt ${kopf()} (${h})`); } };
       location.hash = "#/start"; await ruhe(80); const wahl = [...document.querySelectorAll("[data-tu=auftrag]")].map((x) => x.dataset.wert), start = lies(); if (start.length !== 3) F.push(`Start: ${start.length} statt 3 Abschnitte`);

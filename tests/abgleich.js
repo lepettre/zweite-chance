@@ -15,6 +15,7 @@ const vergleiche = (was, alt, neu) => { const A = Object.entries(alt), ab = A.fi
   const gehe = async (h, warte = 900) => { await alt.evaluate((x) => { location.hash = x; }, h); await alt.waitForTimeout(warte); };
   await gehe("#/sortiment"); await gehe("#/analyse?b=exklusiv", 2500);
   const M = (f, a) => neu.evaluate(`(async()=>{const t=await import("/n/daten.js"),w=await import("/n/waren.js");return (${f})(t,w,${JSON.stringify(a ?? null)})})()`);
+  await M(async (t) => { await t.ladeProtokoll(); if (t.D.protokoll) t.D.protokoll.outbox = []; });      // noch nicht Gesendetes zeigt nur der Neubau
   // Zusammenfassung und Einordnung sind im Neubau absichtlich anders (nur was IKEA selbst verbindet); verloren gehen darf dabei keine Nummer
   const nr1 = (l) => Object.fromEntries(l.map((x) => [`Nr. ${x[0]}`, x[1]]));
   // Gemischte Produkte (ENHET-Türen für Küche und Bad) fassen beide Apps verschieden zusammen: gleich ist, was zur Kategorie der Nummer oder ihres Produkts passt
@@ -39,7 +40,6 @@ const vergleiche = (was, alt, neu) => { const A = Object.entries(alt), ab = A.fi
   await gehe("#/einstellungen", 1500);
   vergleiche("Suchaufträge", await alt.evaluate(() => Object.fromEntries([...document.querySelectorAll(".rb")].map((r) => [r.querySelector("[data-notify]").dataset.notify, [r.querySelector("[data-notify]").getAttribute("aria-checked") === "true", +(r.querySelector(".kd b")?.textContent.replace(/\D/g, "") || 0)]]))), await M(async (t) => { const a = await import("/n/auftraege.js"); return Object.fromEntries(t.D.regeln.filter((r) => !r.alarm).map((r) => [r.id, [a.meldet(r), a.treffer(r).length]])); }));
   await gehe("#/benachrichtigungen", 3000); await alt.waitForFunction(() => !/Archiv lädt/.test(document.body.innerText), null, { timeout: 30000 });
-  await M(async (t) => { await t.ladeProtokoll(); if (t.D.protokoll) t.D.protokoll.outbox = []; });      // noch nicht Gesendetes zeigt nur der Neubau
   await geheNeu("#/merkliste?teil=nachrichten", 1500);
   vergleiche("Nachrichten", await chips(alt, "[data-set^='ntR|']:not([data-set='ntR|'])"), Object.fromEntries(Object.entries(await chips(neu, "[data-teil=kat] button")).filter(([k]) => k !== "Alle Einträge")));
   const ohneNull = (o) => Object.fromEntries(Object.entries(o).filter(([, n]) => n));      // Auswahlen ohne Treffer zeigt der Neubau nicht
