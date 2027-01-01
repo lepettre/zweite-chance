@@ -25,13 +25,19 @@ const zeigeSuche = () => { ueberall = false; zeigeOrt(); $("input", feldImKopf).
 const zeige = () => { zeichne($("#seite"), seite.teile()); zeigeOrt(); document.title = `${seite.titel} · Överblick`; };
 const staende = () => { try { return JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { return {}; } };
 const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ ...staende(), [seite.adresse()]: { y: scrollY, gezeigt: seite.lage() } })); } catch { /* privater Modus */ } };
+/** Safari erlaubt nur 100 Adressänderungen in 30 Sekunden und wirft sonst einen Fehler. Der darf nie das Zeichnen verhindern; die Adresse folgt dann später. */
+let spaeter = 0;
+function schreibeAdresse() {
+  clearTimeout(spaeter); const h = seite.adresse(); if (location.hash === h) return;
+  try { history.replaceState(null, "", h); } catch { spaeter = setTimeout(schreibeAdresse, 5000); }
+}
 function oeffne(zurueck) {
   const [name, frage] = location.hash.replace(/^#\/?/, "").split("?");
   bereich = SEITEN[name] ? name : "start"; seite = SEITEN[bereich];
   const hier = zurueck && staende()[location.hash];
   seite.oeffne(new URLSearchParams(frage || ""), hier ? hier.gezeigt : 0);
   $("#seite").innerHTML = seite.geruest(); zeigeKopf(); zeigeSuche(); zeige();
-  history.replaceState(null, "", seite.adresse());
+  schreibeAdresse();
   scrollTo(0, hier ? hier.y : 0);
   for (const b of document.querySelectorAll('.reihe [aria-pressed="true"]')) { const r = b.parentElement; if (b.offsetLeft + b.offsetWidth > r.clientWidth) r.scrollLeft = b.offsetLeft - 16; }   // Gewähltes sichtbar
 }
@@ -49,7 +55,7 @@ document.addEventListener("click", async (e) => {
   const b = e.target.closest("[data-tu]"); if (!b || !seite) return;
   const { tu, wert, name } = b.dataset;
   try { await (tu === "herz" ? herz(wert, name) : seite.tu[tu]?.(wert)); } catch (f) { melde(`<b>Nicht gespeichert.</b> ${esc(f.message)}`, 8000); }
-  history.replaceState(null, "", seite.adresse()); if (tu === "suchwort") zeigeSuche(); zeige();
+  schreibeAdresse(); if (tu === "suchwort") zeigeSuche(); zeige();
 });
 document.addEventListener("submit", async (e) => {
   const f = e.target.closest("[data-form]"); if (!f) return; e.preventDefault();
@@ -61,8 +67,8 @@ document.addEventListener("nachgeladen", () => { if (seite) { zeigeKopf(); zeige
 // Gesucht wird erst mit Eingabetaste oder Lupe, nie beim Tippen; ein geleertes Feld hebt die Suche auf
 function suche(feld) {
   const text = feld.value, ziel = ueberall && text.trim() ? weltweit(text) : seite.suche(text); feld.blur();
-  if (!ziel) { history.replaceState(null, "", seite.adresse()); zeige(); return; }
-  merkeStand(); history.pushState(null, "", ziel); oeffne(false);
+  if (!ziel) { schreibeAdresse(); zeige(); return; }
+  merkeStand(); try { history.pushState(null, "", ziel); } catch { location.hash = ziel; return; } oeffne(false);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) { e.preventDefault(); suche(e.target); } });
 document.addEventListener("click", (e) => { const l = e.target.closest("[data-suchen]"); if (l) { e.preventDefault(); suche($("[data-suche]", l.parentElement)); } });
@@ -70,7 +76,7 @@ document.addEventListener("click", (e) => {             // × an der Marke: steh
   if (!e.target.closest("[data-weltweit]")) return; e.preventDefault();
   const feld = $("[data-suche]", feldImKopf); ueberall = true; zeigeOrt(); if (feld.value.trim()) suche(feld); else feld.focus();
 });
-document.addEventListener("input", (e) => { if (e.target.matches("[data-suche]") && !e.target.value && seite.sucht?.()) { seite.suche(""); history.replaceState(null, "", seite.adresse()); zeige(); } });
+document.addEventListener("input", (e) => { if (e.target.matches("[data-suche]") && !e.target.value && seite.sucht?.()) { seite.suche(""); schreibeAdresse(); zeige(); } });
 document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht mehr da: gesichertes Foto, sonst leere Fläche
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;
   im.dataset.ersatz = "1"; const b = await gesichertesFoto(im.src).catch(() => null); if (b) im.src = b; else im.hidden = true;
