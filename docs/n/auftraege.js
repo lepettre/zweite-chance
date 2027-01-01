@@ -1,6 +1,6 @@
 // Neubau, Aufträge: Was gemerkt ist (Herzen, Suchen, Alarme), was dazu passt und was Telegram gemeldet hat.
 import { ZC, fold } from "./basis.js";
-import { D, istHerz, marktName } from "./daten.js";
+import { D, istHerz, marktName, gemeldet } from "./daten.js";
 import { worte } from "./filter.js";
 import { auslandAlle, suchtext, suchtextAusland } from "./waren.js";
 
@@ -44,11 +44,12 @@ export const alarme = () => D.regeln.filter((r) => r.alarm).map((r) => { const g
 export const AUSFALL = ["2026-11-23T15:00:00Z", "2026-12-25T16:22:00Z"].map(Date.parse);
 export function nachrichten() {
   const alle = [...D.angebote, ...(D.archiv || [])], nach = new Map(alle.map((o) => [String(o.roh.offer_number), o])), gesagt = new Set(), liste = [];
-  for (const m of D.protokoll?.sent || []) {
+  for (const m of gemeldet()) {
     const doc = new DOMParser().parseFromString(m.text, "text/html"), kopf = /^<b>(?:[^\wÄÖÜ<]*)([^·<]+?) · (.*?)<\/b>/.exec(m.text);
     const nummern = [...new Set([...m.text.matchAll(/buy-from-ikea\/#\/[^/"]+\/(\d+)/g)].map((x) => x[1]))]; for (const n of nummern) gesagt.add(n);
     const preise = [...m.text.matchAll(/<b>([\d.]+,\d\d) €<\/b>/g)].map((x) => parseFloat(x[1].replace(/\./g, "").replace(",", ".")));
-    liste.push({ ts: m.ts, was: kopf ? kopf[1].trim() : "", fuer: kopf ? doc.querySelector("b").textContent.split(" · ").slice(1).join(", ") : "", name: kopf ? doc.querySelector("a")?.textContent || "" : doc.body.textContent, os: nummern.map((n) => nach.get(n)).filter(Boolean), preis: preise.length ? Math.min(...preise) : null, ab: preise.length > 1 });
+    const os = nummern.map((n) => nach.get(n)).filter(Boolean);
+    liste.push({ ts: m.ts || os.map((o) => o.roh.first_seen).sort().pop() || D.meta.updated, wartet: !!m.wartet, was: kopf ? kopf[1].trim() : "", fuer: kopf ? doc.querySelector("b").textContent.split(" · ").slice(1).join(", ") : "", name: kopf ? doc.querySelector("a")?.textContent || "" : doc.body.textContent, os, preis: preise.length ? Math.min(...preise) : null, ab: preise.length > 1 });
   }
   const fehlt = new Map();
   for (const r of D.regeln) {

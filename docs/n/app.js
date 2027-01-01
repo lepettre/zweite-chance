@@ -1,7 +1,8 @@
 // Neubau, Start: Anmeldung, Seitenwahl, Klicks, Zurück-Stellung. Jede Seite liefert titel, oeffne, adresse, geruest, teile, tu, suche.
 import { $, ZC, LS, esc, merke, lies, melde, doppeltBestaetigt } from "./basis.js";
-import { D, FalschesPasswort, anmelden, schonAngemeldet, ladeAlles, gibtNeues, ladeProtokoll, neueNachrichten, herzRegeln, speichereRegeln, neueId, gesichertesFoto } from "./daten.js";
-import { kopf, zeichne, suchfeld } from "./bausteine.js";
+import { D, FalschesPasswort, anmelden, schonAngemeldet, ladeAlles, gibtNeues, ladeProtokoll, neueNachrichten, ladeBefunde, offeneBefunde, herzRegeln, speichereRegeln, neueId, gesichertesFoto } from "./daten.js";
+import { kopf, zeichne, suchfeld, suchmarke } from "./bausteine.js";
+import { weltweit } from "./filter.js";
 import * as start from "./start.js";
 import * as fundgrube from "./fundgrube.js";
 import * as merkliste from "./merkliste.js";
@@ -11,15 +12,17 @@ import * as fuerdich from "./fuerdich.js";
 import * as einstellungen from "./einstellungen.js";
 import * as artikel from "./artikel.js";
 
-export const VERSION = "2.108";
+export const VERSION = "2.109";
 const SEITEN = { start, fundgrube, merkliste, sortiment, artikel, analyse, fuerdich, einstellungen }, STAND = "zc.n.stand";
 let seite = null, bereich = "", vorwaerts = false;
 
-const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten()), el = $("#kopf"); if (el._html !== h) { el.innerHTML = el._html = h; $("[data-platz]", el).replaceWith(feldImKopf); } };
+const zeigeKopf = () => { const h = kopf(seite.bereich?.() || bereich, VERSION, neueNachrichten(), offeneBefunde().length), el = $("#kopf"); if (el._html !== h) { el.innerHTML = el._html = h; $("[data-platz]", el).replaceWith(feldImKopf); } };
 /** Ein Suchfeld für alle Seiten: bleibt beim Neuzeichnen des Kopfs stehen, damit nichts Getipptes verloren geht */
 const feldImKopf = (() => { const d = document.createElement("div"); d.innerHTML = suchfeld(); return d.firstElementChild; })();
-const zeigeSuche = () => { const i = $("input", feldImKopf), ort = seite.suchort || "Weltweit"; i.placeholder = ort; i.setAttribute("aria-label", `${ort} suchen`); i.value = seite.sucht?.() || ""; };
-const zeige = () => { zeichne($("#seite"), seite.teile()); document.title = `${seite.titel} · Överblick`; };
+let ueberall = false;                                    // Marke weggetippt: die nächste Suche gilt weltweit
+const zeigeOrt = () => { const ort = ueberall ? [] : seite.suchort?.() || [], el = $("[data-ort]", feldImKopf), h = suchmarke(ort); if (el._html !== h) el.innerHTML = el._html = h; $("input", feldImKopf).setAttribute("aria-label", `${ort.join(", ") || "Weltweit"} suchen`); };
+const zeigeSuche = () => { ueberall = false; zeigeOrt(); $("input", feldImKopf).value = seite.sucht?.() || ""; };
+const zeige = () => { zeichne($("#seite"), seite.teile()); zeigeOrt(); document.title = `${seite.titel} · Överblick`; };
 const staende = () => { try { return JSON.parse(sessionStorage.getItem(STAND)) || {}; } catch { return {}; } };
 const merkeStand = () => { if (seite) try { sessionStorage.setItem(STAND, JSON.stringify({ ...staende(), [seite.adresse()]: { y: scrollY, gezeigt: seite.lage() } })); } catch { /* privater Modus */ } };
 function oeffne(zurueck) {
@@ -57,12 +60,16 @@ document.addEventListener("submit", async (e) => {
 document.addEventListener("nachgeladen", () => { if (seite) { zeigeKopf(); zeige(); } });      // eine Seite hat Daten nachgeladen
 // Gesucht wird erst mit Eingabetaste oder Lupe, nie beim Tippen; ein geleertes Feld hebt die Suche auf
 function suche(feld) {
-  const text = feld.value, ziel = seite.suche(text); feld.blur();
+  const text = feld.value, ziel = ueberall && text.trim() ? weltweit(text) : seite.suche(text); feld.blur();
   if (!ziel) { history.replaceState(null, "", seite.adresse()); zeige(); return; }
   merkeStand(); history.pushState(null, "", ziel); oeffne(false);
 }
 document.addEventListener("keydown", (e) => { if (e.key === "Enter" && e.target.matches("[data-suche]")) { e.preventDefault(); suche(e.target); } });
 document.addEventListener("click", (e) => { const l = e.target.closest("[data-suchen]"); if (l) { e.preventDefault(); suche($("[data-suche]", l.parentElement)); } });
+document.addEventListener("click", (e) => {             // × an der Marke: steht schon ein Wort da, gleich weltweit suchen, sonst weiterschreiben
+  if (!e.target.closest("[data-weltweit]")) return; e.preventDefault();
+  const feld = $("[data-suche]", feldImKopf); ueberall = true; zeigeOrt(); if (feld.value.trim()) suche(feld); else feld.focus();
+});
 document.addEventListener("input", (e) => { if (e.target.matches("[data-suche]") && !e.target.value && seite.sucht?.()) { seite.suche(""); history.replaceState(null, "", seite.adresse()); zeige(); } });
 document.addEventListener("error", async (e) => {        // Bild bei IKEA nicht mehr da: gesichertes Foto, sonst leere Fläche
   const im = e.target; if (!(im instanceof HTMLImageElement) || im.dataset.ersatz) return;
@@ -91,7 +98,7 @@ async function neueVersion() {
   if (feldImKopf.contains(document.activeElement) || document.querySelector("form :focus")) return;      // nie beim Tippen
   sessionStorage.setItem("zc.n.geladen", da); merkeStand(); location.reload();
 }
-async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles(); for (const s of Object.values(SEITEN)) s.neuGeladen(); zeige(); melde("Neue Daten geladen."); }
+async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles(); await Promise.all([ladeProtokoll(), ladeBefunde()]); zeigeKopf(); for (const s of Object.values(SEITEN)) s.neuGeladen(); zeige(); melde("Neue Daten geladen."); }
 
 (async () => {
   history.scrollRestoration = "manual";
@@ -101,6 +108,7 @@ async function auffrischen() { if (!(await gibtNeues())) return; await ladeAlles
   await ladeAlles();
   oeffne(performance.getEntriesByType("navigation")[0]?.type !== "navigate");
   ladeProtokoll().then(() => { if (D.protokoll && lies(LS.notes, null) == null) merke(LS.notes, D.protokoll.sent?.at(-1)?.ts || new Date().toISOString()); zeigeKopf(); });
+  ladeBefunde().then(() => document.dispatchEvent(new Event("nachgeladen")));
   const besuch = () => merke(LS.lastVisit, new Date().toISOString());
   setTimeout(besuch, 60000);
   document.addEventListener("visibilitychange", () => { if (document.hidden) besuch(); else neueVersion().catch(() => {}).then(auffrischen).catch(() => {}); });

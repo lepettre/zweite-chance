@@ -54,7 +54,8 @@ elif [ "$OWN" = alles ]; then
   rm -rf out/pub/d out/pub/k && cp -r site/d out/pub/d && cp -r site/k out/pub/k || return 3
 elif [ "$OWN" = d ]; then
   rm -rf out/pub/d && cp -r site/d out/pub/d || return 3
-  [ -f "$fresh/d/handbuch.bin" ] && cp -f "$fresh/d/handbuch.bin" out/pub/d/handbuch.bin      # gehört dem Handbuch-Lauf
+  for f in handbuch.bin befunde.bin; do [ -f "$fresh/d/$f" ] && cp -f "$fresh/d/$f" "out/pub/d/$f"; done      # gehören dem Handbuch- und dem Prüfungs-Lauf
+  true
 else
   mkdir -p out/pub/k
   for f in "${FILES[@]}"; do [ -f "site/k/$f" ] && cp -f "site/k/$f" "out/pub/k/$f"; done

@@ -15,15 +15,18 @@ const LUPE = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="
 /** Seiten, die noch nicht umgezogen sind, öffnen in der bisherigen App. */
 export const ALT = (pfad) => `index.html#/${pfad}`;
 const BEREICHE = [["start", "Start", "#/start"], ["fundgrube", "Fundgrube", "#/fundgrube"], ["merkliste", "Merkliste", "#/merkliste"], ["sortiment", "Sortiment", "#/sortiment"], ["zeit", "Time Machine", "#/sortiment?tag=neu"], ["analyse", "Analyse", "#/analyse"]];
-export function kopf(aktiv, version, neu = 0) {
+export function kopf(aktiv, version, neu = 0, befunde = 0) {
   return `<div class="kopf"><a class="marke" href="#/start" aria-label="Überblick, zur Startseite"><img src="icons/icon.svg" alt="" width="22" height="22"><b>ÖVERBLICK</b> <small>${version}</small></a>
     <nav aria-label="Bereiche">${BEREICHE.map(([k, n, h]) => `<a href="${h}"${k === aktiv ? ' aria-current="page"' : ""}>${n}</a>`).join("")}</nav>
     <div data-platz></div>
-    <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="#/einstellungen" aria-label="Einstellungen"${aktiv === "einstellungen" ? ' aria-current="page"' : ""}>${RAD}</a></div></div>`;
+    <div class="dienste"><a href="#/merkliste?teil=nachrichten" aria-label="Benachrichtigungen${neu ? `, ${neu} neue` : ""}">${GLOCKE}${neu ? `<i>${neu}</i>` : ""}</a><a href="#/einstellungen" aria-label="Einstellungen${befunde ? `, ${befunde} offene Probleme` : ""}"${aktiv === "einstellungen" ? ' aria-current="page"' : ""}>${RAD}${befunde ? `<i>${befunde}</i>` : ""}</a></div></div>`;
 }
 
 /** Genau eines, im Kopf; app.js setzt je Seite, was es durchsucht */
-export const suchfeld = () => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><input type="search" data-suche autocomplete="off" enterkeyhint="search"></label>`;
+export const suchfeld = () => `<label class="suche"><button data-suchen aria-label="Suchen">${LUPE}</button><span data-ort></span><input type="search" data-suche autocomplete="off" enterkeyhint="search"></label>`;
+
+/** Wo gesucht wird, steht als Marke vor dem Feld: ort = ["Fundgrube", "Meine Märkte"]; × sucht überall. Ohne Marke gilt die Suche weltweit. */
+export const suchmarke = (ort) => (ort.length ? `<button data-weltweit aria-label="Nicht nur in ${esc(ort.join(", "))} suchen, sondern weltweit">${ort.map((t) => `<span>${esc(t)}</span>`).join("")} ×</button>` : "");
 
 /** Kopf einer Hauptseite: Der Name steht schon in der Navigation und die Trefferzahl an der Auswahl, beide werden hier nur vorgelesen */
 export const kopfzeile = (name) => `<h1 class="vorlesen">${esc(name)}</h1><p class="vorlesen" data-teil="summe" aria-live="polite"></p>`;
@@ -47,6 +50,8 @@ export const merkmale = (knopf, inhalt) => (inhalt || `<div class="reihe" role="
 export const feld = (offen, bereiche) => (offen ? `<div class="feld">${bereiche.filter((b) => b[1].includes("<button") && (offen !== "designer" || b[0] === "Designer")).map(([t, h, art]) => `<section class="${art || ""}"><h2>${esc(t)}</h2>${h}</section>`).join("")}<p class="merken"><button data-tu="filter" data-wert="">Schließen</button></p></div>` : "");
 /** Was aus dem Feld gewählt ist, bleibt sichtbar und lässt sich mit einem Tippen entfernen: l = [{ tu, wert, text, art }] */
 export const gewaehlt = (l) => (l.length ? `<p class="gewaehlt">${l.map((x) => `<button class="${x.art || ""}" data-tu="${x.tu}" data-wert="${esc(x.wert)}" aria-label="${esc(x.text)} entfernen">${esc(x.text)} ×</button>`).join("")}</p>` : "");
+/** Tage der Time Machine als Karten zum Wischen: t = { wert, an, tag, n, bilder, text }; Fotos zeigen die größten Änderungen, der Text fasst den Tag zusammen */
+export const tageskarten = (titel, l) => `<div class="reihe tage" role="group" aria-label="${esc(titel)}">${l.map((t) => `<button data-tu="tag" data-wert="${esc(t.wert)}" aria-pressed="${!!t.an}"><span><b>${esc(t.tag)}</b>${t.n == null ? "" : ` <small>${zahl(t.n)}</small>`}</span>${t.bilder ? `<span class="bilder">${t.bilder.map((b) => `<img src="${esc(b)}?f=xs" alt="" loading="lazy" decoding="async">`).join("")}</span>` : ""}${t.text ? `<span class="inhalt">${esc(t.text)}</span>` : ""}</button>`).join("")}</div>`;
 export const reiter = (name, titel, werte, aktiv) => `<div class="reiter" role="group" aria-label="${esc(titel)}">${werte.map(([w, t]) => `<button data-tu="${name}" data-wert="${w}" aria-pressed="${w === aktiv}">${t}</button>`).join("")}</div>`;
 export const hinweis = (html) => `<p class="hinweis">${html}</p>`;
 export const leer = (text) => `<p class="leer">${esc(text)}</p>`;
@@ -69,7 +74,7 @@ export const mehr = (gezeigt, gesamt, schritt) => (gesamt > gezeigt ? `<button c
 
 /** Eintrag mit Schalter: e = { bild, ziel, name, unter (HTML), knoepfe (HTML), id, an, formular (HTML) } */
 export const eintrag = (e) => { const auf = e.ziel ? `a href="${esc(e.ziel)}"` : "div", zu = e.ziel ? "a" : "div";
-  return `<div class="eintrag"><${auf} class="foto">${foto(e, "xs")}</${zu}><div><${auf} class="name">${esc(e.name)}</${zu}><p class="fakten">${e.unter}</p><p class="knoepfe">${e.knoepfe}</p></div><button class="schalter" role="switch" aria-checked="${e.an}" data-tu="melden" data-wert="${esc(e.id)}" aria-label="Nachricht per Telegram zu ${esc(e.name)}"></button>${e.formular || ""}</div>`; };
+  return `<div class="eintrag"><${auf} class="foto">${foto(e, "xs")}</${zu}><div><${auf} class="name">${esc(e.name)}</${zu}><p class="fakten">${e.unter}</p><p class="knoepfe">${e.knoepfe}</p></div><button class="schalter" role="switch" aria-checked="${e.an}" data-tu="melden" data-wert="${esc(e.id)}" aria-label="Nachricht zu ${esc(e.name)}"></button>${e.formular || ""}</div>`; };
 export const knopf = (tu, wert, text) => `<button data-tu="${tu}" data-wert="${esc(wert)}">${esc(text)}</button>`;
 /** Alarme in einer schmalen Reihe: roter Punkt = gefunden, antippen zeigt es; schwarz = gibt es noch nicht */
 export const alarmreihe = (alarme) => `<div class="reihe alarme" role="group" aria-label="Alarme"><form data-form="alarm"><input name="name" placeholder="Neuer Alarm" aria-label="Produktname, den es noch nicht gibt" autocomplete="off" enterkeyhint="done" required minlength="3"><button aria-label="Alarm anlegen">+</button></form>${alarme.map((x) => `<span class="${x.da ? "da" : ""}">${x.da ? `<a href="${esc(x.ziel)}" title="${esc(x.text)}">${esc(x.name)}</a>` : `<b title="${esc(x.text)}">${esc(x.name)}</b>`}<button data-tu="entfernen" data-wert="${esc(x.id)}" aria-label="Alarm ${esc(x.name)} entfernen">×</button></span>`).join("")}</div>`;

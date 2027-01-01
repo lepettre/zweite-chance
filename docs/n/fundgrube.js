@@ -1,6 +1,6 @@
 // Neubau, Seite Fundgrube. Alle Filter stehen direkt auf der Seite, jede Zahl sagt vorher, wie viele Produkte übrig bleiben.
 import { LS, esc, anzahl, vorTagen, zeitpunkt, merke, melde } from "./basis.js";
-import { D, meine, marktName, entfernung, standort, veraltet, herzen, speichereRegeln, neueId, TECHNIK, designerVon, designerRoh } from "./daten.js";
+import { D, melder, meine, marktName, entfernung, standort, veraltet, herzen, speichereRegeln, neueId, TECHNIK, designerVon, designerRoh } from "./daten.js";
 import { auswerten, jeName } from "./filter.js";
 import { KATEGORIE, kategorieName } from "./waren.js";
 import { treffer as trefferZu, nameVon, verstanden, alleTreffer } from "./auftraege.js";
@@ -94,9 +94,9 @@ const ohneTelegram = () => [z.kat && "kat", z.technik && "technik", ["neu", "weg
 const nurDesigner = () => z.designer && !z.q && !z.kat && !z.technik && !z.merkmal && !z.zustand;
 function suchenZeile() {
   if (z.auftrag || (!z.q && !z.kat && !z.technik && !z.merkmal && !z.zustand && !z.designer)) return "";
-  if (z.designer) return nurDesigner() ? `<p class="merken"><button data-tu="merken">${esc(z.designer)} folgen</button> Telegram meldet neue Angebote</p>` : `<p class="merken">Einem Designer folgen geht ohne weitere Filter.</p>`;
+  if (z.designer) return nurDesigner() ? `<p class="merken"><button data-tu="merken">${esc(z.designer)} folgen</button> ${melder()} meldet neue Angebote</p>` : `<p class="merken">Einem Designer folgen geht ohne weitere Filter.</p>`;
   const o = ohneTelegram();
-  return `<p class="merken"><button data-tu="merken">Als Suche merken</button> ${o.length ? `ohne Nachricht, denn Telegram kann noch nicht nach ${esc(o.join(" und "))} filtern` : "Telegram meldet neue Treffer"}${z.q ? ` · <a href="#/sortiment?q=${encodeURIComponent(z.q)}">„${esc(z.q)}“ im weltweiten Sortiment</a>` : ""}</p>`;
+  return `<p class="merken"><button data-tu="merken">Als Suche merken</button> ${o.length ? `ohne Nachricht, denn Meldungen gehen noch nicht nach ${esc(o.join(" und "))}` : `${melder()} meldet neue Treffer`}${z.q ? ` · <a href="#/sortiment?q=${encodeURIComponent(z.q)}">„${esc(z.q)}“ im weltweiten Sortiment</a>` : ""}</p>`;
 }
 export function alsRegel(z, eigene) {
   const markt = z.markt === "alle" ? [] : z.markt === "meine" ? [...eigene] : z.markt.split(","), ui = {};
@@ -129,10 +129,10 @@ export const tu = {
     if (nurDesigner()) { const markt = z.markt === "alle" ? [] : z.markt === "meine" ? [...meine()] : z.markt.split(","); await speichereRegeln({ dazu: [{ id: neueId(), name: `Folgen: Designer ${z.designer}`, enabled: true, notify: true, sub: { k: "des", v: z.designer, raw: designerRoh(z.designer) }, stores: markt }] }); melde(`Du folgst ${z.designer}.`); return; }
     const o = ohneTelegram();
     await speichereRegeln({ dazu: [{ id: neueId(), enabled: true, notify: !o.length, ...alsRegel(z, meine()) }] });
-    melde(`Gemerkt. ${o.length ? "Du findest sie bei deinen Suchaufträgen." : "Telegram meldet neue Treffer."}`);
+    melde(`Gemerkt. ${o.length ? "Du findest sie bei deinen Suchaufträgen." : `${melder()} meldet neue Treffer.`}`);
   },
 };
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
 export const sucht = () => z.q;
-export const suchort = "In Fundgrube";
+export const suchort = () => ["Fundgrube", z.markt === "meine" ? "Meine Märkte" : z.markt === "alle" ? "" : z.markt.split(",").map(marktName).join(", ")].filter(Boolean);
 export const neuGeladen = () => { katFolge = null; };

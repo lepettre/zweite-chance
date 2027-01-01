@@ -1,6 +1,6 @@
 // Neubau, Artikelseite: Angebot, Produkt und Artikel aus dem Ausland auf einer Seite. Zuerst alle Details, danach das Umfeld.
 import { ZC, esc, zahl, anzahl, euro, preis, vorTagen, melde, tag } from "./basis.js";
-import { D, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, ladeVerlauf, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
+import { D, melder, meine, marktName, herzen, herzRegeln, inMaerkten, fuehrt, ladeVerlauf, vorraetig, verlauf, letzteAenderung, wegSeit, ladeArchiv, ladeDetails, speichereRegeln, neueId } from "./daten.js";
 import { klartext } from "./worte.js";
 import { ware, land, flagge, vergleichbar, inLandeswaehrung, bildVon, prozent, befristet, zwillingArtikel, auslandNach, lateinisch, kategorieName, KLASSEN, aehnlich, nochImMarkt, beiIkea } from "./waren.js";
 import { meldet } from "./auftraege.js";
@@ -79,7 +79,7 @@ function haupt() {
     : `<p class="betrag">${w.ab ? "<small>ab</small> " : ""}${preis(w.preis)}</p>${a && !a.weg ? `<p>${a.prev ? `<b class="gut">reduziert</b>, vorher ${euro(a.prev)}${a.vto ? `, gilt bis ${datum(a.vto)}${befristet(a) ? "" : " (dauerhafte Senkung)"}` : ""}` : c?.von ? `${c.auf < c.von ? `<b class="gut">gesenkt</b>` : `<b class="teurer">erhöht</b>`} am ${datum(c.am)}, vorher ${euro(c.von)}` : `<span class="still">seit ${datum(D.ersterTag)} unverändert</span>`}</p>` : w.euro.length > 1 ? `<p class="still">${spanne(w.euro)}, umgerechnet nach EZB-Kurs</p>` : ""}`;
   const s = stand(), art = o && !a ? o.art : w.art;
   return `<h1>${esc(titel)}</h1><p class="unter">${esc([klartext(art), a?.col, a?.measure].filter(Boolean).join(", "))}</p>${marken(a, !o)}${kosten}
-    <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? "Telegram meldet Angebote" : "Bei Angebot per Telegram melden"}</button></p>${s ? hinweis(s) : ""}
+    <p class="tasten">${herz(w.no, titel, herzen().has(w.no))}<button data-tu="glocke" aria-pressed="${an}">${an ? `${melder()} meldet Angebote` : "Bei Angebot melden"}</button></p>${s ? hinweis(s) : ""}
     ${o ? angebot() : ""}
     ${varianten.length > 1 ? `<h2>${anzahl(varianten.length, "Variante", "Varianten")}</h2><div class="varianten">${(offen.varianten ? varianten : varianten.filter((v, i) => i < reiheVoll || v.id === w.id).slice(-reiheVoll - 1).filter((v, i, l) => l.length <= reiheVoll || v.id === w.id || i < reiheVoll - 1)).map((v) => `<a href="#/artikel?id=${encodeURIComponent(v.id)}"${v.id === w.id ? ' aria-current="true"' : ""}><span class="foto"><img src="${esc(v.fremd ? v.fremd[2] : bildVon(v))}?f=xxs" alt="" loading="lazy"></span><span>${esc(v.fremd ? ZC.fmtArticle(v.id) : variante(v, varianten))}</span><small>${v.fremd ? euro(ware(v.id.replace(/^s/, "")).preis) : v.weg ? "ausgelistet" : euro(v.price)}</small></a>`).join("")}</div>${varianten.length > reiheVoll && !offen.varianten ? `<p class="merken"><button data-tu="alleVarianten">alle ${varianten.length} zeigen</button></p>` : ""}` : ""}
     <p class="tasten">${o?.aktiv && o.roh.link ? `<a href="${esc(o.roh.link)}" target="_blank" rel="noopener">Angebot bei IKEA öffnen</a>` : ""}${a && !a.weg ? `<a href="https://www.ikea.com/de/de/p/${esc(a.slug)}/" target="_blank" rel="noopener">Artikel bei IKEA öffnen</a>` : !a && w.x?.[4] ? `<a href="${esc(w.x[4])}" target="_blank" rel="noopener">Bei IKEA ${esc(land(w.x[3]))} öffnen</a>` : ""}</p>`;
@@ -151,6 +151,6 @@ export const tu = {
   async glocke() {
     const r = herzRegeln(w.no), an = r.some(meldet);
     await speichereRegeln({ dazu: r.length ? r.map((x) => ({ ...x, notify: !an, enabled: true })) : [{ id: neueId(), name: `${titel} ${ZC.fmtArticle(w.no)}`, enabled: true, notify: true, article_numbers: [ZC.fmtArticle(w.no)] }] });
-    melde(an ? "Keine Nachricht mehr. Der Artikel bleibt gemerkt." : `Telegram meldet, sobald „${esc(titel)}“ in einer Fundgrube steht.`);
+    melde(an ? "Keine Nachricht mehr. Der Artikel bleibt gemerkt." : `${melder()} meldet, sobald „${esc(titel)}“ in einer Fundgrube steht.`);
   },
 };

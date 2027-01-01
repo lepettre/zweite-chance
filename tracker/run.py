@@ -132,7 +132,7 @@ def process(snapshot: dict, settings: dict, t0: float) -> dict:
             notified[key] = ts
     else:
         queued = {m["key"] for m in outbox}
-        outbox.extend(m for m in watch.queue(hits, notified, ts) if m["key"] not in queued)
+        outbox.extend({**m, "ts": ts} for m in watch.queue(hits, notified, ts) if m["key"] not in queued)
     storage.write_bin("state.bin", state)
     storage.write_bin("watchlist.bin", {"rules": rules, "store_groups": groups})
     print(f"[watch] Merkliste: {len(rules)} Regeln (Quelle: {rules_src}), {len(hits)} Treffer, {len(outbox)} im Postausgang")
@@ -162,7 +162,7 @@ def process(snapshot: dict, settings: dict, t0: float) -> dict:
         "updated": ts, "last_run": run, "stores": st_meta, "archive_months": months, "archive_hash": arch_hashes,
         "total_offers": len(db), "active": active, "current_version": version,
         "worker": watch.worker_base() or None,
-        "hits_this_run": len(hits), "telegram_queued": len(outbox), "schema": 2})
+        "hits_this_run": len(hits), "telegram_queued": len(outbox), "telegram": not watch.telegram_aus(), "schema": 2})
     print(f"[run] fertig: {len(ok)}/{len(stores)} Maerkte ok, {active} aktiv, {counts}, {len(hits)} Treffer")
     return run
 

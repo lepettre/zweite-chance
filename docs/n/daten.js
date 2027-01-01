@@ -95,7 +95,8 @@ function merkmaleErgaenzen(d) {
   for (const [r, ids] of Object.entries(des)) { const p = wer.get(r); if (p) { const n = [...new Set(p.map((x) => x.name))]; for (const id of ids) personen.set(id, n); } }
   for (const [id, c] of Object.entries(d.cat || {})) { const a = D.artikel.get(id); if (a && !a.cat) a.cat = c; }
   for (const [id, c] of Object.entries(d.col || {})) { const a = D.artikel.get(id); if (a && !a.col) a.col = c; }
-  return { roh, material, personen };
+  const technik = new Map(); for (const [n, ids] of Object.entries(d.technik || {})) for (const id of ids) technik.set(id, [...(technik.get(id) || []), n]);      // steht nur auf der Produktseite
+  return { roh, material, personen, technik };
 }
 // Sortiment je Markt: ein Bit je Artikel (geführt, vorrätig)
 const bits = (t) => (t ? Uint8Array.from(atob(t), (c) => c.charCodeAt(0)) : new Uint8Array(0)), an = (b, i) => ((b[i >> 3] >> (i & 7)) & 1) === 1;
@@ -148,29 +149,32 @@ export function kategorieLerner(liste, hole = (a) => kategorieZu(a.id)) {
   };
 }
 
-/* Technik aus Name, Art und Kategorie; USB, Bluetooth und Matter heißen fast überall gleich */
+/* Technik, in dieser Reihenfolge: 1. IKEAs Kategoriepfad  2. IKEAs Bereich und Abteilung, wo der Pfad fehlt  3. was Name, Art oder Produktseite ausdrücklich nennen (USB, Bluetooth, Matter, LED, smart) */
 export const TECHNIK = ["Elektro", "USB", "Bluetooth", "Matter", "Licht", "Smart"];
 const LICHT = "Lighting & Home electronics";
-function technik(text, kat, bereich) {
-  const f = [];
-  if (/\busb\b/i.test(text)) f.push("USB");
-  if (/bluetooth|블루투스|ブルートゥース|บลูทูธ|בלוטות|بلوتوث/i.test(text)) f.push("Bluetooth");
-  if (/\bmatter\b/i.test(text)) f.push("Matter");
-  if (/\bled\b/i.test(text) || (kat === LICHT && /lamp|light|lighting/i.test(bereich))) f.push("Licht");
-  if (/\bsmart|dirigera|zigbee/i.test(`${text} ${bereich}`)) f.push("Smart");
-  return f.length || kat === LICHT ? ["Elektro", ...f] : f;
+const PFAD_LICHT = /(^| › )(Beleuchtung|Außenleuchten|Weihnachtsbeleuchtung|Schrankbeleuchtung|Badezimmer Beleuchtung|Küchenbeleuchtung|Leuchten für Kinder|Spiegel mit Beleuchtung|Smart Home Beleuchtung)( › |$)/;
+const PFAD_STROM = /(^| › )(Heimelektronik|Smart Home|Elektrogeräte|Waschmaschinen & Trockner|Elektrisch verstellbare Sofas)( › |$)/;
+const PFAD_ZUBEHOER = /(^| › )(Lampenschirme|Lampenschirme für Leuchtsterne|Elektrogerätezubehör|Filter für Dunstabzugshauben & Abluftrohre)( › |$)/;
+function technik(text, kat, bereich, pfad = "", seite = []) {
+  const f = [], licht = PFAD_LICHT.test(pfad);
+  if (/\busb\b/i.test(text) || seite.includes("USB")) f.push("USB");
+  if (/bluetooth|블루투스|ブルートゥース|บลูทูธ|בלוטות|بلوتوث/i.test(text) || seite.includes("Bluetooth")) f.push("Bluetooth");
+  if (/\bmatter\b/i.test(text) || seite.includes("Matter")) f.push("Matter");
+  if (licht || /\bled\b|mit beleuchtung/i.test(text) || (kat === LICHT && /lamp|light|lighting/i.test(bereich))) f.push("Licht");
+  if (/\bsmart|dirigera|zigbee/i.test(`${text} ${bereich}`) || seite.includes("Smart")) f.push("Smart");
+  return f.length || kat === LICHT || PFAD_STROM.test(pfad) ? ["Elektro", ...f] : f;
 }
 /** Kühlen, Kochen, Waschen: IKEA führt diese Geräte unter Küche, nicht unter Elektronik */
 const KUECHENGERAET = /^(Hobs|Cooling|Extractor|Ovens|Microwaves|Dishwashers|Laundry appliances)/;      // „Laundry & laundry accessories“ sind Körbe und Bügelbretter
 /** Zubehör ohne Strom (Schirme, Filter, Halter) ist keine Technik, auch wenn IKEA es unter Leuchten oder Geräten führt */
-const OHNE_STROM = /^(?!.*\+)(Hängeleuchtenschirm|Leuchtenschirm|Schirm für|Schirmring|Gasfilter|Partikelfilter|Filter-Set|Verlängerungsstange|Deckenhaken|Kabelhalter|Leuchtenhalter|Wandhalterung|Regalhalterung|Front für|Schranksperre)/;
+const OHNE_STROM = /^(?!.*\+)(Hängeleuchtenschirm|Leuchtenschirm|Schirm für|Schirmring|Gasfilter|Partikelfilter|Kohlefilter|Filter-Set|Verlängerungsstange|Deckenhaken|Kabelhalter|Kabelkanal|Kabelsammler|Kabelbox|Leuchtenhalter|Teelichthalter|Mobiltelefonhalter|Tablet-Halter|Halter für|Sockel für|Wandhalterung|Regalhalterung|Front für|Schranksperre)/;
 export const geraet = (id) => KUECHENGERAET.test(D.artikel.get(id)?.pa || D.laender?.x?.[id]?.[7] || D.verlauf?.x?.[id]?.[7] || "");
 const technikMerker = new Map();
 export function technikVon(id) {
   if (technikMerker.has(id)) return technikMerker.get(id);
-  const a = D.artikel.get(id), x = D.laender?.x?.[id] || D.verlauf?.x?.[id];
-  const t0 = technik(a && !a.huelle ? `${a.name} ${a.kind} ${a.cat}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "", kategorieZu(id), a?.pa || x?.[7] || "");
-  const art = a && !a.huelle ? a.kind : x?.[8] || x?.[1] || "", t = OHNE_STROM.test(art) ? [] : !t0.length && geraet(id) ? ["Elektro"] : t0; technikMerker.set(id, t); return t;
+  const a = D.artikel.get(id), da = a && !a.huelle, x = D.laender?.x?.[id] || D.verlauf?.x?.[id], pfad = (da ? a.cat : x?.[9]) || "";
+  const t0 = technik(da ? `${a.name} ${a.kind} ${a.cat}` : x ? `${x[0]} ${x[1]} ${x[5] || ""}` : "", kategorieZu(id), a?.pa || x?.[7] || "", pfad, D.merkmale?.technik.get(id));
+  const art = da ? a.kind : x?.[8] || x?.[1] || "", t = OHNE_STROM.test(art) || PFAD_ZUBEHOER.test(pfad) ? [] : !t0.length && geraet(id) ? ["Elektro"] : t0; technikMerker.set(id, t); return t;
 }
 
 // Angebote, die beim allerersten Abruf schon da waren, tragen denselben Zeitstempel und gelten nie als neu
@@ -286,7 +290,14 @@ export const herzen = () => new Set(D.regeln.filter(istHerz).map((r) => ZC.normA
 
 /* ---------- Glocke ---------- */
 export async function ladeProtokoll() { if (D.protokoll === undefined) D.protokoll = await wennDa("d/state.bin", D.meta?.updated); return D.protokoll; }
-export const neueNachrichten = () => { const seit = lies(LS.notes, null); return seit ? (D.protokoll?.sent || []).filter((m) => m.ts > seit).length : 0; };
+/** Gesendetes und, solange Telegram aus ist, auch Wartendes; ohne Zeit (vor 2.109 vorgemerkt) gilt es als gelesen */
+export const gemeldet = () => [...(D.protokoll?.sent || []), ...(D.protokoll?.outbox || []).map((m) => ({ ...m, wartet: true }))];
+export const neueNachrichten = () => { const seit = lies(LS.notes, null); return seit ? gemeldet().filter((m) => m.ts > seit).length : 0; };
+/** Wer Treffer meldet: steht so in allen Hinweisen */
+export const melder = () => (D.meta?.telegram === false ? "Die App" : "Telegram");
+/** Offene Befunde der Prüfungen und fehlgeschlagene Läufe; fehlt die Datei, ist noch nichts gemeldet */
+export async function ladeBefunde() { D.befunde = await wennDa("d/befunde.bin"); return D.befunde; }
+export const offeneBefunde = () => (D.befunde?.liste || []).filter((e) => !e.bis);
 
 /* ---------- Gesicherte Fotos, falls IKEA ein Bild nicht mehr liefert ---------- */
 let fotoVerzeichnis; const fotoPakete = new Map();

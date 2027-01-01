@@ -24,7 +24,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        teil: [code, fundgrube, ansichten, abgleich, seiten-1, seiten-2, seiten-3, seiten-4, seiten-5, seiten-6]
+        teil: [code, fundgrube, ansichten, abgleich, seiten-1, seiten-2, seiten-3, seiten-4, seiten-5, seiten-6, iphone-1, iphone-2, iphone-3]
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-python@v6
@@ -39,19 +39,59 @@ jobs:
         if: matrix.teil != 'code'
         run: |
           npm install --silent --no-save --prefix "$RUNNER_TEMP/pw" playwright@1.63.0
-          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps chromium > /dev/null
+          "$RUNNER_TEMP/pw/node_modules/.bin/playwright" install --with-deps ${{ startsWith(matrix.teil, 'iphone') && 'webkit' || 'chromium' }} > /dev/null
       - name: Prüfen
         env:
           ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
         run: NODE_PATH="$RUNNER_TEMP/pw/node_modules" bash scripts/pruefe.sh "${{ matrix.teil }}"
-      - name: Befund melden
+      - name: Befund zeigen
         if: failure()
-        env:
-          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
-          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
-          PROBLEM_LEISE: "1"
         run: |
-          echo "Einzelheiten stehen nur in der Telegram-Nachricht. Hier nur das Stichwort, ohne Zahlen und Daten:"
+          echo "Einzelheiten stehen nur in der App unter Einstellungen. Hier nur das Stichwort, ohne Zahlen und Daten:"
           grep -o 'Zurück: [0-9]* -> [0-9]*, [0-9]* -> [0-9]*\|\[WEG [^]]*\]' pruefung.log 2>/dev/null || true      # nur Zahlen und Seitennamen
           grep -v 'ohne Befund\|Bildschirm\|^gleich\|geprüft' pruefung.log 2>/dev/null | tail -n 8 | cut -d: -f1,2 | sed 's/[0-9]\+/#/g' | cut -c1-60 || true
-          python -m tracker.problem "Prüfung ${{ matrix.teil }} mit Befund (${{ github.event_name == 'workflow_run' && 'nach Datenlauf, veröffentlichte App und Daten prüfen' || 'App wird nicht veröffentlicht' }}). $(grep -v 'ohne Befund\|Bildschirm\|^gleich' pruefung.log 2>/dev/null | tail -n 5 | cut -c1-300)"
+      - name: Ergebnis verschlüsselt übergeben
+        if: always()
+        env:
+          ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
+        run: python -m tracker.befunde teil "${{ matrix.teil }}" pruefung.log "${{ job.status == 'success' && 'ok' || 'befund' }}" "ergebnis-${{ matrix.teil }}.bin"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ergebnis-${{ matrix.teil }}
+          path: ergebnis-${{ matrix.teil }}.bin
+          overwrite: true
+
+  # Nach Datenläufen stehen Befunde und fehlgeschlagene Läufe in der App (Einstellungen), verschlüsselt
+  melden:
+    needs: pruefung
+    if: ${{ !cancelled() && github.ref == 'refs/heads/main' && github.event_name == 'workflow_run' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    env:
+      ZC_PASSWORD: ${{ secrets.ZC_PASSWORD }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: python -m pip install -q -r requirements.txt
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: ergebnis-*
+          path: ergebnisse
+      - name: In der App zeigen
+        run: |
+          mkdir -p ergebnisse
+          for w in "Abruf scrape" "Katalog katalog" "Länder laender" "Sortiment sortiment" "Details details"; do
+            set -- $w; s="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/$2.yml/runs?branch=main&status=completed&per_page=1" --jq '.workflow_runs[0].conclusion // ""' || true)"
+            jq -n --arg n "$1" --arg s "$s" '{($n): $s}'
+          done | jq -s add > laeufe.json
+          bash scripts/fetch_site.sh
+          python -m tracker.befunde sammeln ergebnisse laeufe.json site/d/befunde.bin extra/d/befunde.bin
+          if [ -f extra/d/befunde.bin ]; then bash scripts/publish.sh extra; fi

@@ -1,7 +1,7 @@
 // Neubau, Seite Einstellungen: oben Stand und Probleme, dann meine Märkte und Länder, zuletzt Sicherung und Rohdaten.
 import { weltweit } from "./filter.js";
 import { ZC, LS, HEUTE, esc, zahl, anzahl, lies, merke, melde, tag, tageBis, zeitpunkt, doppeltBestaetigt } from "./basis.js";
-import { D, einmal, meine, meineLaender, marktName, veraltet, speichereRegeln, inMaerkten } from "./daten.js";
+import { D, einmal, meine, meineLaender, marktName, veraltet, speichereRegeln, inMaerkten, offeneBefunde } from "./daten.js";
 import { land, flagge, inEuro } from "./waren.js";
 import * as sortiment from "./sortiment.js";
 import { ALT, reihe, zwischentitel, knopf } from "./bausteine.js";
@@ -18,11 +18,17 @@ export const geruest = () => `<div class="titel eins"><div><h1>Einstellungen</h1
   <form class="tasten" data-form="einspielen"><input type="file" name="datei" accept=".json,application/json" aria-label="Sicherungsdatei" required><button>Sicherung einspielen</button></form>
   <div data-teil="daten"></div>`;
 
+const TEIL = { "pruefung:code": "Programm", "pruefung:fundgrube": "Fundgrube", "pruefung:ansichten": "bisherige App", "pruefung:abgleich": "Zahlen beider Apps" };
+/** Befund in Worten, darunter klein die Einzelheiten */
+const befund = (e) => { const lauf = e.was.startsWith("lauf:"); return `${lauf ? esc(e.text[0].replace(/\.$/, "")) : `Prüfung ${esc(TEIL[e.was] || (/iphone/.test(e.was) ? "am iPhone" : "der Ansichten"))}: ${anzahl(e.text.length, "Abweichung", "Abweichungen")}`}, seit ${zeitpunkt(e.von)}.${lauf ? "" : ` <span class="still">${esc(e.text.join(" · "))}</span>`}`; };
 const lebt = (a) => !a.huelle && !a.weg;
 /** Dieselben Zahlen wie im Sortiment: Produkte, alle Farben und Größen zusammen */
 const produktzahlen = einmal(() => Object.fromEntries(["alle", "ausland", "de"].map((ort) => [ort, sortiment.vorschau({ ort }, 1).n])));
 function probleme() {
   const l = [], L = D.laender?.countries || [], alt = L.filter((c) => tageBis(c.updated) > 2), halb = L.filter((c) => !c.full);
+  for (const e of offeneBefunde()) l.push(befund(e));
+  if (D.befunde && tageBis(D.befunde.stand) > 1) l.push(`Seit ${zeitpunkt(D.befunde.stand)} wurde nicht mehr geprüft`);
+  if (D.meta.telegram === false) l.push("Telegram ist ausgeschaltet. Neue Treffer stehen unter Merkliste, Nachrichten.");
   if (!D.dienst.ok) l.push(esc(D.dienst.fehler));
   if (D.luecken.length) l.push(`Nicht geladen: ${esc(D.luecken.join(", "))}`);
   for (const m of veraltet([])) l.push(`${esc(m.name)}: IKEA liefert seit ${zeitpunkt(m.last_ok)} keine Angebote`);

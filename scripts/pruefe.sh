@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Eine Prüfung: pruefe.sh code|fundgrube|ansichten|abgleich|seiten-1..6
+# Eine Prüfung: pruefe.sh code|fundgrube|ansichten|abgleich|seiten-1..6|iphone-1..3
 # Geprüft wird docs/ mit den veröffentlichten Daten. Das Protokoll (pruefung.log) enthält Daten und erscheint nie im öffentlichen Lauf.
 set -uo pipefail
 cd "$(dirname "$0")/.."
@@ -17,6 +17,7 @@ pruefe() {
     ansichten) node tests/ui_check.js "$seite" ;;
     abgleich) node tests/abgleich.js "$seite" tests/regeln_probe.json ;;
     seiten-[1-6]) TEIL="${teil#seiten-}/6" node tests/neubau_seiten.js "$seite" ;;
+    iphone-[1-3]) MOTOR=webkit TEIL="${teil#iphone-}/3" node tests/neubau_seiten.js "$seite" ;;      # Safari-Motor, nur Handygröße
     *) echo "Unbekannter Teil $teil"; return 1 ;;
   esac
 }

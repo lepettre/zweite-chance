@@ -1,6 +1,6 @@
 // Neubau, Seite Merkliste: gemerkte Artikel, Suchaufträge und Nachrichten an einem Ort. Entfernen immer doppelt bestätigt.
 import { ZC, HEUTE, esc, zahl, anzahl, fold, melde, zeitpunkt, tag, LS, lies, merke, doppeltBestaetigt } from "./basis.js";
-import { D, TECHNIK, meine, marktName, herzen, herzRegeln, speichereRegeln, neueId, meineLaender, designerVon, fuehrt, ladeVerlauf, ladeArchiv, ladeProtokoll, fruehereStaende, frueherenStand } from "./daten.js";
+import { D, TECHNIK, melder, gemeldet, meine, marktName, herzen, herzRegeln, speichereRegeln, neueId, meineLaender, designerVon, fuehrt, ladeVerlauf, ladeArchiv, ladeProtokoll, fruehereStaende, frueherenStand } from "./daten.js";
 import { auswerten, ausAdresse, alsAdresse } from "./filter.js";
 import { ware, kategorieName, land, bildVon } from "./waren.js";
 import { artVon, meldet, gemerktAm, nameVon, wortVon, maerkteVon, treffer, alarme, nachrichten, suchwortZu, verstanden } from "./auftraege.js";
@@ -17,7 +17,7 @@ export const lage = () => gezeigt;
 export const adresse = () => alsAdresse("merkliste", z, VORGABE);
 export const suche = (text) => { z.q = text.trim(); gezeigt = SCHRITT; };
 export const sucht = () => z.q;
-export const suchort = "In Merkliste";
+export const suchort = () => ["Merkliste", { auftraege: "Suchen", nachrichten: "Nachrichten" }[z.teil]].filter(Boolean);
 export const neuGeladen = () => { meldungen = null; ladeMeldungen(); };
 export const geruest = () => `${kopfzeile("Merkliste")}
   <div data-teil="hinweise"></div><div data-teil="teile"></div><div data-teil="alarme"></div><div data-teil="ort"></div>
@@ -67,9 +67,9 @@ function auftragsTeile() {
   const arten = [["suche", "Suchen", (r) => ["suche", "folgen"].includes(artVon(r))], ["herz", "Gemerkte Artikel", (r) => artVon(r) === "herz"], ["alarm", "Alarme", (r) => artVon(r) === "alarm"]];
   const passt = (r) => !z.q || fold(`${nameVon(r)} ${wortVon(r)}`).includes(fold(z.q)), l = D.regeln.filter((r) => passt(r) && arten.find((x) => x[0] === z.art)?.[2](r)).map((r) => ({ r, os: r.alarm ? [] : treffer(r) })).sort((a, b) => b.os.length - a.os.length || nameVon(a.r).localeCompare(nameVon(b.r), "de"));
   return {
-    summe: `${anzahl(D.regeln.filter(meldet).length, "Eintrag meldet", "Einträge melden")} per Telegram`, alarme: "", ort: "", kat: "", feld: "",
+    summe: `${anzahl(D.regeln.filter(meldet).length, "Eintrag meldet", "Einträge melden")}`, alarme: "", ort: "", kat: "", feld: "",
     wahl: reihe("art", "Art", [arten.map(([w, t, f]) => ({ wert: w, text: t, n: D.regeln.filter((r) => passt(r) && f(r)).length, an: z.art === w, immer: true }))]),
-    sort: `<p class="still">Schalter an: Telegram meldet, wenn dazu ein Angebot neu in einer Fundgrube steht, wieder auftaucht oder billiger wird.${z.art === "suche" ? ` Neue Suche: <a href="#/fundgrube">in der Fundgrube filtern und merken</a>` : ""}</p>`,
+    sort: `<p class="still">Schalter an: ${melder()} meldet, wenn dazu ein Angebot neu in einer Fundgrube steht, wieder auftaucht oder billiger wird.${z.art === "suche" ? ` Neue Suche: <a href="#/fundgrube">in der Fundgrube filtern und merken</a>` : ""}</p>`,
     liste: l.length ? `<div class="eintraege">${l.map(auftrag).join("")}</div>` : leer("Hier steht noch nichts."),
     mehr: fruehere(),
   };
@@ -98,15 +98,15 @@ function ladeMeldungen() {
 }
 function nachrichtenTeile() {
   if (!meldungen) return { summe: "", alarme: "", ort: "", kat: "", feld: "", wahl: "", sort: "", liste: `<p class="still">Lade …</p>`, mehr: "" };
-  if (D.protokoll) merke(LS.notes, D.protokoll.sent?.at(-1)?.ts || new Date().toISOString());      // ab jetzt gelesen
-  const da = (x) => x.os.some((o) => o.aktiv), alle = meldungen.map((x) => ({ ...x, suche: fold(`${x.name} ${x.fuer} ${x.os.map((o) => `${o.name} ${o.art} ${marktName(o.markt)}`).join(" ")}`), stand: [da(x) ? "da" : "weg", x.fehlte ? "fehlte" : "gesendet"] }));
+  if (D.protokoll) merke(LS.notes, gemeldet().map((m) => m.ts || "").sort().pop() || new Date().toISOString());      // ab jetzt gelesen
+  const da = (x) => x.os.some((o) => o.aktiv), alle = meldungen.map((x) => ({ ...x, suche: fold(`${x.name} ${x.fuer} ${x.os.map((o) => `${o.name} ${o.art} ${marktName(o.markt)}`).join(" ")}`), stand: [da(x) ? "da" : "weg", x.fehlte ? "fehlte" : x.wartet ? "wartet" : "gesendet"] }));
   const { treffer: l, n, werte } = auswerten(alle, z, { stand: { trifft: (x, v) => x.stand.includes(v), werte: (x) => ["", ...x.stand] }, fuer: { trifft: (x, v) => x.fuer === v, werte: (x) => ["", x.fuer] } }, (x) => x);
   const wahl = (k, w, t, rest = {}) => ({ wert: w, text: t, n: n(k, w), an: z[k] === w, ...rest }), tage = new Map();
   for (const x of l.slice(0, gezeigt)) { const t = new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(new Date(x.ts)); (tage.get(t) || tage.set(t, []).get(t)).push(x); }
   return {
     summe: `${zahl(l.length)} Nachrichten`, alarme: "", ort: "", feld: "",
     kat: reihe("fuer", "Eintrag", [[wahl("fuer", "", "Alle Einträge", { immer: true }), ...[...new Set([...werte("fuer"), z.fuer])].filter(Boolean).sort((a, b) => n("fuer", b) - n("fuer", a) || a.localeCompare(b, "de")).map((f) => wahl("fuer", f, f))]], "senkrecht"),
-    wahl: reihe("stand", "Stand", [[wahl("stand", "", "Alle", { immer: true }), wahl("stand", "da", "Noch da"), wahl("stand", "gesendet", "Gesendet"), wahl("stand", "fehlte", "Nicht gemeldet")]]),
+    wahl: reihe("stand", "Stand", [[wahl("stand", "", "Alle", { immer: true }), wahl("stand", "da", "Noch da"), wahl("stand", "gesendet", "Gesendet"), wahl("stand", "wartet", "Nur in der App"), wahl("stand", "fehlte", "Nicht gemeldet")]]),
     sort: z.stand === "fehlte" ? `<p class="still">Bis 25.12.2026 lehnte der Hilfsdienst das Passwort ab. Was du ab dem 23.11. gemerkt hast, kannte Telegram deshalb nicht. Hier stehen die passenden Angebote aus dieser Zeit.</p>` : !D.protokoll ? hinweis("Die gesendeten Nachrichten konnten nicht geladen werden.") : "",
     liste: l.length ? [...tage].map(([t, xs]) => `${zwischentitel(t === HEUTE ? "Heute" : datum(t))}${liste(xs.map(nachricht), herzen(), false)}`).join("") : leer("Dazu gibt es keine Nachricht."),
     mehr: mehr(Math.min(gezeigt, l.length), l.length, SCHRITT),
@@ -123,7 +123,7 @@ export function teile() {
   const t = (w, text, n) => ({ wert: w, text, n, an: z.teil === w, immer: true });
   return { ...(TEILE[z.teil] || artikelTeile)(),
     hinweise: D.dienst.ok ? "" : hinweis(`${esc(D.dienst.fehler)} Gezeigt wird der letzte gesicherte Stand; Änderungen gehen gerade nicht.`),
-    teile: unterseiten("teil", "Bereich der Merkliste", [[t("artikel", "Artikel", herzen().size), t("auftraege", "Suchen und Telegram", D.regeln.length), t("nachrichten", "Nachrichten", meldungen?.length)]]) };
+    teile: unterseiten("teil", "Bereich der Merkliste", [[t("artikel", "Artikel", herzen().size), t("auftraege", "Suchen und Meldungen", D.regeln.length), t("nachrichten", "Nachrichten", meldungen?.length)]]) };
 }
 
 /* ---------- Antippen ---------- */
@@ -133,7 +133,7 @@ export const tu = {
   teil(w) { z = { ...VORGABE, teil: w }; gezeigt = SCHRITT; offen = ""; }, wahl(w) { const [k, v] = w.split("|"); setze(k)(v); },
   ort: setze("ort"), kat: setze("kat"), stand: setze("stand"), fuer: setze("fuer"), art(w) { z.art = w; offen = ""; }, sort(w) { z.sort = w; gezeigt = SCHRITT; },
   ansicht(w) { setzeDarstellung("merk", w); }, mehr() { gezeigt += SCHRITT; }, bearbeiten(id) { offen = offen === id ? "" : id; },
-  async melden(id) { const r = regel(id), an = !meldet(r); await speichereRegeln({ dazu: [{ ...r, notify: an, ...(an ? { enabled: true } : {}) }] }); melde(an ? "Telegram meldet neue Angebote dazu." : "Keine Nachrichten mehr dazu. Der Eintrag bleibt."); },
+  async melden(id) { const r = regel(id), an = !meldet(r); await speichereRegeln({ dazu: [{ ...r, notify: an, ...(an ? { enabled: true } : {}) }] }); melde(an ? `${melder()} meldet neue Angebote dazu.` : "Keine Nachrichten mehr dazu. Der Eintrag bleibt."); },
   async dringend(w) { const [id, v] = w.split("|"); await speichereRegeln({ dazu: [{ ...regel(id), prio: +v }] }); },
   async entfernen(id) { const r = regel(id); if (!r || !doppeltBestaetigt(`„${nameVon(r)}“ entfernen?`)) return; await speichereRegeln({ weg: [r] }); staende = null; melde("Entfernt. Der frühere Stand bleibt wiederherstellbar."); },
   async alarm(_, f) {
