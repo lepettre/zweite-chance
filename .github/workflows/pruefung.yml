@@ -13,7 +13,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: pruefung-${{ github.workflow }}
+  group: pruefung-${{ github.event_name == 'workflow_run' && 'daten' || github.run_id }}      # Datenläufe verdrängen nur ihresgleichen
   cancel-in-progress: ${{ github.event_name == 'workflow_run' }}      # nach Datenläufen zählt nur der neueste Stand
 
 jobs:
