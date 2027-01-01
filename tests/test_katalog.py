@@ -292,6 +292,13 @@ class TestDetails(unittest.TestCase):
 
 
 class TestFacets(unittest.TestCase):
+    def test_technik_aus_produktseite(self):
+        from katalog import details
+        texte = {"akku": "Der Akkusatz lässt sich über den USB-Port aufladen.", "box": "Ideal für Stifte, USB-Sticks usw.", "tuer": "Fronten mit glatter, matter Oberfläche.",
+                 "dose": "Basiert auf dem offenen Matter-Standard.", "tisch": "Mit der IKEA Home smart App kannst du einschalten."}
+        t = details.facets({k: {"desc": v} for k, v in texte.items()})["technik"]
+        self.assertEqual(t, {"USB": ["akku"], "Bluetooth": [], "Matter": ["dose"], "Smart": ["tisch"]})
+
     def test_facets(self):
         from katalog import details
         f = details.facets({"a": {"designer": "X", "dv": "2", "material": "Holz (inkl. Verbundmaterial)"}, "b": {"designer": "", "material": "holz, Metall"},

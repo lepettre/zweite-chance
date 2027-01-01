@@ -112,6 +112,15 @@ def unpack(d: dict | None) -> dict:
     return {row[0]: {f: table[row[i + 1]] for i, f in enumerate(names[1:])} for row in d["r"]}
 
 
+# Technik, die nur im Text der Produktseite steht. „USB-Sticks“ nennt IKEA bei Schreibtischboxen als Inhalt; „matter“ klein ist die Oberflaeche.
+TECHNIK = {
+    "USB": re.compile(r"\bUSB\b(?!-?\s?Stick)"),
+    "Bluetooth": re.compile(r"\bBluetooth"),
+    "Matter": re.compile(r"\bMatter(?:-| over | Standard)"),
+    "Smart": re.compile(r"\bDIRIGERA\b|\bZigbee\b|\bIKEA Home [Ss]mart\b"),
+}
+
+
 def facets(rows: dict, db: dict | None = None) -> dict:
     by: dict[str, list[str]] = {}
     for k, r in sorted(rows.items()):
@@ -126,7 +135,8 @@ def facets(rows: dict, db: dict | None = None) -> dict:
     # Kategorie und Farbe fuer Artikel, deren Listeneintrag sie nicht hat (nachgeholte Luecken)
     cat = {k: r["cat"] for k, r in rows.items() if r.get("cat") and db is not None and k in db and not db[k].get("cat")}
     col = {k: r["color"] for k, r in rows.items() if r.get("color") and db is not None and k in db and not db[k].get("col")}
-    return {"designer": by, "material": mat, "cat": cat, "col": col, "n": len(rows)}
+    tech = {n: [k for k, r in sorted(rows.items()) if p.search(r.get("desc") or "")] for n, p in TECHNIK.items()}
+    return {"designer": by, "material": mat, "cat": cat, "col": col, "technik": tech, "n": len(rows)}
 
 
 def pick(db: dict, have: dict, limit: int, max_age_days: int, today: str) -> list[str]:
